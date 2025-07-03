@@ -1,0 +1,7 @@
+# Ansible User configuration
+proxmox_admin_group: "Administrators"
+proxmox_admin_group_comment: "Full System Administrators"
+proxmox_ansible_user: "ansible@pve"
+proxmox_ansible_user_comment: "Ansible Automation User"
+proxmox_ansible_user_firstname: "Ansible"
+proxmox_ansible_user_lastname: "Automation"
