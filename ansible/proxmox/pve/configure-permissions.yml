@@ -1,38 +1,34 @@
 - name: Configure Default Security Group for Ansible
   hosts: proxmox
   become: true
-  vars_files:
-    - variables.yml
   tasks:
-    - name: Check if Proxmox group '{{ proxmox_admin_group }}' exists
+    - name: Check if Proxmox group 'Administrators' exists
       ansible.builtin.command: pveum group list
       register: group_list
 
-    - name: Create Proxmox group '{{ proxmox_admin_group }}'
+    - name: Create Proxmox group 'Administrators'
       ansible.builtin.command: >
-        pveum group add {{ proxmox_admin_group }} --comment "{{ proxmox_admin_group_comment }}"
-      when: "'{{ proxmox_admin_group }}' not in group_list.stdout"
+        pveum group add Administrators --comment "Full System Administrators"
+      when: "'Administrators' not in group_list.stdout"
 
     - name: Assign Administrator role to new group
       ansible.builtin.command: >
-        pveum acl modify / -group {{ proxmox_admin_group }} -role Administrator
+        pveum acl modify / -group Administrators -role Administrator
 
 - name: Configure Default Security User for Ansible
   hosts: proxmox
   become: true
-  vars_files:
-    - variables.yml
   tasks:
-    - name: Check if Proxmox user '{{ proxmox_ansible_user }}' exists
+    - name: Check if Proxmox user 'ansible' exists
       ansible.builtin.command: pveum user list
       register: user_list
 
-    - name: Create Proxmox user '{{ proxmox_ansible_user }}' if it does not exist
+    - name: Create Proxmox user 'ansible' if it does not exist
       ansible.builtin.command: >
-        pveum user add {{ proxmox_ansible_user }} --comment "{{ proxmox_ansible_user_comment }}" --firstName {{ proxmox_ansible_user_firstname }} --lastName {{ proxmox_ansible_user_lastname }} --group {{ proxmox_admin_group }}
-      when: "'{{ proxmox_ansible_user }}' not in user_list.stdout"
+        pveum user add ansible@pve --comment "Ansible Automation User" --firstName Ansible --lastName Automation --group Administrators {% if proxmox_ansible_user_email and proxmox_ansible_user_email != "" %} --email {{ proxmox_ansible_user_email }}{% endif %}
+      when: "'ansible@pve' not in user_list.stdout"
 
-    - name: Update Proxmox user '{{ proxmox_ansible_user }}' if it existed already
+    - name: Update Proxmox user 'ansible' if it existed already
       ansible.builtin.command: >
-        pveum user modify {{ proxmox_ansible_user }} --comment "{{ proxmox_ansible_user_comment }}" --firstName {{ proxmox_ansible_user_firstname }} --lastName {{ proxmox_ansible_user_lastname }} --group {{ proxmox_admin_group }}
-      when: "'{{ proxmox_ansible_user }}' in user_list.stdout"
+        pveum user modify ansible@pve --comment "Ansible Automation User" --firstName Ansible --lastName Automation --group Administrators {% if proxmox_ansible_user_email and proxmox_ansible_user_email != "" %} --email {{ proxmox_ansible_user_email }}{% endif %}
+      when: "'ansible@pve' in user_list.stdout"

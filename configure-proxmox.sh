@@ -1,12 +1,15 @@
 #!/bin/bash
 
 # User-editable variables
-PROMOX_IP="192.168.4.30"
-PROMOX_USER="root"
+PROXMOX_IP="192.168.4.30"
+PROXMOX_USER_ROOT="root"
+PROXMOX_USER_ANSIBLE="ansible"
 
 # Constants that shouldn't be modified
 YES_REGEX='^-?([Yy]([Ee][Ss])?)$'
-ANSIBLE_SSH_PRIVATE_KEY_FILE="./ansible/proxmox/pve/ansible-ssh-key"
+ANSIBLE_SSH_PRIVATE_KEY_PATH="./ansible/proxmox/pve"
+ANSIBLE_SSH_PRIVATE_KEY_ROOT_FILE="${ANSIBLE_SSH_PRIVATE_KEY_PATH}/ansible-ssh-root-key"
+ANSIBLE_SSH_PRIVATE_KEY_USER_FILE="${ANSIBLE_SSH_PRIVATE_KEY_PATH}/ansible-ssh-user-key"
 
 # Bash functions for managing apt packages
 update-system() {
@@ -47,19 +50,28 @@ install-ansible() {
 
 generate-ssh-key() {
     echo "Generating SSH key..."
-    rm -f "$2" "$2.pub"
-    ssh-keygen -t ed25519 -C "$1" -f "$2" -q -N ""
-    echo "SSH key generated at $2"
+    rm -f "$3" "$3.pub"
+    ssh-keygen -t ed25519 -C "$1$2" -f "$3" -q -N ""
+    echo "SSH key generated at $3"
 
-    [[ "$3" =~ $YES_REGEX ]] && ssh-copy-id -i ./ansible/proxmox/pve/ansible-ssh-key.pub ${PROMOX_USER}@${PROMOX_IP}
+    [[ "$4" =~ $YES_REGEX ]] && ssh-copy-id -i "$3.pub" "$1@${PROXMOX_IP}"
 }
 
+# Update remote host
 update-system -yes
+
+# Install Ansible and configure ansible user in remote host
 install-ansible
-generate-ssh-key ${PROMOX_USER}@pam "$ANSIBLE_SSH_PRIVATE_KEY_FILE" -yes
-ansible-playbook -i ./ansible/proxmox/pve/inventory.ini \
-    --extra-vars "@./ansible/proxmox/pve/variables.yml" \
+generate-ssh-key "${PROXMOX_USER_ROOT}" "@pam" "$ANSIBLE_SSH_PRIVATE_KEY_ROOT_FILE" -yes
+ansible-playbook -i ./ansible/proxmox/pve/inventory-root.ini \
+    --extra-vars "@./ansible/proxmox/pve/variables/ansible-account.yml" \
     ./ansible/proxmox/pve/update-hosts.yml
+ansible-playbook -i ./ansible/proxmox/pve/inventory-root.ini \
+    --extra-vars "@./ansible/proxmox/pve/variables/ansible-account.yml" \
+    ./ansible/proxmox/pve/configure-permissions.yml
+
+# Use new Ansible user to configure user for the owner of the Proxmox cluster
+generate-ssh-key "${PROXMOX_USER_ANSIBLE}" "@pam" "$ANSIBLE_SSH_PRIVATE_KEY_USER_FILE" -yes
 ansible-playbook -i ./ansible/proxmox/pve/inventory.ini \
-    --extra-vars "@./ansible/proxmox/pve/variables.yml" \
+    --extra-vars "@./ansible/proxmox/pve/variables/user-account.yml" \
     ./ansible/proxmox/pve/configure-permissions.yml
