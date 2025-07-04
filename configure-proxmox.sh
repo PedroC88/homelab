@@ -62,16 +62,27 @@ update-system -yes
 
 # Install Ansible and configure ansible user in remote host
 install-ansible
+
 generate-ssh-key "${PROXMOX_USER_ROOT}" "@pam" "$ANSIBLE_SSH_PRIVATE_KEY_ROOT_FILE" -yes
-ansible-playbook -i ./ansible/proxmox/pve/inventory-root.ini \
+
+echo "A new connection will be established to Proxmox, follow the instructions below:"
+echo " 1.- Copy the command at the bottom of this list"
+echo " 2.- Type the password for user: $PROXMOX_USER_ROOT"
+echo " 3.- Paste the command you copied at step 1 and press Enter"
+echo " 4.- When prompted, enter the password for user: $PROXMOX_USER_ANSIBLE"
+echo "command > id -u $PROXMOX_USER_ANSIBLE &>/dev/null || (useradd -m $PROXMOX_USER_ANSIBLE && usermod -aG sudo $PROXMOX_USER_ANSIBLE && echo '$PROXMOX_USER_ANSIBLE ALL=(ALL) NOPASSWD:ALL' >> /etc/sudoers.d/$PROXMOX_USER_ANSIBLE && passwd $PROXMOX_USER_ANSIBLE) && exit"
+ssh $PROXMOX_USER_ROOT@${PROXMOX_IP}
+
+ansible-playbook -i ./ansible/proxmox/pve/inventories/inventory-root.ini \
     --extra-vars "@./ansible/proxmox/pve/variables/ansible-account.yml" \
     ./ansible/proxmox/pve/update-hosts.yml
-ansible-playbook -i ./ansible/proxmox/pve/inventory-root.ini \
+ansible-playbook -i ./ansible/proxmox/pve/inventories/inventory-root.ini \
     --extra-vars "@./ansible/proxmox/pve/variables/ansible-account.yml" \
     ./ansible/proxmox/pve/configure-permissions.yml
 
 # Use new Ansible user to configure user for the owner of the Proxmox cluster
 generate-ssh-key "${PROXMOX_USER_ANSIBLE}" "@pam" "$ANSIBLE_SSH_PRIVATE_KEY_USER_FILE" -yes
-ansible-playbook -i ./ansible/proxmox/pve/inventory.ini \
+ssh "${PROXMOX_USER_ANSIBLE}"@${PROXMOX_IP} "echo 'export PATH=\$PATH:/usr/sbin:/sbin' >> ~/.bashrc"
+ansible-playbook -i ./ansible/proxmox/pve/inventories/inventory.ini \
     --extra-vars "@./ansible/proxmox/pve/variables/user-account.yml" \
     ./ansible/proxmox/pve/configure-permissions.yml

@@ -10,3 +10,9 @@
       ansible.builtin.apt:
         update_cache: yes
         upgrade: full
+
+    # Install python3
+    - name: Install python3
+      ansible.builtin.apt:
+        name: python3
+        state: present
