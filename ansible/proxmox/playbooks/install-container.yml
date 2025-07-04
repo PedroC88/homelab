@@ -1,0 +1,48 @@
+- name: Download and install the latest version of a Proxmox LXC container template
+  hosts: proxmox
+  become: true
+  gather_facts: false
+
+  tasks:
+    - name: Update container template list
+      command: pveam update
+
+    - name: Get list of available Ubuntu templates
+      command: pveam available
+      register: available_templates
+
+    - name: "Extract latest '{{ container_template_filter }}' template filename"
+      set_fact:
+        container_template: "{{ available_templates.stdout_lines
+                              | select('search', '^.*{0}.*$'.format(container_template_filter))
+                              | map('split')
+                              | map('last')
+                              | sort
+                              | last }}"
+
+    - name: Fail if no matching template was found
+      fail:
+        msg: "No template matched the pattern: ^.*{{ container_template_filter }}.*$"
+      when: container_template is not defined or container_template | length == 0
+
+    - name: "Output the selected template"
+      debug:
+        msg: "Selected template: {{ container_template }}"
+
+    - name: "Download latest '{{ container_template_filter }}' template to '{{ proxmox_storage_container_templates }}' storage"
+      command: "pveam download {{ proxmox_storage_container_templates }} {{ container_template }}"
+
+    - name: "Create LXC container from template"
+      command: "pct create {{ container_id }} {{ proxmox_storage_container_path }}/{{ container_template }} \
+                --arch {{ container_arch }} \
+                --cores {{ container_cores }} \
+                --features {{ container_features }} \
+                --hostname {{ container_hostname }} \
+                --memory {{ container_memory }} \
+                --net0 {{ container_net0 }}{{ container_vnet_ip_start }}{{ container_id }}/32 \
+                --onboot {{ container_onboot }} \
+                --ostype {{ container_ostype }} \
+                --rootfs {{ container_rootfs }} \
+                --swap {{ container_swap }} \
+                --unprivileged {{ container_unprivileged }} \
+                --start {{ container_start }}"

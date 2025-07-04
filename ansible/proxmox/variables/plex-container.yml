@@ -1,0 +1,13 @@
+container_arch: amd64
+container_cores: 2
+container_features: nesting=1
+container_hostname: plex
+container_memory: 4096
+container_vnet_ip_start: "192.168.5."
+container_net0: name=eth0,bridge=vmbr0,firewall=1,gw=192.168.4.30,type=veth,ip=
+container_onboot: 1
+container_ostype: ubuntu
+container_rootfs: local-lvm:8
+container_swap: 512
+container_unprivileged: 1
+container_start: 1

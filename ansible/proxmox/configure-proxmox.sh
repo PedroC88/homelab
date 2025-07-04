@@ -7,9 +7,12 @@ PROXMOX_USER_ANSIBLE="ansible"
 
 # Constants that shouldn't be modified
 YES_REGEX='^-?([Yy]([Ee][Ss])?)$'
-ANSIBLE_SSH_PRIVATE_KEY_PATH="./ansible/proxmox/pve"
+ANSIBLE_SSH_PRIVATE_KEY_PATH="./ansible/proxmox/tmp/ssh"
+rm -rf "$ANSIBLE_SSH_PRIVATE_KEY_PATH"
+mkdir -p "$ANSIBLE_SSH_PRIVATE_KEY_PATH"
 ANSIBLE_SSH_PRIVATE_KEY_ROOT_FILE="${ANSIBLE_SSH_PRIVATE_KEY_PATH}/ansible-ssh-root-key"
 ANSIBLE_SSH_PRIVATE_KEY_USER_FILE="${ANSIBLE_SSH_PRIVATE_KEY_PATH}/ansible-ssh-user-key"
+next_container_id=$(grep -Po '(?<=proxmox_virtualization_first_id: )(\d*)' ./variables/proxmox-infrastructure.yml)
 
 # Bash functions for managing apt packages
 update-system() {
@@ -45,7 +48,7 @@ install-ansible() {
     apt autoremove -y
 
     ansible --version
-    ansible-galaxy collection install -r ./ansible/proxmox/pve/requirements.yml
+    ansible-galaxy collection install -r ./variables/requirements.yml
 }
 
 generate-ssh-key() {
@@ -76,16 +79,25 @@ generate-ssh-key "${PROXMOX_USER_ROOT}" "@pam" "$ANSIBLE_SSH_PRIVATE_KEY_ROOT_FI
 # echo "command > id -u $PROXMOX_USER_ANSIBLE &>/dev/null || (useradd -m $PROXMOX_USER_ANSIBLE && usermod -aG sudo $PROXMOX_USER_ANSIBLE && echo '$PROXMOX_USER_ANSIBLE ALL=(ALL) NOPASSWD:ALL' >> /etc/sudoers.d/$PROXMOX_USER_ANSIBLE && passwd $PROXMOX_USER_ANSIBLE) && exit"
 # ssh $PROXMOX_USER_ROOT@${PROXMOX_IP}
 
-# ansible-playbook -i ./ansible/proxmox/pve/inventories/inventory-root.ini \
-#     --extra-vars "@./ansible/proxmox/pve/variables/ansible-account.yml" \
-#     ./ansible/proxmox/pve/update-hosts.yml
-# ansible-playbook -i ./ansible/proxmox/pve/inventories/inventory-root.ini \
-#     --extra-vars "@./ansible/proxmox/pve/variables/ansible-account.yml" \
-#     ./ansible/proxmox/pve/configure-permissions.yml
+ansible-playbook -i ./inventories/inventory-root.ini \
+    --extra-vars "@./variables/ansible-account.yml" \
+    ./playbooks/update-hosts.yml
+# ansible-playbook -i ./inventories/inventory-root.ini \
+#     --extra-vars "@./variables/ansible-account.yml" \
+#     ./playbooks/configure-permissions.yml
 
 # Use new Ansible user to configure user for the owner of the Proxmox cluster
 # generate-ssh-key "${PROXMOX_USER_ANSIBLE}" "@pam" "$ANSIBLE_SSH_PRIVATE_KEY_USER_FILE" -yes
-# ssh "${PROXMOX_USER_ROOT}"@${PROXMOX_IP} "echo 'export PATH=\$PATH:/usr/sbin:/sbin' >> ~/.bashrc"
-ansible-playbook -i ./ansible/proxmox/pve/inventories/inventory-root.ini \
-    --extra-vars "@./ansible/proxmox/pve/variables/user-account.yml" \
-    ./ansible/proxmox/pve/configure-permissions.yml
+ssh "${PROXMOX_USER_ROOT}"@${PROXMOX_IP} "echo 'export PATH=\$PATH:/usr/sbin:/sbin' >> ~/.bashrc"
+ansible-playbook -i ./inventories/inventory-root.ini \
+    --extra-vars "@./variables/user-account.yml" \
+    ./playbooks/configure-permissions.yml
+
+# Download latest Ubuntu LXC template on Proxmox
+#next_container_id=$((next_container_id + 2)) ##################TEMPORAY LINE BECAUSER THERE ARE 2 EXINSTING CONTAINERS/VMS. REMOVE WHEN STARTING FROM SCRATCH
+ansible-playbook -i ./inventories/inventory-root.ini \
+    --extra-vars "container_template_filter=ubuntu" \
+    --extra-vars "@./variables/proxmox-infrastructure.yml" \
+    --extra-vars "@./variables/plex-container.yml" \
+    --extra-vars "container_id=${next_container_id}" \
+    ./playbooks/install-container.yml
