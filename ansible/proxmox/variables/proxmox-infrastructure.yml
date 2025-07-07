@@ -1,3 +1,2 @@
 proxmox_storage_container_templates: local
-proxmox_virtualization_first_id: 100
 proxmox_storage_container_path: "/var/lib/vz/template/cache"

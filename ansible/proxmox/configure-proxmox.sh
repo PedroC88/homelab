@@ -1,72 +1,46 @@
 #!/bin/bash
 
 # User-editable variables
-PROXMOX_IP="192.168.4.30"
+PROXMOX_SERVER_IP_BASE="192.168.4"
+PROXMOX_SERVER_FIRST_IP=99 # This and NEXT_CONTAINER_ID are the same and should be merged
+PROXMOX_SERVER_IP="${PROXMOX_SERVER_IP_BASE}.${PROXMOX_SERVER_FIRST_IP}"
+NEXT_CONTAINER_ID=$(($PROXMOX_SERVER_FIRST_IP + 1))
 PROXMOX_USER_ROOT="root"
 PROXMOX_USER_ANSIBLE="ansible"
+CURRENT_USER=$(whoami)
 
-# Constants that shouldn't be modified
-YES_REGEX='^-?([Yy]([Ee][Ss])?)$'
-ANSIBLE_SSH_PRIVATE_KEY_PATH="./ansible/proxmox/tmp/ssh"
-rm -rf "$ANSIBLE_SSH_PRIVATE_KEY_PATH"
-mkdir -p "$ANSIBLE_SSH_PRIVATE_KEY_PATH"
-ANSIBLE_SSH_PRIVATE_KEY_ROOT_FILE="${ANSIBLE_SSH_PRIVATE_KEY_PATH}/ansible-ssh-root-key"
-ANSIBLE_SSH_PRIVATE_KEY_USER_FILE="${ANSIBLE_SSH_PRIVATE_KEY_PATH}/ansible-ssh-user-key"
-next_container_id=$(grep -Po '(?<=proxmox_virtualization_first_id: )(\d*)' ./variables/proxmox-infrastructure.yml)
+source ./load-helper-functions.sh
+rm -rf "$TEMP_FOLDER" && mkdir -p "$SSL_CERTIFICATES_PATH" && mkdir -p "$SSH_KEYS_PATH"
 
-# Bash functions for managing apt packages
-update-system() {
-    shouldUpgrade=0
+#update-system -yes
 
-    echo "Updating apt package lists..."
-    apt update -y
+if read -p "Do you want to generate a self-signed SSL certificate and install it on the remote server? [y/N]: " response; [[ "$response" =~ $YES_REGEX ]]; then
+    generate-self-signed-root-ssl-certificate "$SSL_CERTIFICATES_PATH"
+    generate-self-signed-ssl-certificate "$SSL_CERTIFICATES_PATH" "proxmox" "$PROXMOX_SERVER_IP"
 
-    if [ $# -eq 0 ]; then
-        echo "Upgrade packages? [y/N]: "
-        read -r response
-        echo "Response: $response"
-        [[ "$response" =~ $YES_REGEX ]] && shouldUpgrade=1
+    if install-self-signed-ssl-certificate "$SSL_CERTIFICATES_PATH" "proxmox" "$PROXMOX_USER_ROOT" "$PROXMOX_SERVER_IP" "/etc/pve/local/pveproxy-ssl"; then
+        echo -e "${GREEN}SSL certificate installation completed successfully${NC}"
+        echo -e "${YELLOW}Web UI should be accessible at: https://${PROXMOX_SERVER_IP}:8006${NC}"
     else
-        [[ "$1" =~ $YES_REGEX ]] && shouldUpgrade=1
+        echo -e "${RED}SSL certificate installation failed. Web UI should still be accessible with the previous certificate.${NC}"
+        echo -e "${YELLOW}You can continue with SSH key generation...${NC}"
     fi
+else
+    echo "Skipping SSL certificate generation."
+fi
+generate-ssh-key "${PROXMOX_USER_ROOT}" "@pam" "${SSH_KEYS_PATH}" "proxmox" "${PROXMOX_SERVER_IP}" -yes
 
-    if [ "$shouldUpgrade" -eq 1 ]; then
-        echo "Upgrading installed packages..."
-        apt full-upgrade -y
-    fi
-
-    apt autoremove -y
-}
-
-install-ansible() {
-    echo "Installing Ansible via apt..."
-
-    apt update -y
-    apt install -y software-properties-common
-    add-apt-repository --yes --update ppa:ansible/ansible
-    apt install -y ansible-core
-    apt autoremove -y
-
-    ansible --version
-    ansible-galaxy collection install -r ./variables/requirements.yml
-}
-
-generate-ssh-key() {
-    echo "Generating SSH key..."
-    rm -f "$3" "$3.pub"
-    ssh-keygen -t ed25519 -C "$1$2" -f "$3" -q -N ""
-    echo "SSH key generated at $3"
-
-    [[ "$4" =~ $YES_REGEX ]] && ssh-copy-id -i "$3.pub" "$1@${PROXMOX_IP}"
-}
-
-# Update remote host
-update-system -yes
+# Remove the manual restart - it's handled by the install function now
+echo -e "${GREEN}Configuration completed. Testing web UI access...${NC}"
+if curl -k -s --max-time 10 "https://${PROXMOX_SERVER_IP}:8006" > /dev/null 2>&1; then
+    echo -e "${GREEN}Web UI is accessible at: https://${PROXMOX_SERVER_IP}:8006${NC}"
+else
+    echo -e "${YELLOW}Web UI may still be starting up. Please wait a moment and try accessing: https://${PROXMOX_SERVER_IP}:8006${NC}"
+fi
 
 # Install Ansible and configure ansible user in remote host
-install-ansible
+#install-ansible
 
-generate-ssh-key "${PROXMOX_USER_ROOT}" "@pam" "$ANSIBLE_SSH_PRIVATE_KEY_ROOT_FILE" -yes
 #### REMOVE THE CODE FOR THE NEW ANSIBLE USER AND CONTINUE USING ROOT ####
 #### The main reason to use ansible was to avoid using the root user directly ####
 #### But many of the tools required to manage Proxmox are not available to non-root users ####
@@ -77,27 +51,50 @@ generate-ssh-key "${PROXMOX_USER_ROOT}" "@pam" "$ANSIBLE_SSH_PRIVATE_KEY_ROOT_FI
 # echo " 3.- Paste the command you copied at step 1 and press Enter"
 # echo " 4.- When prompted, enter the password for user: $PROXMOX_USER_ANSIBLE"
 # echo "command > id -u $PROXMOX_USER_ANSIBLE &>/dev/null || (useradd -m $PROXMOX_USER_ANSIBLE && usermod -aG sudo $PROXMOX_USER_ANSIBLE && echo '$PROXMOX_USER_ANSIBLE ALL=(ALL) NOPASSWD:ALL' >> /etc/sudoers.d/$PROXMOX_USER_ANSIBLE && passwd $PROXMOX_USER_ANSIBLE) && exit"
-# ssh $PROXMOX_USER_ROOT@${PROXMOX_IP}
+# ssh $PROXMOX_USER_ROOT@${PROXMOX_SERVER_IP}
 
-ansible-playbook -i ./inventories/inventory-root.ini \
-    --extra-vars "@./variables/ansible-account.yml" \
-    ./playbooks/update-hosts.yml
+# ansible-playbook -i ./inventories/inventory-root.ini \
+#     --extra-vars "@./variables/ansible-account.yml" \
+#     ./playbooks/update-hosts.yml
 # ansible-playbook -i ./inventories/inventory-root.ini \
 #     --extra-vars "@./variables/ansible-account.yml" \
 #     ./playbooks/configure-permissions.yml
 
 # Use new Ansible user to configure user for the owner of the Proxmox cluster
 # generate-ssh-key "${PROXMOX_USER_ANSIBLE}" "@pam" "$ANSIBLE_SSH_PRIVATE_KEY_USER_FILE" -yes
-ssh "${PROXMOX_USER_ROOT}"@${PROXMOX_IP} "echo 'export PATH=\$PATH:/usr/sbin:/sbin' >> ~/.bashrc"
-ansible-playbook -i ./inventories/inventory-root.ini \
-    --extra-vars "@./variables/user-account.yml" \
-    ./playbooks/configure-permissions.yml
+# ssh "${PROXMOX_USER_ROOT}"@${PROXMOX_SERVER_IP} "echo 'export PATH=\$PATH:/usr/sbin:/sbin' >> ~/.bashrc"
+# ansible-playbook -i ./inventories/inventory-root.ini \
+#     --extra-vars "@./variables/user-account.yml" \
+#     ./playbooks/configure-permissions.yml
 
 # Download latest Ubuntu LXC template on Proxmox
-#next_container_id=$((next_container_id + 2)) ##################TEMPORAY LINE BECAUSER THERE ARE 2 EXINSTING CONTAINERS/VMS. REMOVE WHEN STARTING FROM SCRATCH
-ansible-playbook -i ./inventories/inventory-root.ini \
-    --extra-vars "container_template_filter=ubuntu" \
-    --extra-vars "@./variables/proxmox-infrastructure.yml" \
-    --extra-vars "@./variables/plex-container.yml" \
-    --extra-vars "container_id=${next_container_id}" \
-    ./playbooks/install-container.yml
+########NEXT_CONTAINER_ID=$((NEXT_CONTAINER_ID + 2)) ##################TEMPORAY LINE BECAUSER THERE ARE 2 EXINSTING CONTAINERS/VMS. REMOVE WHEN STARTING FROM SCRATCH
+# echo -e "${YELLOW}Creating container with ID ${NEXT_CONTAINER_ID}...${NC}"
+# ansible-playbook -i ./inventories/inventory-root.ini \
+#     --extra-vars "container_template_filter=ubuntu" \
+#     --extra-vars "@./variables/proxmox-infrastructure.yml" \
+#     --extra-vars "@./variables/containers/plex-variables.yml" \
+#     --extra-vars "container_id=${NEXT_CONTAINER_ID}" \
+#     ./playbooks/containers/install-container.yml
+
+# PLEX_SERVER_IP="${PROXMOX_SERVER_IP_BASE}.${NEXT_CONTAINER_ID}"
+# if read -p "Do you want to generate a self-signed SSL certificate and install it on the Plex server? [y/N]: " response; [[ "$response" =~ $YES_REGEX ]]; then
+#     # generate-self-signed-root-ssl-certificate "$SSL_CERTIFICATES_PATH"
+#     generate-self-signed-ssl-certificate "$SSL_CERTIFICATES_PATH" "plex" "$PLEX_SERVER_IP"
+#     install-self-signed-ssl-certificate "$SSL_CERTIFICATES_PATH" "plex" "$PROXMOX_USER_ROOT" "$PLEX_SERVER_IP"
+
+#     # echo -e "${YELLOW}You should trust the new certificates to be accepted by the local servers before connecting to the remote server.${NC}"
+#     # echo -e "Press enter to start a new SSH session to the remote server to test the SSL certificate..."
+#     # read -r
+#     # ssh "${PROXMOX_USER_ROOT}"@"${PROXMOX_SERVER_IP}" "exit"
+# else
+#     echo "Skipping SSL certificate generation."
+# fi
+
+# ansible-playbook -i ./inventories/inventory-root.ini \
+#     --extra-vars "container_template_filter=ubuntu" \
+#     --extra-vars "@./variables/proxmox-infrastructure.yml" \
+#     --extra-vars "@./variables/containers/plex-variables.yml" \
+#     --extra-vars "container_id=${NEXT_CONTAINER_ID}" \
+#     --extra-vars "reboot_container=true" \
+#     ./playbooks/containers/setup/plex-setup.yml

@@ -1,0 +1,26 @@
+- name: Install curl in LXC container using pct
+  hosts: proxmox
+  become: yes
+
+  tasks:
+    - name: Updating LXC container and installing curl and gpg
+      ansible.builtin.command:
+        cmd: pct exec {{ container_id }} -- bash -c "apt update -y && apt full-upgrade -y && apt install curl gpg -y"
+
+    - name: Output success message
+      ansible.builtin.debug:
+        msg: "Curl and GPG have been successfully installed on LXC container '{{ container_id }}'."
+
+    - name: Install Plex Media Server
+      ansible.builtin.command:
+        cmd: >
+          pct exec {{ container_id }} -- bash -c
+          "curl -fsSL https://downloads.plex.tv/plex-keys/PlexSign.key | gpg --dearmor -o /etc/apt/trusted.gpg.d/plex.gpg --yes &&
+          echo 'deb https://downloads.plex.tv/repo/deb public main' > /etc/apt/sources.list.d/plexmediaserver.list &&
+          apt update -y &&
+          apt install plexmediaserver -y"
+
+    - name: Reboot LXC container if requested
+      ansible.builtin.command:
+        cmd: pct reboot {{ container_id }}
+      when: reboot_container is not defined or reboot_container | bool

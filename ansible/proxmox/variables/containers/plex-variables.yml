@@ -1,10 +1,10 @@
 container_arch: amd64
 container_cores: 2
 container_features: nesting=1
-container_hostname: plex
+container_hostname: plex.local
 container_memory: 4096
-container_vnet_ip_start: "192.168.5."
-container_net0: name=eth0,bridge=vmbr0,firewall=1,gw=192.168.4.30,type=veth,ip=
+container_vnet_ip_start: "192.168.4."
+container_net0: name=eth0,bridge=vmbr0,firewall=1,gw=192.168.4.99,type=veth,hwaddr=BC:24:11:95:53:97,ip=
 container_onboot: 1
 container_ostype: ubuntu
 container_rootfs: local-lvm:8
