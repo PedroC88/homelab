@@ -17,34 +17,6 @@
     - name: Include container variables from Ansible
       include_vars: "{{ playbook_dir }}/../../variables/containers/{{ container_type }}-variables.yml"
 
-    - name: Update container template list
-      command: pveam update
-
-    - name: Get list of available templates
-      command: pveam available
-      register: available_templates
-
-    - name: "Extract latest '{{ container_template_filter }}' template filename"
-      set_fact:
-        container_template: "{{ available_templates.stdout_lines
-                              | select('search', '^.*{0}.*$'.format(container_template_filter))
-                              | map('split')
-                              | map('last')
-                              | sort
-                              | last }}"
-
-    - name: Fail if no matching template was found
-      fail:
-        msg: "No template matched the pattern: ^.*{{ container_template_filter }}.*$"
-      when: container_template is not defined or container_template | length == 0
-
-    - name: "Output the selected template"
-      debug:
-        msg: "Selected template: {{ container_template }}"
-
-    - name: "Download latest '{{ container_template_filter }}' template to '{{ proxmox_storage_container_templates }}' storage"
-      command: "pveam download {{ proxmox_storage_container_templates }} {{ container_template }}"
-
     - name: "Create Terraform config directory"
       file:
         path: "{{ terraform_dir }}/config"
