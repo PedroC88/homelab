@@ -39,7 +39,7 @@ ansible/
 
 ### `variables/proxmox-infrastructure.yml`
 Contains:
-- Proxmox server IP and node name
+- Proxmox server IP, port, and node name
 - API credentials for automation
 - Network configuration (subnet, gateway)
 - Storage settings

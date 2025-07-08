@@ -4,6 +4,7 @@
 PROXMOX_SERVER_IP_BASE="192.168.4"
 PROXMOX_SERVER_FIRST_IP=99 # This and NEXT_CONTAINER_ID are the same and should be merged
 PROXMOX_SERVER_IP="${PROXMOX_SERVER_IP_BASE}.${PROXMOX_SERVER_FIRST_IP}"
+PROXMOX_SERVER_PORT="8006"
 NEXT_CONTAINER_ID=$(($PROXMOX_SERVER_FIRST_IP + 1))
 PROXMOX_USER_ROOT="root"
 PROXMOX_USER_ANSIBLE="ansible"
@@ -20,7 +21,7 @@ if read -p "Do you want to generate a self-signed SSL certificate and install it
 
     if install-self-signed-ssl-certificate "$SSL_CERTIFICATES_PATH" "proxmox" "$PROXMOX_USER_ROOT" "$PROXMOX_SERVER_IP" "/etc/pve/local/pveproxy-ssl"; then
         echo -e "${GREEN}SSL certificate installation completed successfully${NC}"
-        echo -e "${YELLOW}Web UI should be accessible at: https://${PROXMOX_SERVER_IP}:8006${NC}"
+        echo -e "${YELLOW}Web UI should be accessible at: https://${PROXMOX_SERVER_IP}:${PROXMOX_SERVER_PORT}${NC}"
     else
         echo -e "${RED}SSL certificate installation failed. Web UI should still be accessible with the previous certificate.${NC}"
         echo -e "${YELLOW}You can continue with SSH key generation...${NC}"
@@ -38,10 +39,10 @@ generate-ssh-key "${PROXMOX_USER_ROOT}" "@pam" "${SSH_KEYS_PATH}" "proxmox" "${P
 
 # Remove the manual restart - it's handled by the install function now
 echo -e "${GREEN}Configuration completed. Testing web UI access...${NC}"
-if curl -k -s --max-time 10 "https://${PROXMOX_SERVER_IP}:8006" > /dev/null 2>&1; then
-    echo -e "${GREEN}Web UI is accessible at: https://${PROXMOX_SERVER_IP}:8006${NC}"
+if curl -k -s --max-time 10 "https://${PROXMOX_SERVER_IP}:${PROXMOX_SERVER_PORT}" > /dev/null 2>&1; then
+    echo -e "${GREEN}Web UI is accessible at: https://${PROXMOX_SERVER_IP}:${PROXMOX_SERVER_PORT}${NC}"
 else
-    echo -e "${YELLOW}Web UI may still be starting up. Please wait a moment and try accessing: https://${PROXMOX_SERVER_IP}:8006${NC}"
+    echo -e "${YELLOW}Web UI may still be starting up. Please wait a moment and try accessing: https://${PROXMOX_SERVER_IP}:${PROXMOX_SERVER_PORT}${NC}"
     exit 1
 fi
 

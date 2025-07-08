@@ -3,7 +3,7 @@
 # Generated on {{ ansible_date_time.iso8601 }}
 
 # Proxmox API Configuration
-proxmox_api_url = "https://{{ proxmox_server_ip }}:8006/api2/json"
+proxmox_api_url = "https://{{ proxmox_server_ip }}:{{ proxmox_server_port }}/api2/json"
 proxmox_api_token_id = "{{ proxmox_api_token_id }}"
 proxmox_api_token_secret = "{{ proxmox_api_token_secret }}"
 proxmox_node = "{{ proxmox_node }}"

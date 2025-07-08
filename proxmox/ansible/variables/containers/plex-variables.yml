@@ -14,7 +14,7 @@ container_storage_size: "8G"
 container_arch: amd64
 container_features: nesting=1
 container_vnet_ip_start: "192.168.4."
-container_net0: name=eth0,bridge=vmbr0,firewall=1,gw=192.168.4.99,type=veth,hwaddr=BC:24:11:2153:97,ip=
+container_net0: name=eth0,bridge=vmbr0,firewall=1,gw=192.168.4.99,type=veth,ip=
 container_ostype: ubuntu
 container_rootfs: local-lvm:8
 container_swap: 512
