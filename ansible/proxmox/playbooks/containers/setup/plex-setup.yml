@@ -20,6 +20,14 @@
           apt update -y &&
           apt install plexmediaserver -y"
 
+    - name: Claim Plex Media Server - NOT READY
+      ansible.builtin.command:
+        cmd: >
+          pct exec {{ container_id }} -- bash -c
+          "machine_identifier=$(grep -oP 'ProcessedMachineIdentifier=\"\K[^\"]*' '/var/lib/plexmediaserver/Library/Application Support/Plex Media Server/Preferences.xml')
+          curl -X POST 'https://plex.tv/api/v2/pms/claim' -H 'X-Plex-Token: {{ plex_token }}' -d 'machineIdentifier={{ machine_identifier }}&claimed=1'"
+        when: claim_plex_server | bool
+
     - name: Reboot LXC container if requested
       ansible.builtin.command:
         cmd: pct reboot {{ container_id }}

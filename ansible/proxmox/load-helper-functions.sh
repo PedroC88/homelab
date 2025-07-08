@@ -270,16 +270,3 @@ install-ansible() {
     ansible --version
     ansible-galaxy collection install -r ./variables/requirements.yml
 }
-
-# This is a temporary function to copy the tmp folder into another one to pull the cert and trust them on my workstation, no automated calls to it
-copy-temp-folder-with-more-permissions() {
-    echo "Copying temporary folder to $1 with more permissions..."
-    if [[ -d "./tmp" ]]; then
-        cp -r "./tmp" "./tmp_backup"
-        chmod -R u=rwX,go=rX "./tmp_backup"
-        chown -R $(whoami):$(whoami) "./tmp_backup"
-        echo -e "${GREEN}Temporary folder copied successfully to $1.${NC}"
-    else
-        echo -e "${RED}Temporary folder does not exist: $TEMP_FOLDER${NC}"
-    fi
-}

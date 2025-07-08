@@ -10,7 +10,7 @@ PROXMOX_USER_ANSIBLE="ansible"
 CURRENT_USER=$(whoami)
 
 source ./load-helper-functions.sh
-rm -rf "$TEMP_FOLDER" && mkdir -p "$SSL_CERTIFICATES_PATH" && mkdir -p "$SSH_KEYS_PATH"
+#rm -rf "$TEMP_FOLDER" && mkdir -p "$SSL_CERTIFICATES_PATH" && mkdir -p "$SSH_KEYS_PATH" ## This line should be deleted, to avoid regenerating the keys every time the script is run
 
 #update-system -yes
 
@@ -28,6 +28,12 @@ if read -p "Do you want to generate a self-signed SSL certificate and install it
 else
     echo "Skipping SSL certificate generation."
 fi
+
+if read -p "Do you want to generate SSH keys for the Proxmox root user? [y/N]: " response; [[ "$response" =~ $YES_REGEX ]]; then
+    generate-ssh-key "${PROXMOX_USER_ROOT}" "@pam" "${SSH_KEYS_PATH}" "proxmox" "${PROXMOX_SERVER_IP}" -yes
+else
+    echo "Skipping SSH key generation."
+fi
 generate-ssh-key "${PROXMOX_USER_ROOT}" "@pam" "${SSH_KEYS_PATH}" "proxmox" "${PROXMOX_SERVER_IP}" -yes
 
 # Remove the manual restart - it's handled by the install function now
@@ -36,6 +42,7 @@ if curl -k -s --max-time 10 "https://${PROXMOX_SERVER_IP}:8006" > /dev/null 2>&1
     echo -e "${GREEN}Web UI is accessible at: https://${PROXMOX_SERVER_IP}:8006${NC}"
 else
     echo -e "${YELLOW}Web UI may still be starting up. Please wait a moment and try accessing: https://${PROXMOX_SERVER_IP}:8006${NC}"
+    exit 1
 fi
 
 # Install Ansible and configure ansible user in remote host
@@ -68,14 +75,13 @@ fi
 #     ./playbooks/configure-permissions.yml
 
 # Download latest Ubuntu LXC template on Proxmox
-########NEXT_CONTAINER_ID=$((NEXT_CONTAINER_ID + 2)) ##################TEMPORAY LINE BECAUSER THERE ARE 2 EXINSTING CONTAINERS/VMS. REMOVE WHEN STARTING FROM SCRATCH
-# echo -e "${YELLOW}Creating container with ID ${NEXT_CONTAINER_ID}...${NC}"
-# ansible-playbook -i ./inventories/inventory-root.ini \
-#     --extra-vars "container_template_filter=ubuntu" \
-#     --extra-vars "@./variables/proxmox-infrastructure.yml" \
-#     --extra-vars "@./variables/containers/plex-variables.yml" \
-#     --extra-vars "container_id=${NEXT_CONTAINER_ID}" \
-#     ./playbooks/containers/install-container.yml
+echo -e "${YELLOW}Creating container with ID ${NEXT_CONTAINER_ID}...${NC}"
+ansible-playbook -i ./inventories/inventory-root.ini \
+    --extra-vars "container_template_filter=ubuntu" \
+    --extra-vars "@./variables/proxmox-infrastructure.yml" \
+    --extra-vars "@./variables/containers/plex-variables.yml" \
+    --extra-vars "container_id=${NEXT_CONTAINER_ID}" \
+    ./playbooks/containers/install-container.yml
 
 # PLEX_SERVER_IP="${PROXMOX_SERVER_IP_BASE}.${NEXT_CONTAINER_ID}"
 # if read -p "Do you want to generate a self-signed SSL certificate and install it on the Plex server? [y/N]: " response; [[ "$response" =~ $YES_REGEX ]]; then
@@ -91,10 +97,10 @@ fi
 #     echo "Skipping SSL certificate generation."
 # fi
 
-# ansible-playbook -i ./inventories/inventory-root.ini \
-#     --extra-vars "container_template_filter=ubuntu" \
-#     --extra-vars "@./variables/proxmox-infrastructure.yml" \
-#     --extra-vars "@./variables/containers/plex-variables.yml" \
-#     --extra-vars "container_id=${NEXT_CONTAINER_ID}" \
-#     --extra-vars "reboot_container=true" \
-#     ./playbooks/containers/setup/plex-setup.yml
+ansible-playbook -i ./inventories/inventory-root.ini \
+    --extra-vars "container_template_filter=ubuntu" \
+    --extra-vars "@./variables/proxmox-infrastructure.yml" \
+    --extra-vars "@./variables/containers/plex-variables.yml" \
+    --extra-vars "container_id=${NEXT_CONTAINER_ID}" \
+    --extra-vars "reboot_container=true" \
+    ./playbooks/containers/setup/plex-setup.yml
