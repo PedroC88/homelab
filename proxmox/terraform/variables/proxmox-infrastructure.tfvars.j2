@@ -11,21 +11,4 @@ proxmox_node = "{{ proxmox_node }}"
 # Network Configuration
 network_subnet = "{{ proxmox_network_subnet }}"
 network_netmask = "{{ proxmox_network_netmask }}"
-network_gateway = "{{ proxmox_network_gateway }}"mux Infrastructure Configuration
-# This file is generated from Ansible configuration
-# Generated on {{ ansible_date_time.iso8601 }}
-
-# Proxmox API Configuration
-proxmox_api_url = "https://{{ proxmox_server_ip }}:8006/api2/json"
-proxmox_api_token_id = "{{ proxmox_api_token_id }}"
-proxmox_api_token_secret = "{{ proxmox_api_token_secret }}"
-proxmox_node = "{{ proxmox_node }}"
-
-# Network Configuration
-network_subnet = "{{ proxmox_network_subnet }}"
-network_netmask = "{{ proxmox_network_netmask }}"
 network_gateway = "{{ proxmox_network_gateway }}"
-
-# Storage Configuration
-proxmox_storage_node = "{{ proxmox_storage_node | default('local-lvm') }}"
-proxmox_storage_template = "{{ proxmox_storage_container_templates | default('local') }}"

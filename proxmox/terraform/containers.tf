@@ -1,10 +1,7 @@
-# Generated Container Configuration
-# Generated at: 2025-07-08 11:29:04
-# Found 1 containers
+# Container Resource Definitions
+# This file contains the resource definitions for LXC containers
 
-
-# Container - plex.local
-resource "proxmox_lxc" "container_plex" {
+resource "proxmox_lxc" "container" {
   target_node     = var.proxmox_node
   hostname        = var.container_hostname
   vmid            = var.container_id
@@ -24,6 +21,7 @@ resource "proxmox_lxc" "container_plex" {
     size    = var.container_storage_size
   }
 
+  # Network configuration
   network {
     name   = "eth0"
     bridge = "vmbr0"

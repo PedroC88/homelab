@@ -4,8 +4,8 @@
 # This script can be used to generate infrastructure and container configuration files
 
 SCRIPT_DIR=$(dirname "$0")
-ANSIBLE_DIR="$SCRIPT_DIR/../ansible"
-TERRAFORM_DIR="$SCRIPT_DIR"
+ANSIBLE_DIR="$SCRIPT_DIR"
+TERRAFORM_DIR="$SCRIPT_DIR/../terraform"
 
 # Default paths
 ANSIBLE_VARS_DIR="$ANSIBLE_DIR/variables"
