@@ -46,7 +46,7 @@ else
 fi
 
 # Install Ansible and configure ansible user in remote host
-#install-ansible
+install-ansible
 
 #### REMOVE THE CODE FOR THE NEW ANSIBLE USER AND CONTINUE USING ROOT ####
 #### The main reason to use ansible was to avoid using the root user directly ####
