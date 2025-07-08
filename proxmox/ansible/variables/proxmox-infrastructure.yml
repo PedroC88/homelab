@@ -1,7 +1,7 @@
 # Proxmox Server Configuration
 proxmox_server_ip: "192.168.4.99"
 proxmox_server_port: "8006"
-proxmox_node: "pve"
+proxmox_node: "proxmox"
 
 # Proxmox API Configuration
 proxmox_api_token_id: "root@pam!terraform"
