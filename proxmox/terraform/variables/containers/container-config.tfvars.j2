@@ -4,16 +4,16 @@
 # Container Identity
 container_id = {{ container_id }}
 container_hostname = "{{ container_hostname }}"
-container_description = "{{ container_description | default(container_type + ' Container') }}"
-container_template = "{{ container_template }}"
+container_description = "{{ container_description }}"
+container_template = "{{ proxmox_storage_container_templates }}:vztmpl/{{ container_template }}"
 
 # Container Configuration
-container_unprivileged = {{ container_unprivileged | default(true) | lower }}
-container_onboot = {{ container_onboot | default(true) | lower }}
-container_start = {{ container_start | default(true) | lower }}
-container_storage = "{{ container_storage | default('local-lvm') }}"
-container_storage_size = "{{ container_storage_size | default('8G') }}"
+container_unprivileged = {{ container_unprivileged | lower }}
+container_onboot = {{ container_onboot | lower }}
+container_start = {{ container_start | lower }}
+container_storage = "{{ container_storage }}"
+container_storage_size = "{{ container_storage_size }}"
 
 # Resource Allocation
-container_memory = {{ container_memory | default(2048) }}
-container_cores = {{ container_cores | default(2) }}
+container_memory = {{ container_memory }}
+container_cores = {{ container_cores }}

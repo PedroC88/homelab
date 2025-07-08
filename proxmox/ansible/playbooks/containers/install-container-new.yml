@@ -8,8 +8,15 @@
     container_config_file: "config/container-{{ container_type }}.tfvars"
     infrastructure_config_file: "config/proxmox-infrastructure.tfvars"
     container_template_file: "variables/containers/container-config.tfvars.j2"
+    infrastructure_template_file: "variables/proxmox-infrastructure.tfvars.j2"
 
   tasks:
+    - name: Include infrastructure variables from Ansible
+      include_vars: "{{ playbook_dir }}/../../variables/proxmox-infrastructure.yml"
+
+    - name: Include container variables from Ansible
+      include_vars: "{{ playbook_dir }}/../../variables/containers/{{ container_type }}-variables.yml"
+
     - name: Update container template list
       command: pveam update
 
@@ -43,6 +50,13 @@
         path: "{{ terraform_dir }}/config"
         state: directory
         mode: '0755'
+      delegate_to: localhost
+
+    - name: "Generate infrastructure .tfvars file"
+      template:
+        src: "{{ infrastructure_template_file }}"
+        dest: "{{ terraform_dir }}/{{ infrastructure_config_file }}"
+        backup: yes
       delegate_to: localhost
 
     - name: "Generate container-specific .tfvars file"

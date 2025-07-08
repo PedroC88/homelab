@@ -5,7 +5,8 @@
 
   vars:
     terraform_dir: "{{ playbook_dir }}/../../terraform"
-    container_config_file: "container-{{ container_type }}.tfvars"
+    container_config_file: "config/container-{{ container_type }}.tfvars"
+    infrastructure_config_file: "config/proxmox-infrastructure.tfvars"
 
   tasks:
     - name: "Check if container configuration exists"
@@ -35,7 +36,7 @@
     - name: "Destroy container with Terraform"
       command: >
         terraform destroy
-        -var-file="proxmox-infrastructure.tfvars"
+        -var-file="{{ infrastructure_config_file }}"
         -var-file="{{ container_config_file }}"
         -auto-approve
       args:
