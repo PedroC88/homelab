@@ -1,0 +1,27 @@
+- name: Generate Terraform configuration from Ansible variables
+  hosts: localhost
+  gather_facts: true
+
+  vars:
+    terraform_dir: "{{ playbook_dir }}/../../terraform"
+    infrastructure_template: "{{ terraform_dir }}/variables/proxmox-infrastructure.tfvars.j2"
+    infrastructure_config: "{{ terraform_dir }}/config/proxmox-infrastructure.tfvars"
+
+  tasks:
+    - name: Create Terraform config directory
+      file:
+        path: "{{ terraform_dir }}/config"
+        state: directory
+        mode: '0755'
+
+    - name: Generate infrastructure .tfvars from Ansible variables
+      template:
+        src: "{{ infrastructure_template }}"
+        dest: "{{ infrastructure_config }}"
+        mode: '0644'
+        backup: yes
+      when: infrastructure_template is exists
+
+    - name: Show generated infrastructure configuration
+      debug:
+        msg: "Generated infrastructure configuration at: {{ infrastructure_config }}"

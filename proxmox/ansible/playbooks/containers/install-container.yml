@@ -1,7 +1,13 @@
-- name: Download and install the latest version of a Proxmox LXC container template
+- name: Download and install the latest version of a Proxmox LXC container using Terraform
   hosts: proxmox
   become: true
-  gather_facts: false
+  gather_facts: true
+
+  vars:
+    terraform_dir: "{{ playbook_dir }}/../../terraform"
+    container_config_file: "config/container-{{ container_type }}.tfvars"
+    infrastructure_config_file: "config/proxmox-infrastructure.tfvars"
+    container_template_file: "variables/containers/container-config.tfvars.j2"
 
   tasks:
     - name: Update container template list

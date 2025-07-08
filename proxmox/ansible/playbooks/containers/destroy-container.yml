@@ -1,0 +1,59 @@
+- name: Destroy Proxmox LXC container using Terraform
+  hosts: proxmox
+  become: true
+  gather_facts: true
+
+  vars:
+    terraform_dir: "{{ playbook_dir }}/../../terraform"
+    container_config_file: "container-{{ container_type }}.tfvars"
+
+  tasks:
+    - name: "Check if container configuration exists"
+      stat:
+        path: "{{ terraform_dir }}/{{ container_config_file }}"
+      register: container_config
+      delegate_to: localhost
+
+    - name: "Fail if container configuration does not exist"
+      fail:
+        msg: "Container configuration file not found: {{ container_config_file }}"
+      when: not container_config.stat.exists
+
+    - name: "Check if Terraform is initialized"
+      stat:
+        path: "{{ terraform_dir }/.terraform"
+      register: terraform_init
+      delegate_to: localhost
+
+    - name: "Initialize Terraform if not done"
+      command: terraform init
+      args:
+        chdir: "{{ terraform_dir }}"
+      delegate_to: localhost
+      when: not terraform_init.stat.exists
+
+    - name: "Destroy container with Terraform"
+      command: >
+        terraform destroy
+        -var-file="proxmox-infrastructure.tfvars"
+        -var-file="{{ container_config_file }}"
+        -auto-approve
+      args:
+        chdir: "{{ terraform_dir }}"
+      delegate_to: localhost
+      register: terraform_destroy_result
+
+    - name: "Show Terraform destroy result"
+      debug:
+        var: terraform_destroy_result
+
+    - name: "Remove container configuration file"
+      file:
+        path: "{{ terraform_dir }}/{{ container_config_file }}"
+        state: absent
+      delegate_to: localhost
+      when: terraform_destroy_result.rc == 0
+
+    - name: "Container destroyed successfully"
+      debug:
+        msg: "Container {{ container_type }} (ID: {{ container_id }}) has been destroyed"
