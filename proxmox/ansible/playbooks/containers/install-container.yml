@@ -8,12 +8,19 @@
     container_config_file: "config/container-{{ container_type }}.tfvars"
     infrastructure_config_file: "config/proxmox-infrastructure.tfvars"
     container_template_file: "variables/containers/container-config.tfvars.j2"
+    infrastructure_template_file: "variables/proxmox-infrastructure.tfvars.j2"
 
   tasks:
+    - name: Include infrastructure variables from Ansible
+      include_vars: "{{ playbook_dir }}/../../variables/proxmox-infrastructure.yml"
+
+    - name: Include container variables from Ansible
+      include_vars: "{{ playbook_dir }}/../../variables/containers/{{ container_type }}-variables.yml"
+
     - name: Update container template list
       command: pveam update
 
-    - name: Get list of available Ubuntu templates
+    - name: Get list of available templates
       command: pveam available
       register: available_templates
 
@@ -38,17 +45,72 @@
     - name: "Download latest '{{ container_template_filter }}' template to '{{ proxmox_storage_container_templates }}' storage"
       command: "pveam download {{ proxmox_storage_container_templates }} {{ container_template }}"
 
-    - name: "Create LXC container from template"
-      command: "pct create {{ container_id }} {{ proxmox_storage_container_path }}/{{ container_template }} \
-                --arch {{ container_arch }} \
-                --cores {{ container_cores }} \
-                --features {{ container_features }} \
-                --hostname {{ container_hostname }} \
-                --memory {{ container_memory }} \
-                --net0 {{ container_net0 }}{{ container_vnet_ip_start }}{{ container_id }}/32 \
-                --onboot {{ container_onboot }} \
-                --ostype {{ container_ostype }} \
-                --rootfs {{ container_rootfs }} \
-                --swap {{ container_swap }} \
-                --unprivileged {{ container_unprivileged }} \
-                --start {{ container_start }}"
+    - name: "Create Terraform config directory"
+      file:
+        path: "{{ terraform_dir }}/config"
+        state: directory
+        mode: '0755'
+      delegate_to: localhost
+
+    - name: "Generate infrastructure .tfvars file"
+      template:
+        src: "{{ infrastructure_template_file }}"
+        dest: "{{ terraform_dir }}/{{ infrastructure_config_file }}"
+        backup: yes
+      delegate_to: localhost
+
+    - name: "Generate container-specific .tfvars file"
+      template:
+        src: "{{ container_template_file }}"
+        dest: "{{ terraform_dir }}/{{ container_config_file }}"
+        backup: yes
+      delegate_to: localhost
+
+    - name: "Initialize Terraform in {{ terraform_dir }}"
+      command: terraform init
+      args:
+        chdir: "{{ terraform_dir }}"
+      delegate_to: localhost
+
+    - name: "Validate Terraform configuration"
+      command: terraform validate
+      args:
+        chdir: "{{ terraform_dir }}"
+      delegate_to: localhost
+
+    - name: "Create Terraform plan"
+      command: >
+        terraform plan
+        -var-file="{{ infrastructure_config_file }}"
+        -var-file="{{ container_config_file }}"
+        -out=tfplan
+      args:
+        chdir: "{{ terraform_dir }}"
+      delegate_to: localhost
+
+    - name: "Apply Terraform configuration to create container"
+      command: >
+        terraform apply
+        -var-file="{{ infrastructure_config_file }}"
+        -var-file="{{ container_config_file }}"
+        -auto-approve
+      args:
+        chdir: "{{ terraform_dir }}"
+      delegate_to: localhost
+      register: terraform_result
+
+    - name: "Show Terraform apply result"
+      debug:
+        var: terraform_result
+
+    - name: "Verify container is running"
+      pause:
+        seconds: 10
+
+    - name: "Check container status"
+      command: "pct status {{ container_id }}"
+      register: container_status
+
+    - name: "Display container status"
+      debug:
+        msg: "Container {{ container_id }} status: {{ container_status.stdout }}"

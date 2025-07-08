@@ -46,42 +46,16 @@ else
 fi
 
 # Install Ansible and configure ansible user in remote host
-install-ansible
-
-#### REMOVE THE CODE FOR THE NEW ANSIBLE USER AND CONTINUE USING ROOT ####
-#### The main reason to use ansible was to avoid using the root user directly ####
-#### But many of the tools required to manage Proxmox are not available to non-root users ####
-#### So we would need to grant Ansible the same permissions as the root user, which defeats the purpose ####
-# echo "A new connection will be established to Proxmox, follow the instructions below:"
-# echo " 1.- Copy the command at the bottom of this list"
-# echo " 2.- Type the password for user: $PROXMOX_USER_ROOT"
-# echo " 3.- Paste the command you copied at step 1 and press Enter"
-# echo " 4.- When prompted, enter the password for user: $PROXMOX_USER_ANSIBLE"
-# echo "command > id -u $PROXMOX_USER_ANSIBLE &>/dev/null || (useradd -m $PROXMOX_USER_ANSIBLE && usermod -aG sudo $PROXMOX_USER_ANSIBLE && echo '$PROXMOX_USER_ANSIBLE ALL=(ALL) NOPASSWD:ALL' >> /etc/sudoers.d/$PROXMOX_USER_ANSIBLE && passwd $PROXMOX_USER_ANSIBLE) && exit"
-# ssh $PROXMOX_USER_ROOT@${PROXMOX_SERVER_IP}
-
-# ansible-playbook -i ./inventories/inventory-root.ini \
-#     --extra-vars "@./variables/ansible-account.yml" \
-#     ./playbooks/update-hosts.yml
-# ansible-playbook -i ./inventories/inventory-root.ini \
-#     --extra-vars "@./variables/ansible-account.yml" \
-#     ./playbooks/configure-permissions.yml
-
-# Use new Ansible user to configure user for the owner of the Proxmox cluster
-# generate-ssh-key "${PROXMOX_USER_ANSIBLE}" "@pam" "$ANSIBLE_SSH_PRIVATE_KEY_USER_FILE" -yes
-# ssh "${PROXMOX_USER_ROOT}"@${PROXMOX_SERVER_IP} "echo 'export PATH=\$PATH:/usr/sbin:/sbin' >> ~/.bashrc"
-# ansible-playbook -i ./inventories/inventory-root.ini \
-#     --extra-vars "@./variables/user-account.yml" \
-#     ./playbooks/configure-permissions.yml
+#install-ansible
 
 # Download latest Ubuntu LXC template on Proxmox
-echo -e "${YELLOW}Creating container with ID ${NEXT_CONTAINER_ID}...${NC}"
-ansible-playbook -i ./inventories/inventory-root.ini \
-    --extra-vars "container_template_filter=ubuntu" \
-    --extra-vars "@./variables/proxmox-infrastructure.yml" \
-    --extra-vars "@./variables/containers/plex-variables.yml" \
-    --extra-vars "container_id=${NEXT_CONTAINER_ID}" \
-    ./playbooks/containers/install-container.yml
+# echo -e "${YELLOW}Creating container with ID ${NEXT_CONTAINER_ID}...${NC}"
+# ansible-playbook -i ./inventories/inventory-root.ini \
+#     --extra-vars "container_template_filter=ubuntu" \
+#     --extra-vars "@./variables/proxmox-infrastructure.yml" \
+#     --extra-vars "@./variables/containers/plex-variables.yml" \
+#     --extra-vars "container_id=${NEXT_CONTAINER_ID}" \
+#     ./playbooks/containers/install-container.yml
 
 # PLEX_SERVER_IP="${PROXMOX_SERVER_IP_BASE}.${NEXT_CONTAINER_ID}"
 # if read -p "Do you want to generate a self-signed SSL certificate and install it on the Plex server? [y/N]: " response; [[ "$response" =~ $YES_REGEX ]]; then
@@ -97,10 +71,44 @@ ansible-playbook -i ./inventories/inventory-root.ini \
 #     echo "Skipping SSL certificate generation."
 # fi
 
-ansible-playbook -i ./inventories/inventory-root.ini \
+# ansible-playbook -i ./inventories/inventory-root.ini \
+#     --extra-vars "container_template_filter=ubuntu" \
+#     --extra-vars "@./variables/proxmox-infrastructure.yml" \
+#     --extra-vars "@./variables/containers/plex-variables.yml" \
+#     --extra-vars "container_id=${NEXT_CONTAINER_ID}" \
+#     --extra-vars "reboot_container=true" \
+#     ./playbooks/containers/setup/plex-setup.yml
+
+# ===================================================================
+# Deploy Container with New Terraform Workflow
+# ===================================================================
+
+# Create container using the new Terraform-based workflow
+echo -e "${YELLOW}Creating container with ID ${NEXT_CONTAINER_ID} using new Terraform workflow...${NC}"
+cd ./playbooks/containers
+ansible-playbook -i ../../inventories/inventory-root.ini \
+    --extra-vars "container_type=plex" \
     --extra-vars "container_template_filter=ubuntu" \
-    --extra-vars "@./variables/proxmox-infrastructure.yml" \
-    --extra-vars "@./variables/containers/plex-variables.yml" \
     --extra-vars "container_id=${NEXT_CONTAINER_ID}" \
-    --extra-vars "reboot_container=true" \
-    ./playbooks/containers/setup/plex-setup.yml
+    install-container.yml
+
+# Return to original directory
+cd ../..
+
+# Optional: Run container setup if needed
+if read -p "Do you want to run the Plex container setup? [y/N]: " response; [[ "$response" =~ $YES_REGEX ]]; then
+    echo -e "${YELLOW}Running Plex container setup...${NC}"
+    ansible-playbook -i ./inventories/inventory-root.ini \
+        --extra-vars "container_template_filter=ubuntu" \
+        --extra-vars "@./variables/proxmox-infrastructure.yml" \
+        --extra-vars "@./variables/containers/plex-variables.yml" \
+        --extra-vars "container_id=${NEXT_CONTAINER_ID}" \
+        --extra-vars "reboot_container=true" \
+        ./playbooks/containers/setup/plex-setup.yml
+else
+    echo "Skipping Plex container setup."
+fi
+
+echo -e "${GREEN}Container deployment completed with new Terraform workflow!${NC}"
+echo -e "${YELLOW}Container should be accessible at: http://${PROXMOX_SERVER_IP_BASE}.${NEXT_CONTAINER_ID}${NC}"
+
