@@ -7,6 +7,15 @@ SSL_CERTIFICATES_PATH="$TEMP_DIR/ssl_certs"
 SSH_KEYS_PATH="$TEMP_DIR/ssh_keys"
 mkdir -p "$TEMP_DIR" "$SSL_CERTIFICATES_PATH" "$SSH_KEYS_PATH"
 
+ansible_relative_path="./ansible"
+variables_templates_relative_path="$ansible_relative_path/variables/templates"
+
+terraform_relative_path="./terraform"
+terraform_temp_relative_path="$terraform_relative_path/tmp"
+terraform_templates_containers_relative_path="$terraform_relative_path/containers"
+terraform_templates_vms_relative_path="$terraform_relative_path/vms"
+mkdir -p "$terraform_temp_relative_path"
+
 PROXMOX_NETWORK_SUBNET=$(grep -oP 'proxmox_network_subnet: "\K[^"]*' ./ansible/variables/proxmox-infrastructure.yml) #"192.168.4"
 PROXMOX_SERVER_IP=$(grep -oP 'proxmox_server_ip: "\K[^"]*' ./ansible/variables/proxmox-infrastructure.yml) #"${PROXMOX_NETWORK_SUBNET}.99"
 PROXMOX_SERVER_PORT=$(grep -oP 'proxmox_server_port: "\K[^"]*' ./ansible/variables/proxmox-infrastructure.yml) #"8006"
@@ -271,4 +280,56 @@ install-ansible() {
 
     ansible --version
     ansible-galaxy collection install -r ./variables/requirements.yml
+}
+
+# Validate that important paths, required for the execution of the scripts have been created
+validate-paths() {
+    scriptRootPath=$1
+
+    if [[ ! -d "$scriptRootPath/$TEMP_DIR" ]]; then
+        echo -e "${RED}Temporary directory not found at: $scriptRootPath/$TEMP_DIR${NC}"
+        exit 1
+    fi
+
+    if [[ ! -d "$scriptRootPath/$ansible_relative_path" ]]; then
+        echo -e "${RED}Ansible directory not found at: $scriptRootPath/$ansible_relative_path${NC}"
+        exit 1
+    fi
+
+    if [[ ! -d "$scriptRootPath/$variables_templates_relative_path" ]]; then
+        echo -e "${RED}Variables templates directory not found at: $scriptRootPath/$variables_templates_relative_path${NC}"
+        exit 1
+    fi
+
+    if [[ ! -d "$scriptRootPath/$terraform_relative_path" ]]; then
+        echo -e "${RED}Terraform directory not found at: $scriptRootPath/$terraform_relative_path${NC}"
+        exit 1
+    fi
+
+    if [[ ! -d "$scriptRootPath/$terraform_temp_relative_path" ]]; then
+        echo -e "${RED}Terraform temporary directory not found at: $scriptRootPath/$terraform_temp_relative_path${NC}"
+        exit 1
+    fi
+
+    if [[ ! -d "$scriptRootPath/$terraform_templates_containers_relative_path" ]]; then
+        echo -e "${RED}Terraform templates containers directory not found at: $scriptRootPath/$terraform_templates_containers_relative_path${NC}"
+        exit 1
+    fi
+
+    if [[ ! -d "$scriptRootPath/$terraform_templates_vms_relative_path" ]]; then
+        echo -e "${RED}Terraform templates VMs directory not found at: $scriptRootPath/$terraform_templates_vms_relative_path${NC}"
+        exit 1
+    fi
+
+    token_id=$(grep -oP "proxmox_api_token_id: \K(.*)" ansible/variables/proxmox-infrastructure.yml)
+    if [[ -z "$token_id" || "$token_id" == "" || "$token_id" == "''" || "$token_id" == '""' ]]; then
+        echo -e "${RED}Proxmox API token ID is not set in ansible/variables/proxmox-infrastructure.yml.${NC}"
+        exit 1
+    fi
+
+    token_secret=$(grep -oP "proxmox_api_token_secret: \K(.*)" ansible/variables/proxmox-infrastructure.yml)
+    if [[ -z "$token_secret" || "$token_secret" == "" || "$token_secret" == "''" || "$token_secret" == '""' ]]; then
+        echo -e "${RED}Proxmox API token secret is not set in ansible/variables/proxmox-infrastructure.yml.${NC}"
+        exit 1
+    fi
 }

@@ -1,0 +1,12 @@
+- name: Change Proxmox storage content types using native command
+  hosts: proxmox
+  become: true
+  gather_facts: false
+  vars:
+    content_types: "vztmpl,images,import"
+
+  tasks:
+    - name: Update storage to allow images and ISOs
+      ansible.builtin.command:
+        cmd: >
+          pvesh set /storage/{{ proxmox_storage_container_templates }} -content {{ content_types }}

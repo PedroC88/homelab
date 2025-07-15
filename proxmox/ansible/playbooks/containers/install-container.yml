@@ -29,21 +29,25 @@
         chdir: "{{ terraform_dir }}"
       delegate_to: localhost
 
-    - name: "Create Terraform plan"
+    - name: "Create Terraform plan for container resources only"
       command: >
         terraform plan
         -var-file="{{ terraform_dir }}/variables/proxmox-infrastructure.tfvars"
         -var-file="{{ terraform_dir }}/variables/containers/{{ container_type }}.tfvars"
+        -target=proxmox_virtual_environment_download_file.container_template
+        -target=proxmox_virtual_environment_container.container
         -out=tfplan
       args:
         chdir: "{{ terraform_dir }}"
       delegate_to: localhost
 
-    - name: "Apply Terraform configuration to create container"
+    - name: "Apply Terraform configuration to create container only"
       command: >
         terraform apply
         -var-file="{{ terraform_dir }}/variables/proxmox-infrastructure.tfvars"
         -var-file="{{ terraform_dir }}/variables/containers/{{ container_type }}.tfvars"
+        -target=proxmox_virtual_environment_download_file.container_template
+        -target=proxmox_virtual_environment_container.container
         -auto-approve
       args:
         chdir: "{{ terraform_dir }}"

@@ -57,54 +57,33 @@ else
     echo -e "${YELLOW}Skipping Ansible installation.${NC}"
 fi
 
-# Define and validate configuration variables and directories
+# Define and validate configuration variables and directories, and update the variables files with those paths
 scriptRootPath=$(pwd)
-terraform_dir="$scriptRootPath/terraform"
+if ! validate-paths $scriptRootPath; then exit 1; fi
 
-if [[ ! -d "$TEMP_DIR" ]]; then
-    echo -e "${RED}Temporary directory not found at: $TMP_DIR${NC}"
-    exit 1
-fi
-
-if [[ ! -d "$terraform_dir" ]]; then
-    echo -e "${RED}Terraform directory not found at: $terraform_dir${NC}"
-    exit 1
-fi
-
-ansible_dir="$scriptRootPath/ansible"
-if [[ ! -d "$ansible_dir" ]]; then
-    echo -e "${RED}Ansible directory not found at: $ansible_dir${NC}"
-    exit 1
-fi
-
-variables_templates_dir="$scriptRootPath/ansible/variables/templates"
-if [[ ! -d "$variables_templates_dir" ]]; then
-    echo -e "${RED}Variables templates directory not found at: $variables_templates_dir${NC}"
-    exit 1
-fi
-
-token_id=$(grep -oP "proxmox_api_token_id: \K(.*)" ansible/variables/proxmox-infrastructure.yml)
-if [[ -z "$token_id" || "$token_id" == "" || "$token_id" == "''" || "$token_id" == '""' ]]; then
-    echo -e "${RED}Proxmox API token ID is not set in ansible/variables/proxmox-infrastructure.yml.${NC}"
-    exit 1
-fi
-
-token_secret=$(grep -oP "proxmox_api_token_secret: \K(.*)" ansible/variables/proxmox-infrastructure.yml)
-if [[ -z "$token_secret" || "$token_secret" == "" || "$token_secret" == "''" || "$token_secret" == '""' ]]; then
-    echo -e "${RED}Proxmox API token secret is not set in ansible/variables/proxmox-infrastructure.yml.${NC}"
-    exit 1
-fi
-
-# Update source-code-variables.yml with the defined paths
 sed -i -E "s#temp_dir:.*#temp_dir: $scriptRootPath/$TEMP_DIR#" ansible/variables/source-code-variables.yml
-sed -i -E "s#terraform_dir:.*#terraform_dir: $terraform_dir#" ansible/variables/source-code-variables.yml
-sed -i -E "s#ansible_dir:.*#ansible_dir: $ansible_dir#" ansible/variables/source-code-variables.yml
-sed -i -E "s#variable_templates_dir:.*#variable_templates_dir: $variables_templates_dir#" ansible/variables/source-code-variables.yml
+sed -i -E "s#ansible_dir:.*#ansible_dir: $scriptRootPath/$ansible_relative_path#" ansible/variables/source-code-variables.yml
+sed -i -E "s#variable_templates_dir:.*#variable_templates_dir: $scriptRootPath/$variables_templates_relative_path#" ansible/variables/source-code-variables.yml
 sed -i -E "s#ansible_ssh_private_key_file=.*#ansible_ssh_private_key_file=$SSH_KEYS_PATH/proxmox#" ansible/inventories/inventory-root.ini
+sed -i -E "s#terraform_dir:.*#terraform_dir: $scriptRootPath/$terraform_relative_path#" ansible/variables/source-code-variables.yml
+sed -i -E "s#terraform_temp_dir:.*#terraform_temp_dir: $scriptRootPath/$terraform_temp_relative_path#" ansible/variables/source-code-variables.yml
+sed -i -E "s#terraform_templates_containers_dir:.*#terraform_templates_containers_dir: $scriptRootPath/$terraform_templates_containers_relative_path#" ansible/variables/source-code-variables.yml
+sed -i -E "s#terraform_templates_vms_dir:.*#terraform_templates_vms_dir: $scriptRootPath/$terraform_templates_vms_relative_path#" ansible/variables/source-code-variables.yml
+
+if read -p "Do you want to update the Proxmox DataCenter configuration? [y/N]: " response; [[ "$response" =~ $YES_REGEX ]]; then
+    echo "Updating Proxmox DataCenter configuration..."
+    ansible-playbook \
+            -i "./ansible/inventories/inventory-root.ini" \
+            -e "@./ansible/variables/source-code-variables.yml" \
+            -e "@./ansible/variables/proxmox-infrastructure.yml" \
+            ansible/playbooks/configure-storage.yml
+else
+    echo -e "${YELLOW}Skipping Proxmox DataCenter configuration update.${NC}"
+fi
 
 # Deploy the Plex container using Ansible
 if read -p "Do you want to deploy the Plex container? [y/N]: " response; [[ "$response" =~ $YES_REGEX ]]; then
-    echo -e "${YELLOW}Deploying Plex container using Ansible...${NC}"
+    echo "Deploying Plex container using Ansible..."
     ansible-playbook \
             -i "./ansible/inventories/inventory-root.ini" \
             -e "@./ansible/variables/source-code-variables.yml" \
@@ -124,13 +103,13 @@ fi
 
 # Deploy the HASS Virtual Machine using Ansible
 if read -p "Do you want to deploy the HASS Virtual Machine? [y/N]: " response; [[ "$response" =~ $YES_REGEX ]]; then
-    echo -e "${YELLOW}Deploying HASS Virtual Machine using Ansible...${NC}"
+    echo "Deploying HASS Virtual Machine using Ansible..."
     ansible-playbook \
             -i "./ansible/inventories/inventory-root.ini" \
             -e "@./ansible/variables/source-code-variables.yml" \
             -e "@./ansible/variables/proxmox-infrastructure.yml" \
             -e "@./ansible/variables/vms/hass-variables.yml" \
-            ansible/playbooks/vms/install-vm.yml
+            ansible/playbooks/vms/install-virtual-machine.yml
 else
     echo -e "${YELLOW}Skipping HASS Virtual Machine deployment.${NC}"
 fi

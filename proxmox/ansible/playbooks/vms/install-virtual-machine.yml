@@ -1,0 +1,84 @@
+- name: Download and install the latest version of a Proxmox virtual machine using Terraform
+  hosts: proxmox
+  gather_facts: true
+
+  tasks:
+    - name: Download file from URL
+      ansible.builtin.get_url:
+        url: "{{ vm_disk_0_url }}"
+        dest: "{{ temp_dir }}/{{ vm_disk_0_url | basename }}"
+        mode: '0700'  # Only octal notation is supported, 0700 = u+rwx;g=;o=
+      delegate_to: localhost
+
+    - name: "Uncompress VM disk image (.xz)"
+      ansible.builtin.command:
+        cmd: "xz -d -k {{ temp_dir }}/{{ vm_disk_0_url | basename }}"
+      delegate_to: localhost
+      args:
+        creates: "{{ temp_dir }}/{{ vm_disk_0_url | basename | regex_replace('\\.xz$', '') }}"
+      register: uncompress_result
+
+    - name: "Set vm_disk_0_img_path variable"
+      set_fact:
+        vm_disk_0_img_path: "{{ temp_dir }}/{{ vm_disk_0_url | basename | regex_replace('\\.xz$', '') }}"
+
+    - name: "Generate infrastructure terraform .tfvars file"
+      template:
+        src: "{{ variable_templates_dir }}/proxmox-infrastructure.tfvars.j2"
+        dest: "{{ terraform_templates_vms_dir }}/proxmox-infrastructure-variables.tfvars"
+        backup: no
+      delegate_to: localhost
+
+    - name: "Generate VM-specific terraform .tfvars file"
+      template:
+        src: "{{ variable_templates_dir }}/virtual-machine-config.tfvars.j2"
+        dest: "{{ terraform_templates_vms_dir }}/vm-{{ vm_type }}-variables.tfvars"
+        backup: no
+      delegate_to: localhost
+
+    - name: "Initialize Terraform in {{ terraform_templates_vms_dir }}"
+      command: terraform init
+      args:
+        chdir: "{{ terraform_templates_vms_dir }}"
+      delegate_to: localhost
+
+    - name: "Validate Terraform configuration"
+      command: terraform validate
+      args:
+        chdir: "{{ terraform_templates_vms_dir }}"
+      delegate_to: localhost
+
+    - name: "Create Terraform plan for VM resources only"
+      command: >
+        terraform plan
+        -var-file="{{ terraform_templates_vms_dir }}/proxmox-infrastructure-variables.tfvars"
+        -var-file="{{ terraform_templates_vms_dir }}/vm-{{ vm_type }}-variables.tfvars"
+        -target=proxmox_virtual_environment_file.vm_template
+        -out=tfplan
+      args:
+        chdir: "{{ terraform_templates_vms_dir }}"
+      delegate_to: localhost
+
+    - name: "Apply Terraform configuration to create VM only"
+      command: >
+        terraform apply
+        -var-file="{{ terraform_templates_vms_dir }}/proxmox-infrastructure-variables.tfvars"
+        -var-file="{{ terraform_templates_vms_dir }}/vm-{{ vm_type }}-variables.tfvars"
+        -target=proxmox_virtual_environment_file.vm_template
+        -auto-approve
+      args:
+        chdir: "{{ terraform_templates_vms_dir }}"
+      delegate_to: localhost
+      register: terraform_result
+
+    - name: "Show Terraform apply result"
+      debug:
+        var: terraform_result
+
+    # - name: "Verify VM is running"
+    #   pause:
+    #     seconds: 10
+
+    # - name: "Check VM status"
+    #   command: "qm status {{ vm_id }}"
+    #   register: vm_status
