@@ -4,14 +4,14 @@
   gather_facts: true
 
   tasks:
-    - name: "Generate infrastructure .tfvars file"
+    - name: "Generate infrastructure terraform .tfvars file"
       template:
         src: "{{ variable_templates_dir }}/proxmox-infrastructure.tfvars.j2"
         dest: "{{ terraform_dir }}/variables/proxmox-infrastructure.tfvars"
         backup: no
       delegate_to: localhost
 
-    - name: "Generate container-specific .tfvars file"
+    - name: "Generate container-specific terraform .tfvars file"
       template:
         src: "{{ variable_templates_dir }}/container-config.tfvars.j2"
         dest: "{{ terraform_dir }}/variables/containers/{{ container_type }}.tfvars"
@@ -55,14 +55,14 @@
       debug:
         var: terraform_result
 
-    # - name: "Verify container is running"
-    #   pause:
-    #     seconds: 10
+    - name: "Verify container is running"
+      pause:
+        seconds: 10
 
-    # - name: "Check container status"
-    #   command: "pct status {{ container_id }}"
-    #   register: container_status
+    - name: "Check container status"
+      command: "pct status {{ container_id }}"
+      register: container_status
 
-    # - name: "Display container status"
-    #   debug:
-    #     msg: "Container {{ container_id }} status: {{ container_status.stdout }}"
+    - name: "Display container status"
+      debug:
+        msg: "Container {{ container_id }} status: {{ container_status.stdout }}"

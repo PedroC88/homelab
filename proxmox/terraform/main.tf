@@ -9,15 +9,12 @@ terraform {
       source  = "bpg/proxmox"
       version = "0.79.0"
     }
-    # null = {
-    #   source  = "hashicorp/null"
-    #   version = "~> 3.0"
-    # }
   }
 }
 
 provider "proxmox" {
   endpoint = var.proxmox_api_url
+  //TODO: Evaluate creating a session key dynamically
   api_token = "${var.proxmox_api_token_id}=${var.proxmox_api_token_secret}"
   insecure = true
 }

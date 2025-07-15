@@ -2,9 +2,13 @@
 
 source ./load-helper-functions.sh
 
-if read -p "Do you want to update the Proxmox system? [y/N]: " response; [[ "$response" =~ $YES_REGEX ]]; then
-    echo -e "${GREEN}Updating Proxmox system...${NC}"
-    update-system -yes
+if read -p "Do you want to update this system before starting? [y/N]: " response; [[ "$response" =~ $YES_REGEX ]]; then
+    if sudo update-system -yes; then
+        echo -e "${GREEN}System update completed successfully${NC}"
+    else
+        echo -e "${RED}System update failed.${NC}"
+        exit 1
+    fi
 else
     echo -e "${YELLOW}Skipping system update.${NC}"
 fi
@@ -42,6 +46,17 @@ else
     exit 1
 fi
 
+if read -p "Do you want to install Ansible on this system? [y/N]: " response; [[ "$response" =~ $YES_REGEX ]]; then
+    if $(sudo install-ansible); then
+        echo -e "${GREEN}Ansible installation completed successfully${NC}"
+    else
+        echo -e "${RED}Ansible installation failed.${NC}"
+        exit 1
+    fi
+else
+    echo -e "${YELLOW}Skipping Ansible installation.${NC}"
+fi
+
 # Define and validate configuration variables and directories
 scriptRootPath=$(pwd)
 terraform_dir="$scriptRootPath/terraform"
@@ -50,14 +65,17 @@ if [[ ! -d "$terraform_dir" ]]; then
     exit 1
 fi
 
+ansible_dir="$scriptRootPath/ansible"
+if [[ ! -d "$ansible_dir" ]]; then
+    echo -e "${RED}Ansible directory not found at: $ansible_dir${NC}"
+    exit 1
+fi
+
 variables_templates_dir="$scriptRootPath/ansible/variables/templates"
 if [[ ! -d "$variables_templates_dir" ]]; then
     echo -e "${RED}Variables templates directory not found at: $variables_templates_dir${NC}"
     exit 1
 fi
-
-sed -i -E "s#terraform_dir:.*#terraform_dir: $terraform_dir#" ansible/variables/source-code-variables.yml
-sed -i -E "s#variable_templates_dir:.*#variable_templates_dir: $variables_templates_dir#" ansible/variables/source-code-variables.yml
 
 token_id=$(grep -oP "proxmox_api_token_id: \K(.*)" ansible/variables/proxmox-infrastructure.yml)
 if [[ -z "$token_id" || "$token_id" == "" || "$token_id" == "''" || "$token_id" == '""' ]]; then
@@ -71,6 +89,11 @@ if [[ -z "$token_secret" || "$token_secret" == "" || "$token_secret" == "''" || 
     exit 1
 fi
 
+sed -i -E "s#terraform_dir:.*#terraform_dir: $terraform_dir#" ansible/variables/source-code-variables.yml
+sed -i -E "s#ansible_dir:.*#ansible_dir: $ansible_dir#" ansible/variables/source-code-variables.yml
+sed -i -E "s#variable_templates_dir:.*#variable_templates_dir: $variables_templates_dir#" ansible/variables/source-code-variables.yml
+sed -i -E "s#ansible_ssh_private_key_file=.*#ansible_ssh_private_key_file=$SSH_KEYS_PATH/proxmox#" ansible/inventories/inventory-root.ini
+
 Deploy the Plex container using Ansible
 echo -e "${YELLOW}Deploying Plex container using Ansible...${NC}"
 ansible-playbook \
@@ -79,3 +102,10 @@ ansible-playbook \
         -e "@./ansible/variables/proxmox-infrastructure.yml" \
         -e "@./ansible/variables/containers/plex-variables.yml" \
         ansible/playbooks/containers/install-container.yml
+
+ansible-playbook \
+        -i "./ansible/inventories/inventory-root.ini" \
+        -e "@./ansible/variables/source-code-variables.yml" \
+        -e "@./ansible/variables/proxmox-infrastructure.yml" \
+        -e "@./ansible/variables/containers/plex-variables.yml" \
+        ansible/playbooks/containers/plex-setup.yml
