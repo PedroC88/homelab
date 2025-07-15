@@ -1,5 +1,6 @@
 *.retry
 .ansible/
+tmp/
 
 # Local .terraform directories
 .terraform/
