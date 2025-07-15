@@ -2,10 +2,10 @@
 
 # Constants that shouldn't be modified
 YES_REGEX='^-?([Yy]([Ee][Ss])?)$'
-TEMP_FOLDER="./tmp"
-SSL_CERTIFICATES_PATH="$TEMP_FOLDER/ssl_certs"
-SSH_KEYS_PATH="$TEMP_FOLDER/ssh_keys"
-mkdir -p "$TEMP_FOLDER" "$SSL_CERTIFICATES_PATH" "$SSH_KEYS_PATH"
+TEMP_DIR="./tmp"
+SSL_CERTIFICATES_PATH="$TEMP_DIR/ssl_certs"
+SSH_KEYS_PATH="$TEMP_DIR/ssh_keys"
+mkdir -p "$TEMP_DIR" "$SSL_CERTIFICATES_PATH" "$SSH_KEYS_PATH"
 
 PROXMOX_NETWORK_SUBNET=$(grep -oP 'proxmox_network_subnet: "\K[^"]*' ./ansible/variables/proxmox-infrastructure.yml) #"192.168.4"
 PROXMOX_SERVER_IP=$(grep -oP 'proxmox_server_ip: "\K[^"]*' ./ansible/variables/proxmox-infrastructure.yml) #"${PROXMOX_NETWORK_SUBNET}.99"

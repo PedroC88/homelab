@@ -60,6 +60,12 @@ fi
 # Define and validate configuration variables and directories
 scriptRootPath=$(pwd)
 terraform_dir="$scriptRootPath/terraform"
+
+if [[ ! -d "$TEMP_DIR" ]]; then
+    echo -e "${RED}Temporary directory not found at: $TMP_DIR${NC}"
+    exit 1
+fi
+
 if [[ ! -d "$terraform_dir" ]]; then
     echo -e "${RED}Terraform directory not found at: $terraform_dir${NC}"
     exit 1
@@ -89,23 +95,42 @@ if [[ -z "$token_secret" || "$token_secret" == "" || "$token_secret" == "''" || 
     exit 1
 fi
 
+# Update source-code-variables.yml with the defined paths
+sed -i -E "s#temp_dir:.*#temp_dir: $scriptRootPath/$TEMP_DIR#" ansible/variables/source-code-variables.yml
 sed -i -E "s#terraform_dir:.*#terraform_dir: $terraform_dir#" ansible/variables/source-code-variables.yml
 sed -i -E "s#ansible_dir:.*#ansible_dir: $ansible_dir#" ansible/variables/source-code-variables.yml
 sed -i -E "s#variable_templates_dir:.*#variable_templates_dir: $variables_templates_dir#" ansible/variables/source-code-variables.yml
 sed -i -E "s#ansible_ssh_private_key_file=.*#ansible_ssh_private_key_file=$SSH_KEYS_PATH/proxmox#" ansible/inventories/inventory-root.ini
 
-Deploy the Plex container using Ansible
-echo -e "${YELLOW}Deploying Plex container using Ansible...${NC}"
-ansible-playbook \
-        -i "./ansible/inventories/inventory-root.ini" \
-        -e "@./ansible/variables/source-code-variables.yml" \
-        -e "@./ansible/variables/proxmox-infrastructure.yml" \
-        -e "@./ansible/variables/containers/plex-variables.yml" \
-        ansible/playbooks/containers/install-container.yml
+# Deploy the Plex container using Ansible
+if read -p "Do you want to deploy the Plex container? [y/N]: " response; [[ "$response" =~ $YES_REGEX ]]; then
+    echo -e "${YELLOW}Deploying Plex container using Ansible...${NC}"
+    ansible-playbook \
+            -i "./ansible/inventories/inventory-root.ini" \
+            -e "@./ansible/variables/source-code-variables.yml" \
+            -e "@./ansible/variables/proxmox-infrastructure.yml" \
+            -e "@./ansible/variables/containers/plex-variables.yml" \
+            ansible/playbooks/containers/install-container.yml
 
-ansible-playbook \
-        -i "./ansible/inventories/inventory-root.ini" \
-        -e "@./ansible/variables/source-code-variables.yml" \
-        -e "@./ansible/variables/proxmox-infrastructure.yml" \
-        -e "@./ansible/variables/containers/plex-variables.yml" \
-        ansible/playbooks/containers/plex-setup.yml
+    ansible-playbook \
+            -i "./ansible/inventories/inventory-root.ini" \
+            -e "@./ansible/variables/source-code-variables.yml" \
+            -e "@./ansible/variables/proxmox-infrastructure.yml" \
+            -e "@./ansible/variables/containers/plex-variables.yml" \
+            ansible/playbooks/containers/plex-setup.yml
+else
+    echo -e "${YELLOW}Skipping Plex container deployment.${NC}"
+fi
+
+# Deploy the HASS Virtual Machine using Ansible
+if read -p "Do you want to deploy the HASS Virtual Machine? [y/N]: " response; [[ "$response" =~ $YES_REGEX ]]; then
+    echo -e "${YELLOW}Deploying HASS Virtual Machine using Ansible...${NC}"
+    ansible-playbook \
+            -i "./ansible/inventories/inventory-root.ini" \
+            -e "@./ansible/variables/source-code-variables.yml" \
+            -e "@./ansible/variables/proxmox-infrastructure.yml" \
+            -e "@./ansible/variables/vms/hass-variables.yml" \
+            ansible/playbooks/vms/install-vm.yml
+else
+    echo -e "${YELLOW}Skipping HASS Virtual Machine deployment.${NC}"
+fi

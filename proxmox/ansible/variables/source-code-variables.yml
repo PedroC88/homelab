@@ -1,6 +1,8 @@
 # Source Code Variables
 # These variables define paths and configurations related to the source code structure
 
+temp_dir: /home/pedro/HomeLab/proxmox/./tmp
+
 # Terraform directory relative to the playbook directory
 terraform_dir: /home/pedro/HomeLab/proxmox/terraform
 

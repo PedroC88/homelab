@@ -1,4 +1,6 @@
 # Plex Container Configuration
+# This file contains the configuration for a Plex Media Server container in Proxmox.
+
 container_id: 100
 container_type: "plex"
 container_hostname: "plex.local"

@@ -1,5 +1,5 @@
-# Container Resource Definitions
-# This file contains the resource definitions for LXC containers
+# Container Resource Definitions for Proxmox
+# This file contains the resource definitions for LXC containers in Proxmox using Terraform.
 
 # Download the OS template if it doesn't exist
 resource "proxmox_virtual_environment_download_file" "container_template" {
