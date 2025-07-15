@@ -1,6 +1,5 @@
 - name: Download and install the latest version of a Proxmox LXC container using Terraform
   hosts: proxmox
-  # become: true
   gather_facts: true
 
   tasks:
