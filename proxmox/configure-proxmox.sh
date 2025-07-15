@@ -1,0 +1,81 @@
+#!/bin/bash
+
+source ./load-helper-functions.sh
+
+if read -p "Do you want to update the Proxmox system? [y/N]: " response; [[ "$response" =~ $YES_REGEX ]]; then
+    echo -e "${GREEN}Updating Proxmox system...${NC}"
+    update-system -yes
+else
+    echo -e "${YELLOW}Skipping system update.${NC}"
+fi
+
+# Generate and install self-signed SSL certificate
+if read -p "Do you want to generate a self-signed SSL certificate and install it on the remote server? [y/N]: " response; [[ "$response" =~ $YES_REGEX ]]; then
+    generate-self-signed-root-ssl-certificate "$SSL_CERTIFICATES_PATH"
+    generate-self-signed-ssl-certificate "$SSL_CERTIFICATES_PATH" "proxmox" "$PROXMOX_SERVER_IP"
+
+    if install-self-signed-ssl-certificate "$SSL_CERTIFICATES_PATH" "proxmox" "$PROXMOX_USER_ROOT" "$PROXMOX_SERVER_IP" "/etc/pve/local/pveproxy-ssl"; then
+        echo -e "${GREEN}SSL certificate installation completed successfully${NC}"
+        echo -e "${GREEN}Web UI should be accessible at: https://${PROXMOX_SERVER_IP}:${PROXMOX_SERVER_PORT}${NC}"
+    else
+        echo -e "${RED}SSL certificate installation failed. Web UI should still be accessible with the previous certificate.${NC}"
+    fi
+else
+    echo -e "${YELLOW}Skipping SSL certificate generation.${NC}"
+fi
+
+# Generate and install SSH keys for the Proxmox root user
+if read -p "Do you want to generate SSH keys for the Proxmox root user? [y/N]: " response; [[ "$response" =~ $YES_REGEX ]]; then
+    if generate-ssh-key "${PROXMOX_USER_ROOT}" "@pam" "${SSH_KEYS_PATH}" "proxmox" "${PROXMOX_SERVER_IP}" -yes; then
+        echo -e "${GREEN}SSH key generation completed successfully${NC}"
+    else
+        echo -e "${RED}SSH key generation failed.${NC}"
+    fi
+else
+    echo -e "${YELLOW}Skipping SSH key generation.${NC}"
+fi
+
+if curl -k -s --max-time 10 "https://${PROXMOX_SERVER_IP}:${PROXMOX_SERVER_PORT}" > /dev/null 2>&1; then
+    echo -e "${GREEN}Web UI is accessible at: https://${PROXMOX_SERVER_IP}:${PROXMOX_SERVER_PORT}${NC}"
+else
+    echo -e "${YELLOW}Web UI may still be starting up. Please wait a moment and try accessing: https://${PROXMOX_SERVER_IP}:${PROXMOX_SERVER_PORT}${NC}"
+    exit 1
+fi
+
+# Define and validate configuration variables and directories
+scriptRootPath=$(pwd)
+terraform_dir="$scriptRootPath/terraform"
+if [[ ! -d "$terraform_dir" ]]; then
+    echo -e "${RED}Terraform directory not found at: $terraform_dir${NC}"
+    exit 1
+fi
+
+variables_templates_dir="$scriptRootPath/ansible/variables/templates"
+if [[ ! -d "$variables_templates_dir" ]]; then
+    echo -e "${RED}Variables templates directory not found at: $variables_templates_dir${NC}"
+    exit 1
+fi
+
+sed -i -E "s#terraform_dir:.*#terraform_dir: $terraform_dir#" ansible/variables/source-code-variables.yml
+sed -i -E "s#variable_templates_dir:.*#variable_templates_dir: $variables_templates_dir#" ansible/variables/source-code-variables.yml
+
+token_id=$(grep -oP "proxmox_api_token_id: \K(.*)" ansible/variables/proxmox-infrastructure.yml)
+if [[ -z "$token_id" || "$token_id" == "" || "$token_id" == "''" || "$token_id" == '""' ]]; then
+    echo -e "${RED}Proxmox API token ID is not set in ansible/variables/proxmox-infrastructure.yml.${NC}"
+    exit 1
+fi
+
+token_secret=$(grep -oP "proxmox_api_token_secret: \K(.*)" ansible/variables/proxmox-infrastructure.yml)
+if [[ -z "$token_secret" || "$token_secret" == "" || "$token_secret" == "''" || "$token_secret" == '""' ]]; then
+    echo -e "${RED}Proxmox API token secret is not set in ansible/variables/proxmox-infrastructure.yml.${NC}"
+    exit 1
+fi
+
+Deploy the Plex container using Ansible
+echo -e "${YELLOW}Deploying Plex container using Ansible...${NC}"
+ansible-playbook \
+        -i "./ansible/inventories/inventory-root.ini" \
+        -e "@./ansible/variables/source-code-variables.yml" \
+        -e "@./ansible/variables/proxmox-infrastructure.yml" \
+        -e "@./ansible/variables/containers/plex-variables.yml" \
+        ansible/playbooks/containers/install-container.yml

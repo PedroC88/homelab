@@ -1,21 +1,21 @@
 - name: Download and install the latest version of a Proxmox LXC container using Terraform
   hosts: proxmox
-  become: true
+  # become: true
   gather_facts: true
 
   tasks:
     - name: "Generate infrastructure .tfvars file"
       template:
-        src: "{{ infrastructure_template_file }}"
-        dest: "{{ terraform_dir }}/{{ infrastructure_config_file }}"
-        backup: yes
+        src: "{{ variable_templates_dir }}/proxmox-infrastructure.tfvars.j2"
+        dest: "{{ terraform_dir }}/variables/proxmox-infrastructure.tfvars"
+        backup: no
       delegate_to: localhost
 
     - name: "Generate container-specific .tfvars file"
       template:
-        src: "{{ container_template_file }}"
-        dest: "{{ terraform_dir }}/{{ container_config_file }}"
-        backup: yes
+        src: "{{ variable_templates_dir }}/container-config.tfvars.j2"
+        dest: "{{ terraform_dir }}/variables/containers/{{ container_type }}.tfvars"
+        backup: no
       delegate_to: localhost
 
     - name: "Initialize Terraform in {{ terraform_dir }}"
@@ -33,8 +33,8 @@
     - name: "Create Terraform plan"
       command: >
         terraform plan
-        -var-file="{{ infrastructure_config_file }}"
-        -var-file="{{ container_config_file }}"
+        -var-file="{{ terraform_dir }}/variables/proxmox-infrastructure.tfvars"
+        -var-file="{{ terraform_dir }}/variables/containers/{{ container_type }}.tfvars"
         -out=tfplan
       args:
         chdir: "{{ terraform_dir }}"
@@ -43,8 +43,8 @@
     - name: "Apply Terraform configuration to create container"
       command: >
         terraform apply
-        -var-file="{{ infrastructure_config_file }}"
-        -var-file="{{ container_config_file }}"
+        -var-file="{{ terraform_dir }}/variables/proxmox-infrastructure.tfvars"
+        -var-file="{{ terraform_dir }}/variables/containers/{{ container_type }}.tfvars"
         -auto-approve
       args:
         chdir: "{{ terraform_dir }}"
@@ -55,14 +55,14 @@
       debug:
         var: terraform_result
 
-    - name: "Verify container is running"
-      pause:
-        seconds: 10
+    # - name: "Verify container is running"
+    #   pause:
+    #     seconds: 10
 
-    - name: "Check container status"
-      command: "pct status {{ container_id }}"
-      register: container_status
+    # - name: "Check container status"
+    #   command: "pct status {{ container_id }}"
+    #   register: container_status
 
-    - name: "Display container status"
-      debug:
-        msg: "Container {{ container_id }} status: {{ container_status.stdout }}"
+    # - name: "Display container status"
+    #   debug:
+    #     msg: "Container {{ container_id }} status: {{ container_status.stdout }}"

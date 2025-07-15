@@ -1,5 +1,6 @@
 # Plex Container Configuration
 container_id: 100
+container_type: "plex"
 container_hostname: "plex.local"
 container_description: "Plex Media Server container"
 container_memory: 4096
@@ -8,16 +9,5 @@ container_unprivileged: true
 container_onboot: true
 container_start: true
 container_storage: "local-lvm"
-container_storage_size: "8G"
-
-# Container template - this will be automatically downloaded by Terraform if needed
-container_template: "ubuntu-22.04-standard_22.04-1_amd64.tar.zst"
-
-# Legacy variables (may be needed for other tasks)
-container_arch: amd64
-container_features: nesting=1
-container_vnet_ip_start: "192.168.4."
-container_net0: name=eth0,bridge=vmbr0,firewall=1,gw=192.168.4.99,type=veth,ip=
-container_ostype: ubuntu
-container_rootfs: local-lvm:8
-container_swap: 512
+container_storage_size: 8
+container_template: "ubuntu-25.04-standard_25.04-1.1_amd64.tar.zst"

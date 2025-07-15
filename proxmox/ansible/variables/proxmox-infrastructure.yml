@@ -4,8 +4,8 @@ proxmox_server_port: "8006"
 proxmox_node: "proxmox"
 
 # Proxmox API Configuration
-proxmox_api_token_id: "root@pam!terraform"
-proxmox_api_token_secret: "your-secret-token-value"
+proxmox_api_token_id: "root@pam!ansible"
+proxmox_api_token_secret: "2b2974d3-d279-483c-963c-9ca57e038666"
 
 # Network Configuration
 proxmox_network_subnet: "192.168.4"

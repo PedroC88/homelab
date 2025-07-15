@@ -2,11 +2,11 @@
 # These variables define paths and configurations related to the source code structure
 
 # Terraform directory relative to the playbook directory
-terraform_dir: "{{ playbook_dir }}/../../terraform"
+terraform_dir: /home/pedro/HomeLab/proxmox/terraform
 
 # Template file paths
-container_template_file: "variables/containers/container-config.tfvars.j2"
-infrastructure_template_file: "variables/proxmox-infrastructure.tfvars.j2"
+variable_templates_dir: /home/pedro/HomeLab/proxmox/ansible/variables/templates
+# infrastructure_template_file: "variables/proxmox-infrastructure.tfvars.j2"
 
 # Generated config file paths
 container_config_file: "config/container-{{ container_type }}.tfvars"
