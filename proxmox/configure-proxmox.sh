@@ -3,7 +3,7 @@
 source ./load-helper-functions.sh
 
 if read -p "Do you want to update this system before starting? [y/N]: " response; [[ "$response" =~ $YES_REGEX ]]; then
-    if sudo update-system -yes; then
+    if update-system -yes; then
         echo -e "${GREEN}System update completed successfully${NC}"
     else
         echo -e "${RED}System update failed.${NC}"
@@ -47,7 +47,7 @@ else
 fi
 
 if read -p "Do you want to install Ansible on this system? [y/N]: " response; [[ "$response" =~ $YES_REGEX ]]; then
-    if $(sudo install-ansible); then
+    if install-ansible; then
         echo -e "${GREEN}Ansible installation completed successfully${NC}"
     else
         echo -e "${RED}Ansible installation failed.${NC}"

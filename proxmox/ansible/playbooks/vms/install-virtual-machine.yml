@@ -18,13 +18,19 @@
         creates: "{{ temp_dir }}/{{ vm_disk_0_url | basename | regex_replace('\\.xz$', '') }}"
       register: uncompress_result
 
+    - name: "Set vm_disk_0_image_name variable"
+      set_fact:
+        vm_disk_0_image_name: "{{ vm_disk_0_url | basename | regex_replace('\\.xz$', '') }}"
+
     - name: "Set vm_disk_0_img_path variable"
       set_fact:
-        vm_disk_0_img_path: "{{ temp_dir }}/{{ vm_disk_0_url | basename | regex_replace('\\.xz$', '') }}"
+        vm_disk_0_img_path: "{{ temp_dir }}/{{ vm_disk_0_image_name }}"
 
     - name: Create Variables Directory
-      template:
-        command: mkdir -p {{ terraform_templates_vms_dir }}/variables
+      ansible.builtin.file:
+        path: "{{ terraform_templates_vms_dir }}/variables"
+        state: directory
+        mode: '0755'
       delegate_to: localhost
 
     - name: "Generate infrastructure terraform .tfvars file"
@@ -84,10 +90,7 @@
 
     - name: "Attach uploaded disk image to VM"
       ansible.builtin.command: >
-        qm set {{ vm_id }} --scsi0 {{ vm_storage }}:{{ vm_disk_0_img_path }}
-      args:
-        chdir: "{{ terraform_templates_vms_dir }}"
-      delegate_to: localhost
+        qm set {{ vm_id }} --scsi0 {{ proxmox_storage_main }}:{{ vm_disk_0_image_name }}
 
     - name: "Verify VM is running"
       pause:

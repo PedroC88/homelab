@@ -8,7 +8,8 @@ SSH_KEYS_PATH="$TEMP_DIR/ssh_keys"
 mkdir -p "$TEMP_DIR" "$SSL_CERTIFICATES_PATH" "$SSH_KEYS_PATH"
 
 ansible_relative_path="./ansible"
-variables_templates_relative_path="$ansible_relative_path/variables/templates"
+ansible_vars_relative_path="$ansible_relative_path/variables"
+variables_templates_relative_path="$ansible_vars_relative_path/templates"
 
 terraform_relative_path="./terraform"
 terraform_temp_relative_path="$terraform_relative_path/tmp"
@@ -39,7 +40,7 @@ update-system() {
     shouldUpgrade=0
 
     echo "Updating apt package lists..."
-    apt update -y
+    sudo apt update -y
 
     if [ $# -eq 0 ]; then
         echo "Upgrade packages? [y/N]: "
@@ -52,10 +53,10 @@ update-system() {
 
     if [ "$shouldUpgrade" -eq 1 ]; then
         echo "Upgrading installed packages..."
-        apt full-upgrade -y
+        sudo apt full-upgrade -y
     fi
 
-    apt autoremove -y
+    sudo apt autoremove -y
     echo -e "${GREEN}System updated successfully.${NC}"
 }
 
@@ -280,14 +281,14 @@ generate-ssh-key() {
 install-ansible() {
     echo "Installing Ansible via apt..."
 
-    apt update -y
-    apt install -y software-properties-common
-    add-apt-repository --yes --update ppa:ansible/ansible
-    apt install -y ansible-core
-    apt autoremove -y
+    sudo apt update -y
+    sudo apt install -y software-properties-common
+    sudo add-apt-repository --yes --update ppa:ansible/ansible
+    sudo apt install -y ansible-core
+    sudo apt autoremove -y
 
     ansible --version
-    ansible-galaxy collection install -r ./variables/requirements.yml
+    ansible-galaxy collection install -r "$ansible_vars_relative_path/requirements.yml"
 }
 
 # Validate that important paths, required for the execution of the scripts have been created
