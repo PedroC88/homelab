@@ -72,11 +72,14 @@ sed -i -E "s#terraform_templates_vms_dir:.*#terraform_templates_vms_dir: $script
 
 if read -p "Do you want to update the Proxmox DataCenter configuration? [y/N]: " response; [[ "$response" =~ $YES_REGEX ]]; then
     echo "Updating Proxmox DataCenter configuration..."
-    ansible-playbook \
+    if ! ansible-playbook \
             -i "./ansible/inventories/inventory-root.ini" \
             -e "@./ansible/variables/source-code-variables.yml" \
             -e "@./ansible/variables/proxmox-infrastructure.yml" \
-            ansible/playbooks/configure-storage.yml
+            ansible/playbooks/configure-storage.yml; then
+        echo -e "${RED}There was an error with the last script, review the output and re-run the script as needed.${NC}"
+        exit 1
+    fi
 else
     echo -e "${YELLOW}Skipping Proxmox DataCenter configuration update.${NC}"
 fi
@@ -84,19 +87,25 @@ fi
 # Deploy the Plex container using Ansible
 if read -p "Do you want to deploy the Plex container? [y/N]: " response; [[ "$response" =~ $YES_REGEX ]]; then
     echo "Deploying Plex container using Ansible..."
-    ansible-playbook \
+    if ! ansible-playbook \
             -i "./ansible/inventories/inventory-root.ini" \
             -e "@./ansible/variables/source-code-variables.yml" \
             -e "@./ansible/variables/proxmox-infrastructure.yml" \
             -e "@./ansible/variables/containers/plex-variables.yml" \
-            ansible/playbooks/containers/install-container.yml
+            ansible/playbooks/containers/install-container.yml; then
+        echo -e "${RED}There was an error with the last script, review the output and re-run the script as needed.${NC}"
+        exit 1
+    fi
 
-    ansible-playbook \
+    if ! ansible-playbook \
             -i "./ansible/inventories/inventory-root.ini" \
             -e "@./ansible/variables/source-code-variables.yml" \
             -e "@./ansible/variables/proxmox-infrastructure.yml" \
             -e "@./ansible/variables/containers/plex-variables.yml" \
-            ansible/playbooks/containers/plex-setup.yml
+            ansible/playbooks/containers/plex-setup.yml; then
+        echo -e "${RED}There was an error with the last script, review the output and re-run the script as needed.${NC}"
+        exit 1
+    fi
 else
     echo -e "${YELLOW}Skipping Plex container deployment.${NC}"
 fi
@@ -104,12 +113,15 @@ fi
 # Deploy the HASS Virtual Machine using Ansible
 if read -p "Do you want to deploy the HASS Virtual Machine? [y/N]: " response; [[ "$response" =~ $YES_REGEX ]]; then
     echo "Deploying HASS Virtual Machine using Ansible..."
-    ansible-playbook \
+    if ! ansible-playbook \
             -i "./ansible/inventories/inventory-root.ini" \
             -e "@./ansible/variables/source-code-variables.yml" \
             -e "@./ansible/variables/proxmox-infrastructure.yml" \
             -e "@./ansible/variables/vms/hass-variables.yml" \
-            ansible/playbooks/vms/install-virtual-machine.yml
+            ansible/playbooks/vms/install-virtual-machine.yml; then
+        echo -e "${RED}There was an error with the last script, review the output and re-run the script as needed.${NC}"
+        exit 1
+    fi
 else
     echo -e "${YELLOW}Skipping HASS Virtual Machine deployment.${NC}"
 fi
