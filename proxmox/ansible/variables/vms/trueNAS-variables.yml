@@ -1,0 +1,24 @@
+# Home Assistant VM Configuration
+# This file contains the configuration for a Home Assistant virtual machine in Proxmox.
+
+# Hardware Configuration
+vm_id: 100
+vm_type: "trueNAS"
+vm_hostname: "trueNAS.local"
+vm_description: "TrueNAS virtual machine"
+vm_memory: 8192
+vm_cores: 2
+vm_onboot: true
+vm_start: false
+
+# Storage Configuration
+vm_storage: "local-lvm"
+vm_storage_size: 32
+vm_disk_0_url: "https://download.sys.truenas.net/TrueNAS-SCALE-Fangtooth/25.04.1/TrueNAS-SCALE-25.04.1.iso"
+vm_disk_0_interface: "virtio0"
+vm_disk_0_mount_as_cdrom: true
+vm_disks_passthrough_search_string: "T-FORCE"
+
+# System Configuration
+vm_os_type: "l26"
+vm_bios_type: "ovmf"

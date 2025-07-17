@@ -103,3 +103,7 @@
     - name: "Check VM status"
       command: "qm status {{ vm_id }}"
       register: vm_status
+
+    - name: "Display VM status"
+      debug:
+        var: "VM {{ vm_id }} status: {{ vm_status.stdout }}"

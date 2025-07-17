@@ -3,11 +3,10 @@
 
 #Upload the disk image to Proxmox directory storage (supports qcow2)
 resource "proxmox_virtual_environment_file" "vm_template" {
-  content_type = "import"
   datastore_id = "local"
   node_name    = var.proxmox_node
   source_file {
-    path = var.vm_disk_0_img_path
+    path       = var.vm_disk_0_img_path
   }
 }
 
@@ -39,17 +38,27 @@ resource "proxmox_virtual_environment_vm" "vm" {
       }
     }
   }
-  disk {
-    datastore_id = var.vm_storage
-    import_from  = proxmox_virtual_environment_file.vm_template.id
-    file_format  = "raw"
-    interface    = "scsi0"
-    size         = var.vm_storage_size
-  }
   efi_disk {
     datastore_id = var.vm_storage
     type         = "4m"
     file_format  = "raw"
+  }
+  dynamic "disk" {
+    for_each = [1]
+    content {
+      datastore_id = var.vm_storage
+      import_from  = var.vm_disk_0_mount_as_cdrom ? null : proxmox_virtual_environment_file.vm_template.id
+      file_format  = "raw"
+      interface    = var.vm_disk_0_interface
+      size         = var.vm_storage_size
+    }
+  }
+
+  dynamic "cdrom" {
+    for_each       = var.vm_disk_0_mount_as_cdrom ? [1] : []
+    content {
+      file_id      = proxmox_virtual_environment_file.vm_template.id
+    }
   }
   on_boot        = var.vm_onboot
   started        = false

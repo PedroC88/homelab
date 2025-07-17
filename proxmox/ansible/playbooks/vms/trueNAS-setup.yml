@@ -1,0 +1,10 @@
+- name: Install curl in LXC container using pct
+  hosts: proxmox
+  become: yes
+
+  tasks:
+    - name: Passthrough Drives to TrueNAS
+      shell: |
+        nextVirtio=$(( $(qm config {{ vm_id }} | grep -o '^virtio[0-9]\+' | sed 's/virtio//' | sort -n | tail -1) +1))
+        ls /dev/disk/by-id | grep "{{ vm_disks_passthrough_search_string }}" | awk '{print "qm set {{ vm_id }} -virtio" NR+$nextVirtio " /dev/disk/by-id/" $0}' | bash
+      when: (vm_disks_passthrough_search_string | default("")) != ""

@@ -2,7 +2,7 @@
 # This file contains the configuration for a Home Assistant virtual machine in Proxmox.
 
 # Hardware Configuration
-vm_id: 101
+vm_id: 110
 vm_type: "hass"
 vm_hostname: "hass.local"
 vm_description: "Home Assistant virtual machine"
@@ -10,9 +10,14 @@ vm_memory: 2048
 vm_cores: 2
 vm_onboot: true
 vm_start: true
+
+# Storage Configuration
 vm_storage: "local-lvm"
 vm_storage_size: 32
 vm_disk_0_url: "https://github.com/home-assistant/operating-system/releases/download/16.0/haos_ova-16.0.qcow2.xz"
+vm_disk_0_interface: "scsi0"
+vm_disk_0_mount_as_cdrom: false
+vm_disks_passthrough_search_string: ""
 
 # System Configuration
 vm_os_type: "l26"

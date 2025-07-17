@@ -3,10 +3,10 @@
   become: true
   gather_facts: false
   vars:
-    content_types: "vztmpl,images,import"
+    content_types: "vztmpl,images,import,iso"
 
   tasks:
     - name: Update storage to allow images and ISOs
       ansible.builtin.command:
         cmd: >
-          pvesh set /storage/{{ proxmox_storage_container_templates }} -content {{ content_types }}
+          pvesh set /storage/{{ proxmox_storage_main }} -content {{ content_types }}

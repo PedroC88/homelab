@@ -36,11 +36,6 @@ variable "network_gateway" {
   type        = string
 }
 
-variable "vm_disk_0_img_path" {
-  description = "Path to VM disk image for Proxmox"
-  type        = string
-}
-
 variable "vm_hostname" {
   description = "Virtual Machine hostname"
   type        = string
@@ -74,6 +69,22 @@ variable "vm_storage" {
 variable "vm_storage_size" {
   description = "Size of the storage for the Virtual Machine in GB"
   type        = string
+}
+
+variable "vm_disk_0_img_path" {
+  description = "Path to VM disk image for Proxmox"
+  type        = string
+}
+
+variable "vm_disk_0_interface" {
+  description = "Disk interface for the Virtual Machine"
+  type        = string
+}
+
+variable "vm_disk_0_mount_as_cdrom" {
+  description = "Whether to mount the disk as a CD-ROM"
+  type        = bool
+  default     = false
 }
 
 variable "vm_onboot" {

@@ -84,6 +84,32 @@ else
     echo -e "${YELLOW}Skipping Proxmox DataCenter configuration update.${NC}"
 fi
 
+# Deploy the TrueNAS Virtual Machine using Ansible
+if read -p "Do you want to deploy the TrueNAS Virtual Machine? [y/N]: " response; [[ "$response" =~ $YES_REGEX ]]; then
+    echo "Deploying TrueNAS Virtual Machine using Ansible..."
+    if ! ansible-playbook \
+            -i "./ansible/inventories/inventory-root.ini" \
+            -e "@./ansible/variables/source-code-variables.yml" \
+            -e "@./ansible/variables/proxmox-infrastructure.yml" \
+            -e "@./ansible/variables/vms/trueNAS-variables.yml" \
+            ansible/playbooks/vms/install-virtual-machine.yml; then
+        echo -e "$FINAL_MESSAGE_ERROR"
+        exit 1
+    fi
+
+    if ! ansible-playbook \
+            -i "./ansible/inventories/inventory-root.ini" \
+            -e "@./ansible/variables/source-code-variables.yml" \
+            -e "@./ansible/variables/proxmox-infrastructure.yml" \
+            -e "@./ansible/variables/vms/trueNAS-variables.yml" \
+            ansible/playbooks/vms/trueNAS-setup.yml; then
+        echo -e "$FINAL_MESSAGE_ERROR"
+        exit 1
+    fi
+else
+    echo -e "${YELLOW}Skipping TrueNAS Virtual Machine deployment.${NC}"
+fi
+
 # Deploy the Plex container using Ansible
 if read -p "Do you want to deploy the Plex container? [y/N]: " response; [[ "$response" =~ $YES_REGEX ]]; then
     echo "Deploying Plex container using Ansible..."
