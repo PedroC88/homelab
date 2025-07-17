@@ -39,5 +39,44 @@ variable "network_gateway" {
 variable "vm_disk_0_img_path" {
   description = "Path to VM disk image for Proxmox"
   type        = string
-  default     = ""
+}
+
+variable "vm_hostname" {
+  description = "Virtual Machine hostname"
+  type        = string
+}
+
+variable "vm_id" {
+  description = "Virtual Machine ID"
+  type        = number
+}
+
+variable "vm_description" {
+  description = "Virtual Machine description"
+  type        = string
+}
+
+variable "vm_cores" {
+  description = "Number of CPU cores allocated to the Virtual Machine"
+  type        = number
+}
+
+variable "vm_memory" {
+  description = "Memory allocated to the Virtual Machine in MB"
+  type        = number
+}
+
+variable "vm_storage" {
+  description = "Storage type for the Virtual Machine"
+  type        = string
+}
+
+variable "vm_onboot" {
+  description = "Whether the Virtual Machine should start on boot"
+  type        = bool
+}
+
+variable "vm_start" {
+  description = "Whether to start the Virtual Machine after creation"
+  type        = bool
 }

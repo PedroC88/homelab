@@ -7,10 +7,8 @@ vm_hostname: "hass.local"
 vm_description: "Home Assistant virtual machine"
 vm_memory: 2048
 vm_cores: 2
-vm_unprivileged: true
 vm_onboot: true
 vm_start: true
 vm_storage: "local-lvm"
 vm_storage_size: 32
-# vm_disk_0: "hass_disk.qcow2"
 vm_disk_0_url: "https://github.com/home-assistant/operating-system/releases/download/16.0/haos_ova-16.0.qcow2.xz"

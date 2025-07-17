@@ -22,6 +22,11 @@
       set_fact:
         vm_disk_0_img_path: "{{ temp_dir }}/{{ vm_disk_0_url | basename | regex_replace('\\.xz$', '') }}"
 
+    - name: Create Variables Directory
+      template:
+        command: mkdir -p {{ terraform_templates_vms_dir }}/variables
+      delegate_to: localhost
+
     - name: "Generate infrastructure terraform .tfvars file"
       template:
         src: "{{ variable_templates_dir }}/proxmox-infrastructure.tfvars.j2"
@@ -54,6 +59,7 @@
         -var-file="{{ terraform_templates_vms_dir }}/proxmox-infrastructure-variables.tfvars"
         -var-file="{{ terraform_templates_vms_dir }}/vm-{{ vm_type }}-variables.tfvars"
         -target=proxmox_virtual_environment_file.vm_template
+        -target=proxmox_virtual_environment_vm.vm
         -out=tfplan
       args:
         chdir: "{{ terraform_templates_vms_dir }}"
@@ -65,6 +71,7 @@
         -var-file="{{ terraform_templates_vms_dir }}/proxmox-infrastructure-variables.tfvars"
         -var-file="{{ terraform_templates_vms_dir }}/vm-{{ vm_type }}-variables.tfvars"
         -target=proxmox_virtual_environment_file.vm_template
+        -target=proxmox_virtual_environment_vm.vm
         -auto-approve
       args:
         chdir: "{{ terraform_templates_vms_dir }}"
@@ -75,10 +82,17 @@
       debug:
         var: terraform_result
 
-    # - name: "Verify VM is running"
-    #   pause:
-    #     seconds: 10
+    - name: "Attach uploaded disk image to VM"
+      ansible.builtin.command: >
+        qm set {{ vm_id }} --scsi0 {{ vm_storage }}:{{ vm_disk_0_img_path }}
+      args:
+        chdir: "{{ terraform_templates_vms_dir }}"
+      delegate_to: localhost
 
-    # - name: "Check VM status"
-    #   command: "qm status {{ vm_id }}"
-    #   register: vm_status
+    - name: "Verify VM is running"
+      pause:
+        seconds: 10
+
+    - name: "Check VM status"
+      command: "qm status {{ vm_id }}"
+      register: vm_status

@@ -45,7 +45,6 @@ variable "container_id" {
 variable "container_hostname" {
   description = "Container hostname"
   type        = string
-  default     = ""
 }
 
 variable "container_memory" {
@@ -63,13 +62,11 @@ variable "container_cores" {
 variable "container_description" {
   description = "Container description"
   type        = string
-  default     = ""
 }
 
 variable "container_template" {
   description = "Container OS template"
   type        = string
-  default     = ""
 }
 
 variable "container_unprivileged" {
@@ -93,11 +90,9 @@ variable "container_start" {
 variable "container_storage" {
   description = "Storage pool for container"
   type        = string
-  default     = ""
 }
 
 variable "container_storage_size" {
   description = "Storage size for container"
   type        = string
-  default     = ""
 }

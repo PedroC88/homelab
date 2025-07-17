@@ -3,54 +3,59 @@
   gather_facts: true
 
   tasks:
+    - name: Create Variables Directory
+      ansible.builtin.command:
+        cmd: mkdir -p {{ terraform_templates_containers_dir }}/variables
+      delegate_to: localhost
+
     - name: "Generate infrastructure terraform .tfvars file"
       template:
         src: "{{ variable_templates_dir }}/proxmox-infrastructure.tfvars.j2"
-        dest: "{{ terraform_dir }}/variables/proxmox-infrastructure.tfvars"
+        dest: "{{ terraform_templates_containers_dir }}/variables/proxmox-infrastructure.tfvars"
         backup: no
       delegate_to: localhost
 
     - name: "Generate container-specific terraform .tfvars file"
       template:
         src: "{{ variable_templates_dir }}/container-config.tfvars.j2"
-        dest: "{{ terraform_dir }}/variables/containers/{{ container_type }}.tfvars"
+        dest: "{{ terraform_templates_containers_dir }}/variables/{{ container_type }}.tfvars"
         backup: no
       delegate_to: localhost
 
-    - name: "Initialize Terraform in {{ terraform_dir }}"
+    - name: "Initialize Terraform in {{ terraform_templates_containers_dir }}"
       command: terraform init
       args:
-        chdir: "{{ terraform_dir }}"
+        chdir: "{{ terraform_templates_containers_dir }}"
       delegate_to: localhost
 
     - name: "Validate Terraform configuration"
       command: terraform validate
       args:
-        chdir: "{{ terraform_dir }}"
+        chdir: "{{ terraform_templates_containers_dir }}"
       delegate_to: localhost
 
     - name: "Create Terraform plan for container resources only"
       command: >
         terraform plan
-        -var-file="{{ terraform_dir }}/variables/proxmox-infrastructure.tfvars"
-        -var-file="{{ terraform_dir }}/variables/containers/{{ container_type }}.tfvars"
+        -var-file="{{ terraform_templates_containers_dir }}/variables/proxmox-infrastructure.tfvars"
+        -var-file="{{ terraform_templates_containers_dir }}/variables/{{ container_type }}.tfvars"
         -target=proxmox_virtual_environment_download_file.container_template
         -target=proxmox_virtual_environment_container.container
         -out=tfplan
       args:
-        chdir: "{{ terraform_dir }}"
+        chdir: "{{ terraform_templates_containers_dir }}"
       delegate_to: localhost
 
     - name: "Apply Terraform configuration to create container only"
       command: >
         terraform apply
-        -var-file="{{ terraform_dir }}/variables/proxmox-infrastructure.tfvars"
-        -var-file="{{ terraform_dir }}/variables/containers/{{ container_type }}.tfvars"
+        -var-file="{{ terraform_templates_containers_dir }}/variables/proxmox-infrastructure.tfvars"
+        -var-file="{{ terraform_templates_containers_dir }}/variables/{{ container_type }}.tfvars"
         -target=proxmox_virtual_environment_download_file.container_template
         -target=proxmox_virtual_environment_container.container
         -auto-approve
       args:
-        chdir: "{{ terraform_dir }}"
+        chdir: "{{ terraform_templates_containers_dir }}"
       delegate_to: localhost
       register: terraform_result
 

@@ -8,6 +8,7 @@ resource "proxmox_virtual_environment_download_file" "container_template" {
   node_name    = var.proxmox_node
   url          = "http://download.proxmox.com/images/system/${var.container_template}"
   file_name    = var.container_template
+  overwrite    = false
 }
 
 resource "proxmox_virtual_environment_container" "container" {
