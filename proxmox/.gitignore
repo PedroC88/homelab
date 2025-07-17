@@ -1,6 +1,7 @@
 *.retry
-.ansible/
 tmp/
+proxmox/terraform/containers/variables
+proxmox/terraform/vms/variables
 
 # Local .terraform directories
 .terraform/
