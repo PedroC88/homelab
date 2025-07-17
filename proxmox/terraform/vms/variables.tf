@@ -71,6 +71,11 @@ variable "vm_storage" {
   type        = string
 }
 
+variable "vm_storage_size" {
+  description = "Size of the storage for the Virtual Machine in GB"
+  type        = string
+}
+
 variable "vm_onboot" {
   description = "Whether the Virtual Machine should start on boot"
   type        = bool
@@ -79,4 +84,14 @@ variable "vm_onboot" {
 variable "vm_start" {
   description = "Whether to start the Virtual Machine after creation"
   type        = bool
+}
+
+variable "vm_os_type" {
+  description = "Operating system type for the Virtual Machine"
+  type        = string
+}
+
+variable "vm_bios_type" {
+  description = "BIOS type for the Virtual Machine"
+  type        = string
 }

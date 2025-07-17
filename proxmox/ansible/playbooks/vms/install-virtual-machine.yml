@@ -36,14 +36,14 @@
     - name: "Generate infrastructure terraform .tfvars file"
       template:
         src: "{{ variable_templates_dir }}/proxmox-infrastructure.tfvars.j2"
-        dest: "{{ terraform_templates_vms_dir }}/proxmox-infrastructure-variables.tfvars"
+        dest: "{{ terraform_templates_vms_dir }}/variables/proxmox-infrastructure-variables.tfvars"
         backup: no
       delegate_to: localhost
 
     - name: "Generate VM-specific terraform .tfvars file"
       template:
         src: "{{ variable_templates_dir }}/virtual-machine-config.tfvars.j2"
-        dest: "{{ terraform_templates_vms_dir }}/vm-{{ vm_type }}-variables.tfvars"
+        dest: "{{ terraform_templates_vms_dir }}/variables/vm-{{ vm_type }}-variables.tfvars"
         backup: no
       delegate_to: localhost
 
@@ -62,8 +62,8 @@
     - name: "Create Terraform plan for VM resources only"
       command: >
         terraform plan
-        -var-file="{{ terraform_templates_vms_dir }}/proxmox-infrastructure-variables.tfvars"
-        -var-file="{{ terraform_templates_vms_dir }}/vm-{{ vm_type }}-variables.tfvars"
+        -var-file="{{ terraform_templates_vms_dir }}/variables/proxmox-infrastructure-variables.tfvars"
+        -var-file="{{ terraform_templates_vms_dir }}/variables/vm-{{ vm_type }}-variables.tfvars"
         -target=proxmox_virtual_environment_file.vm_template
         -target=proxmox_virtual_environment_vm.vm
         -out=tfplan
@@ -74,8 +74,8 @@
     - name: "Apply Terraform configuration to create VM only"
       command: >
         terraform apply
-        -var-file="{{ terraform_templates_vms_dir }}/proxmox-infrastructure-variables.tfvars"
-        -var-file="{{ terraform_templates_vms_dir }}/vm-{{ vm_type }}-variables.tfvars"
+        -var-file="{{ terraform_templates_vms_dir }}/variables/proxmox-infrastructure-variables.tfvars"
+        -var-file="{{ terraform_templates_vms_dir }}/variables/vm-{{ vm_type }}-variables.tfvars"
         -target=proxmox_virtual_environment_file.vm_template
         -target=proxmox_virtual_environment_vm.vm
         -auto-approve
@@ -88,9 +88,13 @@
       debug:
         var: terraform_result
 
-    - name: "Attach uploaded disk image to VM"
-      ansible.builtin.command: >
-        qm set {{ vm_id }} --scsi0 {{ proxmox_storage_main }}:{{ vm_disk_0_image_name }}
+    - name: "Verify VM disk configuration"
+      ansible.builtin.command: "qm config {{ vm_id }}"
+      register: vm_config_result
+
+    - name: "Display VM configuration"
+      debug:
+        var: vm_config_result.stdout_lines
 
     - name: "Verify VM is running"
       pause:
