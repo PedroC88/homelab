@@ -77,7 +77,7 @@ if read -p "Do you want to update the Proxmox DataCenter configuration? [y/N]: "
             -e "@./ansible/variables/source-code-variables.yml" \
             -e "@./ansible/variables/proxmox-infrastructure.yml" \
             ansible/playbooks/configure-storage.yml; then
-        echo -e "${RED}There was an error with the last script, review the output and re-run the script as needed.${NC}"
+        echo -e "$FINAL_MESSAGE_ERROR"
         exit 1
     fi
 else
@@ -93,7 +93,7 @@ if read -p "Do you want to deploy the Plex container? [y/N]: " response; [[ "$re
             -e "@./ansible/variables/proxmox-infrastructure.yml" \
             -e "@./ansible/variables/containers/plex-variables.yml" \
             ansible/playbooks/containers/install-container.yml; then
-        echo -e "${RED}There was an error with the last script, review the output and re-run the script as needed.${NC}"
+        echo -e "$FINAL_MESSAGE_ERROR"
         exit 1
     fi
 
@@ -103,7 +103,7 @@ if read -p "Do you want to deploy the Plex container? [y/N]: " response; [[ "$re
             -e "@./ansible/variables/proxmox-infrastructure.yml" \
             -e "@./ansible/variables/containers/plex-variables.yml" \
             ansible/playbooks/containers/plex-setup.yml; then
-        echo -e "${RED}There was an error with the last script, review the output and re-run the script as needed.${NC}"
+        echo -e "$FINAL_MESSAGE_ERROR"
         exit 1
     fi
 else
@@ -119,9 +119,11 @@ if read -p "Do you want to deploy the HASS Virtual Machine? [y/N]: " response; [
             -e "@./ansible/variables/proxmox-infrastructure.yml" \
             -e "@./ansible/variables/vms/hass-variables.yml" \
             ansible/playbooks/vms/install-virtual-machine.yml; then
-        echo -e "${RED}There was an error with the last script, review the output and re-run the script as needed.${NC}"
+        echo -e "$FINAL_MESSAGE_ERROR"
         exit 1
     fi
 else
     echo -e "${YELLOW}Skipping HASS Virtual Machine deployment.${NC}"
 fi
+
+echo -e "$FINAL_MESSAGE_SUCCESS"
