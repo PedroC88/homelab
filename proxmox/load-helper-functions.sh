@@ -15,6 +15,7 @@ terraform_relative_path="./terraform"
 terraform_temp_relative_path="$terraform_relative_path/tmp"
 terraform_templates_containers_relative_path="$terraform_relative_path/containers"
 terraform_templates_vms_relative_path="$terraform_relative_path/vms"
+terraform_instances_vms_relative_path="$terraform_relative_path/vms/instances"
 mkdir -p "$terraform_temp_relative_path"
 
 PROXMOX_NETWORK_SUBNET=$(grep -oP 'proxmox_network_subnet: "\K[^"]*' ./ansible/variables/proxmox-infrastructure.yml) #"192.168.4"

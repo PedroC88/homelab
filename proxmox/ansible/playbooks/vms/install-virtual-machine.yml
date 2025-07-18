@@ -47,16 +47,16 @@
         backup: no
       delegate_to: localhost
 
-    - name: "Initialize Terraform in {{ terraform_templates_vms_dir }}"
+    - name: "Initialize Terraform in {{ terraform_templates_vms_dir }}/{{ vm_type }}"
       command: terraform init
       args:
-        chdir: "{{ terraform_templates_vms_dir }}"
+        chdir: "{{ terraform_templates_vms_dir }}/{{ vm_type }}"
       delegate_to: localhost
 
     - name: "Validate Terraform configuration"
       command: terraform validate
       args:
-        chdir: "{{ terraform_templates_vms_dir }}"
+        chdir: "{{ terraform_templates_vms_dir }}/{{ vm_type }}"
       delegate_to: localhost
 
     - name: "Create Terraform plan for VM resources only"
@@ -68,7 +68,7 @@
         -target=proxmox_virtual_environment_vm.vm
         -out=tfplan
       args:
-        chdir: "{{ terraform_templates_vms_dir }}"
+        chdir: "{{ terraform_templates_vms_dir }}/{{ vm_type }}"
       delegate_to: localhost
 
     - name: "Apply Terraform configuration to create VM only"
@@ -80,7 +80,7 @@
         -target=proxmox_virtual_environment_vm.vm
         -auto-approve
       args:
-        chdir: "{{ terraform_templates_vms_dir }}"
+        chdir: "{{ terraform_templates_vms_dir }}/{{ vm_type }}"
       delegate_to: localhost
       register: terraform_result
 

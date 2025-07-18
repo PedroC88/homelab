@@ -3,6 +3,7 @@
 
 #Upload the disk image to Proxmox directory storage (supports qcow2)
 resource "proxmox_virtual_environment_file" "vm_template" {
+  content_type = var.vm_disk_0_content_type
   datastore_id = "local"
   node_name    = var.proxmox_node
   source_file {
@@ -61,5 +62,5 @@ resource "proxmox_virtual_environment_vm" "vm" {
     }
   }
   on_boot        = var.vm_onboot
-  started        = false
+  started        = var.vm_start
 }

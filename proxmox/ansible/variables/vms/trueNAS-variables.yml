@@ -15,6 +15,7 @@ vm_start: false
 vm_storage: "local-lvm"
 vm_storage_size: 32
 vm_disk_0_url: "https://download.sys.truenas.net/TrueNAS-SCALE-Fangtooth/25.04.1/TrueNAS-SCALE-25.04.1.iso"
+vm_disk_0_content_type: "iso"
 vm_disk_0_interface: "virtio0"
 vm_disk_0_mount_as_cdrom: true
 vm_disks_passthrough_search_string: "T-FORCE"

@@ -71,6 +71,11 @@ variable "vm_storage_size" {
   type        = string
 }
 
+variable "vm_disk_0_content_type" {
+  description = "Content type for the first disk of the Virtual Machine"
+  type        = string
+}
+
 variable "vm_disk_0_img_path" {
   description = "Path to VM disk image for Proxmox"
   type        = string

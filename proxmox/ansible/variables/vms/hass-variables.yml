@@ -15,6 +15,7 @@ vm_start: true
 vm_storage: "local-lvm"
 vm_storage_size: 32
 vm_disk_0_url: "https://github.com/home-assistant/operating-system/releases/download/16.0/haos_ova-16.0.qcow2.xz"
+vm_disk_0_content_type: "import"
 vm_disk_0_interface: "scsi0"
 vm_disk_0_mount_as_cdrom: false
 vm_disks_passthrough_search_string: ""
