@@ -139,7 +139,12 @@ fi
 if read -p "Do you want to configure the mount points for the containers? [y/N]: " response; [[ "$response" =~ $YES_REGEX ]]; then
     echo "Configuring mount points for containers..."
 
-    if ! configure-mount-points -yes $proxmox_network_subnet.$trueNAS_id; then
+    if ! ansible-playbook \
+            -i "./ansible/inventories/inventory-root.ini" \
+            -e "@./ansible/variables/source-code-variables.yml" \
+            -e "@./ansible/variables/proxmox-infrastructure.yml" \
+            -e "truenas_server_ip=$proxmox_network_subnet.$trueNAS_id" \
+            ansible/playbooks/proxmox/configure-mount-points.yml; then
         echo -e "$FINAL_MESSAGE_ERROR"
         exit 1
     fi

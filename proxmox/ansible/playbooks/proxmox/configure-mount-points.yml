@@ -1,0 +1,55 @@
+- name: Configure mount points for Plex containers
+  hosts: proxmox
+  become: true
+  gather_facts: false
+  vars:
+    truenas_ip: "{{ truenas_server_ip }}"
+    fstab_file: "/etc/fstab"
+    smbcredentials_file: "/root/.smbcredentials-plex"
+
+  tasks:
+    - name: Create mount point directories
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        mode: '0755'
+      loop:
+        - "{{ proxmox_mount_point_plex }}"
+        - "{{ proxmox_mount_point_plex_torrent }}"
+
+    - name: Create backup of current fstab
+      ansible.builtin.copy:
+        src: "{{ fstab_file }}"
+        dest: "{{ fstab_file }}.backup-{{ lookup('pipe', 'date +%Y%m%d%H%M%S') }}"
+        remote_src: true
+        backup: false
+
+    - name: Check if Plex SMB mount exists in fstab
+      ansible.builtin.lineinfile:
+        path: "{{ fstab_file }}"
+        regexp: '^//[0-9\.]+/plex '
+        line: "//{{ truenas_ip }}/plex {{ proxmox_mount_point_plex }} cifs rw,vers=3.0,credentials={{ smbcredentials_file }},nofail,x-systemd.automount 0 0"
+        state: present
+        backup: false
+
+    - name: Check if Plex torrent bind mount exists in fstab
+      ansible.builtin.lineinfile:
+        path: "{{ fstab_file }}"
+        regexp: '.*plex-torrent.*'
+        line: "{{ proxmox_mount_point_plex }} {{ proxmox_mount_point_plex_torrent }} none defaults,bind,nofail,x-systemd.device-timeout=2 0 0"
+        state: present
+        backup: false
+
+    - name: Reload systemd daemon
+      ansible.builtin.systemd:
+        daemon_reload: true
+
+    - name: Mount all filesystems from fstab
+      ansible.builtin.command: mount -a
+      register: mount_result
+      failed_when: mount_result.rc != 0
+
+    - name: Display mount result
+      ansible.builtin.debug:
+        msg: "Fstab reloaded and mounts configured successfully"
+      when: mount_result.rc == 0
