@@ -23,6 +23,11 @@ PROXMOX_SERVER_IP=$(grep -oP 'proxmox_server_ip: "\K[^"]*' ./ansible/variables/p
 PROXMOX_SERVER_PORT=$(grep -oP 'proxmox_server_port: "\K[^"]*' ./ansible/variables/proxmox-infrastructure.yml) #"8006"
 PROXMOX_USER_ROOT="root"
 
+MOUNT_POINTS_PATH="/mnt"
+MOUNT_POINT_SMB="$MOUNT_POINTS_PATH/smb"
+MOUNT_POINT_PLEX="$MOUNT_POINT_SMB/plex"
+MOUNT_POINT_PLEX_TORRENT="$MOUNT_POINT_SMB/plex-torrent"
+
 RED='\033[0;31m'
 GREEN='\033[0;32m'
 YELLOW='\033[0;33m'
@@ -341,5 +346,47 @@ validate-paths() {
     if [[ -z "$token_secret" || "$token_secret" == "" || "$token_secret" == "''" || "$token_secret" == '""' ]]; then
         echo -e "${RED}Proxmox API token secret is not set in ansible/variables/proxmox-infrastructure.yml.${NC}"
         exit 1
+    fi
+}
+
+configure-mount-points() {
+    reload_fstab="$1"
+    plex_smb_url="$2"
+    fstab_file="/etc/fstab"
+    # <file system> <mount point> <type> <options> <dump> <pass>
+
+    mkdir -p "$MOUNT_POINT_PLEX"
+    mkdir -p "$MOUNT_POINT_PLEX_TORRENT"
+    plex_mount="//$plex_smb_url/plex $MOUNT_POINT_PLEX cifs rw,vers=3.0,credentials=/root/.smbcredentials-plex,nofail,x-systemd.automount 0"
+    plex_torrent_mount="$MOUNT_POINT_PLEX $MOUNT_POINT_PLEX_TORRENT none defaults,bind,nofail,x-systemd.device-timeout=2 0 0"
+
+    fstab_backup="$fstab_file.backup-$(date +%Y%m%d_%H%M%S)"
+    echo "Backing up current fstab to $fstab_backup..."
+    cp "$fstab_file" "$fstab_backup"
+
+    if grep -Eq '//[0-9\.]*/plex ' "$fstab_file"; then
+        sed -i "s|^//[0-9\.]*/plex .*$|$plex_mount|" "$fstab_file"
+    else
+        echo "$plex_mount" >> "$fstab_file"
+    fi
+
+    if grep -q 'plex-torrent' "$fstab_file"; then
+        sed -i "s|.*plex-torrent.*|$plex_torrent_mount|" "$fstab_file"
+    else
+        echo "$plex_torrent_mount" >> "$fstab_file"
+    fi
+
+    #CREATE THE CREDENTIALS FILE
+
+    if [[ $reload_fstab =~ $YES_REGEX ]]; then
+        echo "Reloading fstab..."
+        systemctl daemon-reload
+        if ! mount -a; then
+            echo -e "${RED}Failed to reload fstab. Please check the configuration.${NC}"
+            exit 1
+        fi
+        echo -e "${GREEN}Fstab reloaded successfully.${NC}"
+    else
+        echo -e "${YELLOW}Skipping fstab reload.${NC}"
     fi
 }

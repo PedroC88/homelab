@@ -76,7 +76,16 @@ if read -p "Do you want to update the Proxmox DataCenter configuration? [y/N]: "
             -i "./ansible/inventories/inventory-root.ini" \
             -e "@./ansible/variables/source-code-variables.yml" \
             -e "@./ansible/variables/proxmox-infrastructure.yml" \
-            ansible/playbooks/configure-storage.yml; then
+            ansible/playbooks/proxmox/configure-storage.yml; then
+        echo -e "$FINAL_MESSAGE_ERROR"
+        exit 1
+    fi
+
+    if ! ansible-playbook \
+            -i "./ansible/inventories/inventory-root.ini" \
+            -e "@./ansible/variables/source-code-variables.yml" \
+            -e "@./ansible/variables/proxmox-infrastructure.yml" \
+            ansible/playbooks/proxmox/enable-passthrough.yml; then
         echo -e "$FINAL_MESSAGE_ERROR"
         exit 1
     fi
@@ -85,6 +94,8 @@ else
 fi
 
 # Deploy the TrueNAS Virtual Machine using Ansible
+proxmox_network_subnet=$(grep -oP 'proxmox_network_subnet: \"\K[^"]*' $ansible_vars_relative_path/proxmox-infrastructure.yml)
+trueNAS_id=$(grep -oP 'vm_id: \K\d+' $ansible_vars_relative_path/vms/trueNAS-variables.yml)
 if read -p "Do you want to deploy the TrueNAS Virtual Machine? [y/N]: " response; [[ "$response" =~ $YES_REGEX ]]; then
     echo "Deploying TrueNAS Virtual Machine using Ansible..."
 
@@ -111,8 +122,29 @@ if read -p "Do you want to deploy the TrueNAS Virtual Machine? [y/N]: " response
         echo -e "$FINAL_MESSAGE_ERROR"
         exit 1
     fi
+
+    echo -e "${YELLOW}****************************************************************************
+TrueNAS Virtual Machine deployment completed successfully.
+Before continuing, please ensure to complete the following steps:
+1. Manually install the TrueNAS ISO on the VM.
+2. Configure your storage as desired
+3. Create a SMB share called plex
+4. Create a User called plex with rwx access to the plex share (make note of the user password, you will be prompted for it later)
+5. Make sure the trueNAS web interface is accessible on the following IP: $proxmox_network_subnet.$trueNAS_id
+****************************************************************************${NC}"
 else
     echo -e "${YELLOW}Skipping TrueNAS Virtual Machine deployment.${NC}"
+fi
+
+if read -p "Do you want to configure the mount points for the containers? [y/N]: " response; [[ "$response" =~ $YES_REGEX ]]; then
+    echo "Configuring mount points for containers..."
+
+    if ! configure-mount-points -yes $proxmox_network_subnet.$trueNAS_id; then
+        echo -e "$FINAL_MESSAGE_ERROR"
+        exit 1
+    fi
+else
+    echo -e "${YELLOW}Skipping mount points configuration.${NC}"
 fi
 
 # Deploy the Plex container using Ansible

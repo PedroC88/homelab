@@ -17,9 +17,12 @@ ansible/
 ├── inventories/                   # Ansible inventory files
 │   └── inventory-root.ini        # Main inventory for Proxmox hosts
 ├── playbooks/                    # Automation playbooks
-│   ├── configure-permissions.yml # Permission management
+│   ├── proxmox/                  # Proxmox infrastructure playbooks
+│   │   ├── configure-permissions.yml # Permission management
+│   │   ├── configure-storage.yml # Storage configuration
+│   │   ├── enable-passthrough.yml # GPU passthrough setup
+│   │   └── update-hosts.yml      # Host configuration updates
 │   ├── generate-terraform-config.yml # Terraform config generation
-│   ├── update-hosts.yml          # Host configuration updates
 │   └── containers/               # Container-specific playbooks
 │       ├── install-container.yml # Generic container installation
 │       ├── plex-setup.yml        # Plex-specific setup

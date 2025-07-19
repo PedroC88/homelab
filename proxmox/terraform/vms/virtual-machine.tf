@@ -26,10 +26,14 @@ resource "proxmox_virtual_environment_vm" "vm" {
     cores        = var.vm_cores
   }
   memory {
+    dedicated    = 1024
     floating     = var.vm_memory
   }
   network_device {
     bridge       = "vmbr0"
+    firewall     = true
+    enabled      = true
+    disconnected = false
   }
   initialization {
     ip_config {
@@ -63,4 +67,9 @@ resource "proxmox_virtual_environment_vm" "vm" {
   }
   on_boot        = var.vm_onboot
   started        = var.vm_start
+  startup {
+    order = var.startup_order
+    up_delay = var.startup_delay
+    down_delay = 120 # Time it takes before reporting a shutdown failuter (in seconds)
+  }
 }

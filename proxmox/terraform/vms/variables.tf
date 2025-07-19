@@ -102,6 +102,18 @@ variable "vm_start" {
   type        = bool
 }
 
+variable "startup_order" {
+  description = "Startup order for the Virtual Machine"
+  type        = number
+  default     = 100
+}
+
+variable "startup_delay" {
+  description = "Startup delay for the Virtual Machine in seconds"
+  type        = number
+  default     = 0
+}
+
 variable "vm_os_type" {
   description = "Operating system type for the Virtual Machine"
   type        = string

@@ -1,0 +1,13 @@
+- name: Change Proxmox storage content types using native command
+  hosts: proxmox
+  become: true
+  gather_facts: false
+
+  tasks:
+    - name: Enable IOMMU and PCI passthrough
+      ansible.builtin.command:
+        cmd: >
+          if ! grep -q '^GRUB_CMDLINE_LINUX_DEFAULT=.*intel_iommu=on.*' /etc/default/grub; then
+            cp /etc/default/grub /etc/default/grub.backup.$(date +%Y%m%d%H%M%S)
+            sed -i '/^GRUB_CMDLINE_LINUX_DEFAULT=/ s/"$/ intel_iommu=on"/' /etc/default/grub
+          fi
