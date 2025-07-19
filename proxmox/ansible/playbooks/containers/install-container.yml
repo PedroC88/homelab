@@ -22,16 +22,21 @@
         backup: no
       delegate_to: localhost
 
-    - name: "Initialize Terraform in {{ terraform_templates_containers_dir }}"
+    - name: "Delete existing container template file"
+      ansible.builtin.file:
+        path: "{{ proxmox_storage_container_templates_path }}/{{ container_template }}"
+        state: absent
+
+    - name: "Initialize Terraform in {{ terraform_templates_containers_dir }}/{{ container_type }}"
       command: terraform init
       args:
-        chdir: "{{ terraform_templates_containers_dir }}"
+        chdir: "{{ terraform_templates_containers_dir }}/{{ container_type }}"
       delegate_to: localhost
 
     - name: "Validate Terraform configuration"
       command: terraform validate
       args:
-        chdir: "{{ terraform_templates_containers_dir }}"
+        chdir: "{{ terraform_templates_containers_dir }}/{{ container_type }}"
       delegate_to: localhost
 
     - name: "Create Terraform plan for container resources only"
@@ -43,7 +48,7 @@
         -target=proxmox_virtual_environment_container.container
         -out=tfplan
       args:
-        chdir: "{{ terraform_templates_containers_dir }}"
+        chdir: "{{ terraform_templates_containers_dir }}/{{ container_type }}"
       delegate_to: localhost
 
     - name: "Apply Terraform configuration to create container only"
@@ -55,7 +60,7 @@
         -target=proxmox_virtual_environment_container.container
         -auto-approve
       args:
-        chdir: "{{ terraform_templates_containers_dir }}"
+        chdir: "{{ terraform_templates_containers_dir }}/{{ container_type }}"
       delegate_to: localhost
       register: terraform_result
 

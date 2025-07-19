@@ -15,7 +15,7 @@
         mode: '0755'
       loop:
         - "{{ proxmox_mount_point_plex }}"
-        - "{{ proxmox_mount_point_plex_torrent }}"
+        - "{{ proxmox_mount_point_plex_torrents }}"
 
     - name: Create backup of current fstab
       ansible.builtin.copy:
@@ -36,7 +36,7 @@
       ansible.builtin.lineinfile:
         path: "{{ fstab_file }}"
         regexp: '.*plex-torrent.*'
-        line: "{{ proxmox_mount_point_plex }} {{ proxmox_mount_point_plex_torrent }} none defaults,bind,nofail,x-systemd.device-timeout=2 0 0"
+        line: "{{ proxmox_mount_point_plex }} {{ proxmox_mount_point_plex_torrents }} none defaults,bind,nofail,x-systemd.device-timeout=2 0 0"
         state: present
         backup: false
 

@@ -1,6 +1,7 @@
 *.retry
 tmp/
 terraform/containers/variables
+terraform/containers/instances
 terraform/vms/variables
 terraform/vms/instances/
 

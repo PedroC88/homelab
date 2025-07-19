@@ -14,9 +14,10 @@ proxmox_network_gateway: "192.168.4.1"
 
 # Storage Configuration
 proxmox_storage_main: local
+proxmox_storage_container_templates_path: "/var/lib/vz/template/cache"
 
 # Mount Points
 proxmox_mount_point_root: "/mnt"
 proxmox_mount_point_smb: "/mnt/smb"
 proxmox_mount_point_plex: "/mnt/smb/plex"
-proxmox_mount_point_plex_torrent: "/mnt/smb/plex-torrent"
+proxmox_mount_point_plex_torrents: "/mnt/smb/plex-torrent"

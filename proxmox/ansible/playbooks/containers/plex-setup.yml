@@ -1,8 +1,24 @@
-- name: Install curl in LXC container using pct
+- name: Configure container {{ container_id }} for Plex
   hosts: proxmox
   become: yes
 
   tasks:
+    - name: Create the directory for the Plex mount point
+      ansible.builtin.command:
+        cmd: pct exec {{ container_id }} -- bash -c 'mkdir -p "/mnt/smb/plex"'
+
+    - name: Stop container if running
+      ansible.builtin.command:
+        cmd: pct stop {{ container_id }}
+
+    - name: Set mount point for Plex container
+      ansible.builtin.command:
+        cmd: pct set {{ container_id }} -mp0 {{ proxmox_mount_point_plex }},mp=/mnt/smb/plex
+
+    - name: Start container
+      ansible.builtin.command:
+        cmd: pct start {{ container_id }}
+
     - name: Updating LXC container and installing curl and gpg
       ansible.builtin.command:
         cmd: pct exec {{ container_id }} -- bash -c "apt update -y && apt full-upgrade -y && apt install curl gpg -y"
@@ -20,14 +36,6 @@
           apt update -y &&
           apt install -y plexmediaserver smbclient cifs-utils &&
           systemctl stop plexmediaserver.service"
-
-    # - name: Claim Plex Media Server - NOT READY
-    #   ansible.builtin.command:
-    #     cmd: >
-    #       pct exec {{ container_id }} -- bash -c
-    #       "machine_identifier=$(grep -oP 'ProcessedMachineIdentifier=\"\K[^\"]*' '/var/lib/plexmediaserver/Library/Application Support/Plex Media Server/Preferences.xml')
-    #       curl -X POST 'http://192.168.1.{{ container_id }}/myplex/claim' -H 'X-Plex-Token: {{ plex_token }}' -d 'machineIdentifier={{ machine_identifier }}&claimed=1'"
-    #     when: claim_plex_server | bool
 
     - name: Reboot LXC container if requested
       ansible.builtin.command:

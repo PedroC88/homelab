@@ -67,7 +67,7 @@ sed -i -E "s#variable_templates_dir:.*#variable_templates_dir: $scriptRootPath/$
 sed -i -E "s#ansible_ssh_private_key_file=.*#ansible_ssh_private_key_file=$SSH_KEYS_PATH/proxmox#" ansible/inventories/inventory-root.ini
 sed -i -E "s#terraform_dir:.*#terraform_dir: $scriptRootPath/$terraform_relative_path#" ansible/variables/source-code-variables.yml
 sed -i -E "s#terraform_temp_dir:.*#terraform_temp_dir: $scriptRootPath/$terraform_temp_relative_path#" ansible/variables/source-code-variables.yml
-sed -i -E "s#terraform_templates_containers_dir:.*#terraform_templates_containers_dir: $scriptRootPath/$terraform_templates_containers_relative_path#" ansible/variables/source-code-variables.yml
+sed -i -E "s#terraform_templates_containers_dir:.*#terraform_templates_containers_dir: $scriptRootPath/$terraform_instances_containers_relative_path#" ansible/variables/source-code-variables.yml
 sed -i -E "s#terraform_templates_vms_dir:.*#terraform_templates_vms_dir: $scriptRootPath/$terraform_instances_vms_relative_path#" ansible/variables/source-code-variables.yml
 
 if read -p "Do you want to update the Proxmox DataCenter configuration? [y/N]: " response; [[ "$response" =~ $YES_REGEX ]]; then
@@ -136,6 +136,27 @@ else
     echo -e "${YELLOW}Skipping TrueNAS Virtual Machine deployment.${NC}"
 fi
 
+# Deploy the HASS Virtual Machine using Ansible
+if read -p "Do you want to deploy the HASS Virtual Machine? [y/N]: " response; [[ "$response" =~ $YES_REGEX ]]; then
+    echo "Deploying HASS Virtual Machine using Ansible..."
+
+    vmName=$(grep -oP 'vm_type: "\K[^"]*' "$ansible_vars_relative_path/vms/hass-variables.yml")
+    mkdir -p "$terraform_instances_vms_relative_path/$vmName"
+    cp $terraform_templates_vms_relative_path/*.tf $terraform_instances_vms_relative_path/$vmName/
+
+    if ! ansible-playbook \
+            -i "./ansible/inventories/inventory-root.ini" \
+            -e "@./ansible/variables/source-code-variables.yml" \
+            -e "@./ansible/variables/proxmox-infrastructure.yml" \
+            -e "@./ansible/variables/vms/hass-variables.yml" \
+            ansible/playbooks/vms/install-virtual-machine.yml; then
+        echo -e "$FINAL_MESSAGE_ERROR"
+        exit 1
+    fi
+else
+    echo -e "${YELLOW}Skipping HASS Virtual Machine deployment.${NC}"
+fi
+
 if read -p "Do you want to configure the mount points for the containers? [y/N]: " response; [[ "$response" =~ $YES_REGEX ]]; then
     echo "Configuring mount points for containers..."
 
@@ -155,6 +176,11 @@ fi
 # Deploy the Plex container using Ansible
 if read -p "Do you want to deploy the Plex container? [y/N]: " response; [[ "$response" =~ $YES_REGEX ]]; then
     echo "Deploying Plex container using Ansible..."
+
+    containerName=$(grep -oP 'container_type: "\K[^"]*' "$ansible_vars_relative_path/containers/plex-variables.yml")
+    mkdir -p "$terraform_instances_containers_relative_path/$containerName"
+    cp $terraform_templates_containers_relative_path/*.tf $terraform_instances_containers_relative_path/$containerName/
+
     if ! ansible-playbook \
             -i "./ansible/inventories/inventory-root.ini" \
             -e "@./ansible/variables/source-code-variables.yml" \
@@ -178,25 +204,35 @@ else
     echo -e "${YELLOW}Skipping Plex container deployment.${NC}"
 fi
 
-# Deploy the HASS Virtual Machine using Ansible
-if read -p "Do you want to deploy the HASS Virtual Machine? [y/N]: " response; [[ "$response" =~ $YES_REGEX ]]; then
-    echo "Deploying HASS Virtual Machine using Ansible..."
+# Deploy the Torrents container using Ansible
+if read -p "Do you want to deploy the Torrents container? [y/N]: " response; [[ "$response" =~ $YES_REGEX ]]; then
+    echo "Deploying Torrents container using Ansible..."
 
-    vmName=$(grep -oP 'vm_type: "\K[^"]*' "$ansible_vars_relative_path/vms/hass-variables.yml")
-    mkdir -p "$terraform_instances_vms_relative_path/$vmName"
-    cp $terraform_templates_vms_relative_path/*.tf $terraform_instances_vms_relative_path/$vmName/
+    containerName=$(grep -oP 'container_type: "\K[^"]*' "$ansible_vars_relative_path/containers/torrents-variables.yml")
+    mkdir -p "$terraform_instances_containers_relative_path/$containerName"
+    cp $terraform_templates_containers_relative_path/*.tf $terraform_instances_containers_relative_path/$containerName/
+
+    # if ! ansible-playbook \
+    #         -i "./ansible/inventories/inventory-root.ini" \
+    #         -e "@./ansible/variables/source-code-variables.yml" \
+    #         -e "@./ansible/variables/proxmox-infrastructure.yml" \
+    #         -e "@./ansible/variables/containers/torrents-variables.yml" \
+    #         ansible/playbooks/containers/install-container.yml; then
+    #     echo -e "$FINAL_MESSAGE_ERROR"
+    #     exit 1
+    # fi
 
     if ! ansible-playbook \
             -i "./ansible/inventories/inventory-root.ini" \
             -e "@./ansible/variables/source-code-variables.yml" \
             -e "@./ansible/variables/proxmox-infrastructure.yml" \
-            -e "@./ansible/variables/vms/hass-variables.yml" \
-            ansible/playbooks/vms/install-virtual-machine.yml; then
+            -e "@./ansible/variables/containers/torrents-variables.yml" \
+            ansible/playbooks/containers/torrents-setup.yml; then
         echo -e "$FINAL_MESSAGE_ERROR"
         exit 1
     fi
 else
-    echo -e "${YELLOW}Skipping HASS Virtual Machine deployment.${NC}"
+    echo -e "${YELLOW}Skipping Torrents container deployment.${NC}"
 fi
 
 echo -e "$FINAL_MESSAGE_SUCCESS"
