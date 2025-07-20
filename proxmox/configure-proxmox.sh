@@ -136,6 +136,23 @@ else
     echo -e "${YELLOW}Skipping TrueNAS Virtual Machine deployment.${NC}"
 fi
 
+# Configure mount points for containers using Ansible
+if read -p "Do you want to configure the mount points for the containers? [y/N]: " response; [[ "$response" =~ $YES_REGEX ]]; then
+    echo "Configuring mount points for containers..."
+
+    if ! ansible-playbook \
+            -i "./ansible/inventories/inventory-root.ini" \
+            -e "@./ansible/variables/source-code-variables.yml" \
+            -e "@./ansible/variables/proxmox-infrastructure.yml" \
+            -e "truenas_server_ip=$proxmox_network_subnet.$trueNAS_id" \
+            ansible/playbooks/proxmox/configure-mount-points.yml; then
+        echo -e "$FINAL_MESSAGE_ERROR"
+        exit 1
+    fi
+else
+    echo -e "${YELLOW}Skipping mount points configuration.${NC}"
+fi
+
 # Deploy the HASS Virtual Machine using Ansible
 if read -p "Do you want to deploy the HASS Virtual Machine? [y/N]: " response; [[ "$response" =~ $YES_REGEX ]]; then
     echo "Deploying HASS Virtual Machine using Ansible..."
@@ -155,22 +172,6 @@ if read -p "Do you want to deploy the HASS Virtual Machine? [y/N]: " response; [
     fi
 else
     echo -e "${YELLOW}Skipping HASS Virtual Machine deployment.${NC}"
-fi
-
-if read -p "Do you want to configure the mount points for the containers? [y/N]: " response; [[ "$response" =~ $YES_REGEX ]]; then
-    echo "Configuring mount points for containers..."
-
-    if ! ansible-playbook \
-            -i "./ansible/inventories/inventory-root.ini" \
-            -e "@./ansible/variables/source-code-variables.yml" \
-            -e "@./ansible/variables/proxmox-infrastructure.yml" \
-            -e "truenas_server_ip=$proxmox_network_subnet.$trueNAS_id" \
-            ansible/playbooks/proxmox/configure-mount-points.yml; then
-        echo -e "$FINAL_MESSAGE_ERROR"
-        exit 1
-    fi
-else
-    echo -e "${YELLOW}Skipping mount points configuration.${NC}"
 fi
 
 # Deploy the Plex container using Ansible
@@ -207,6 +208,15 @@ fi
 # Deploy the Torrents container using Ansible
 if read -p "Do you want to deploy the Torrents container? [y/N]: " response; [[ "$response" =~ $YES_REGEX ]]; then
     echo "Deploying Torrents container using Ansible..."
+
+    torrentsId=$(grep -oP 'container_id: \K\d+' $ansible_vars_relative_path/containers/torrents-variables.yml)
+    generate-self-signed-ssl-certificate "$SSL_CERTIFICATES_PATH" "torrents" "$proxmox_network_subnet.$torrentsId"
+    if install-self-signed-ssl-certificate "$SSL_CERTIFICATES_PATH" "torrents" "$PROXMOX_USER_ROOT" "$PROXMOX_SERVER_IP" "/etc/pve/local/pveproxy-ssl"; then
+        echo -e "${GREEN}SSL certificate installation completed successfully${NC}"
+        echo -e "${GREEN}Web UI should be accessible at: https://${PROXMOX_SERVER_IP}:${PROXMOX_SERVER_PORT}${NC}"
+    else
+        echo -e "${RED}SSL certificate installation failed. Web UI should still be accessible with the previous certificate.${NC}"
+    fi
 
     containerName=$(grep -oP 'container_type: "\K[^"]*' "$ansible_vars_relative_path/containers/torrents-variables.yml")
     mkdir -p "$terraform_instances_containers_relative_path/$containerName"
