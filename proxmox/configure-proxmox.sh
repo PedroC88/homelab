@@ -212,15 +212,15 @@ if read -p "Do you want to deploy the Torrents container? [y/N]: " response; [[ 
     mkdir -p "$terraform_instances_containers_relative_path/$containerName"
     cp $terraform_templates_containers_relative_path/*.tf $terraform_instances_containers_relative_path/$containerName/
 
-    # if ! ansible-playbook \
-    #         -i "./ansible/inventories/inventory-root.ini" \
-    #         -e "@./ansible/variables/source-code-variables.yml" \
-    #         -e "@./ansible/variables/proxmox-infrastructure.yml" \
-    #         -e "@./ansible/variables/containers/torrents-variables.yml" \
-    #         ansible/playbooks/containers/install-container.yml; then
-    #     echo -e "$FINAL_MESSAGE_ERROR"
-    #     exit 1
-    # fi
+    if ! ansible-playbook \
+            -i "./ansible/inventories/inventory-root.ini" \
+            -e "@./ansible/variables/source-code-variables.yml" \
+            -e "@./ansible/variables/proxmox-infrastructure.yml" \
+            -e "@./ansible/variables/containers/torrents-variables.yml" \
+            ansible/playbooks/containers/install-container.yml; then
+        echo -e "$FINAL_MESSAGE_ERROR"
+        exit 1
+    fi
 
     if ! ansible-playbook \
             -i "./ansible/inventories/inventory-root.ini" \
