@@ -1,0 +1,108 @@
+---
+- name: Generate SSH key pair
+  hosts: localhost
+  tasks:
+    - name: Generate SSH key pair
+      ansible.builtin.openssh_keypair:
+        path: "{{ ssh_keys_dir }}/{{ container_type }}_id_ed25519"
+        type: ed25519
+        comment: "{{ container_default_user }}@{{ container_hostname }}"
+        force: true
+      register: ssh_keypair
+
+    - name: "Generate container inventory file"
+      template:
+        src: "{{ variable_templates_dir }}/container-inventory.ini.j2"
+        dest: "{{ ansible_inventories_dir }}/containers/{{ container_type }}-inventory.ini"
+        backup: no
+
+- name: Install and configure SSH for container {{ container_id }}
+  hosts: proxmox
+  become: yes
+
+  tasks:
+    - name: Ensure openssh-server is installed
+      ansible.builtin.command:
+        cmd: pct exec {{ container_id }} -- bash -c "apt update -y && apt full-upgrade -y && apt install openssh-server -y"
+
+    - name: Create user and group for container
+      ansible.builtin.shell: |
+        pct exec {{ container_id }} -- bash -c '
+        groupadd -f {{ container_default_user_group }}
+        if ! getent passwd "{{ container_default_user }}" > /dev/null; then
+          useradd --gid="{{ container_default_user_group }}" \
+                  --create-home \
+                  --home-dir="{{ container_default_user_home_path }}" \
+                  --shell='/bin/bash' \
+                  {{ container_default_user }}
+        else
+          usermod -aG {{ container_default_user_group }} {{ container_default_user }}
+        fi
+
+        ## Allow passwordless sudo for the container user
+        # if ! grep -q "{{ container_default_user }}" /etc/sudoers; then
+        #  echo "{{ container_default_user }} ALL=(ALL:ALL) NOPASSWD: /usr/bin/apt, /usr/bin/apt-get, /usr/bin/aptitude" >> /etc/sudoers.d/{{ container_default_user }}-sudo-apt
+        # fi
+        '
+
+    - name: Create Temp directory for SSH keys
+      ansible.builtin.file:
+        path: /tmp/ssh-keys/
+        state: directory
+        mode: '0700'
+
+    - name: Copy SSH Key to Proxmox temp directory
+      ansible.builtin.copy:
+        src: "{{ ssh_keys_dir }}/{{ container_type }}_id_ed25519.pub"
+        dest: "/tmp/ssh-keys/{{ container_type }}_id_ed25519.pub"
+        mode: '0700'
+        force: true
+
+    - name: Push SSH key to container
+      ansible.builtin.shell: |
+        pct exec {{ container_id }} -- bash -c 'mkdir -p /tmp'
+        pct push {{ container_id }} \
+        /tmp/ssh-keys/{{ container_type }}_id_ed25519.pub \
+        /tmp/{{ container_type }}_id_ed25519.pub
+
+    - name: Install SSH keys on container and (re)start SSH service
+      ansible.builtin.shell: |
+        pct exec {{ container_id }} -- bash -c "
+          # Remove any existing authorized_keys directory and create proper structure
+          rm -rf {{ container_default_user_home_path }}/.ssh/authorized_keys
+          mkdir -p {{ container_default_user_home_path }}/.ssh
+
+          # Create the authorized_keys file with correct ownership
+          cat /tmp/{{ container_type }}_id_ed25519.pub > {{ container_default_user_home_path }}/.ssh/authorized_keys
+
+          # Set proper ownership and permissions
+          chown -R {{ container_default_user }}:{{ container_default_user_group }} {{ container_default_user_home_path }}/.ssh
+          chmod 700 {{ container_default_user_home_path }}/.ssh
+          chmod 600 {{ container_default_user_home_path }}/.ssh/authorized_keys
+
+          # Generate missing SSH host keys
+          ssh-keygen -A
+
+          # Update SSH daemon configuration to be more permissive
+          sed -i 's/#PubkeyAuthentication yes/PubkeyAuthentication yes/' /etc/ssh/sshd_config
+          sed -i 's/#AuthorizedKeysFile/AuthorizedKeysFile/' /etc/ssh/sshd_config
+          sed -i 's/#PasswordAuthentication yes/PasswordAuthentication no/' /etc/ssh/sshd_config
+
+          systemctl restart ssh
+        "
+    #TODO: This key must be cleaned, it's only used during ansible deployments
+    - name: Copy SSH Key to Containers root user
+      ansible.builtin.shell: |
+          pct exec {{ container_id }} -- bash -c "
+          mkdir -p /root/.ssh
+          cp {{ container_default_user_home_path }}/.ssh/authorized_keys /root/.ssh/authorized_keys
+          chmod 600 /root/.ssh/authorized_keys
+          chown root:root /root/.ssh/authorized_keys"
+
+
+# - name: Install key on local machine
+#   hosts: localhost
+#   tasks:
+#     - name: Copy SSH public key to local machine
+#       ansible.builtin.shell: |
+#         ssh-keyscan -H {{ proxmox_network_subnet }}.{{ container_id }} >> ~/.ssh/known_hosts

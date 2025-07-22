@@ -10,6 +10,7 @@ mkdir -p "$TEMP_DIR" "$SSL_CERTIFICATES_PATH" "$SSH_KEYS_PATH"
 ansible_relative_path="./ansible"
 ansible_vars_relative_path="$ansible_relative_path/variables"
 variables_templates_relative_path="$ansible_vars_relative_path/templates"
+ansible_inventories_relative_path="$ansible_relative_path/inventories"
 
 terraform_relative_path="./terraform"
 terraform_temp_relative_path="$terraform_relative_path/tmp"
@@ -124,9 +125,10 @@ install-self-signed-ssl-certificate() {
     local server_name="$2"
     local user="$3"
     local server_ip="$4"
-    local remote_path="${5:-/etc/pve/local/pveproxy-ssl}"
+    local remote_path="$5"
+    local local_ssh_key_path="${6:-$SSH_KEYS_PATH/${server_name}_id_ed25519}"
 
-    echo -e "${YELLOW}Installing SSL certificate on ${server_name}...${NC}"
+    echo "Installing SSL certificate on ${server_name}..."
 
     # Validate certificate files exist locally
     if [[ ! -f "${cert_path}/${server_name}.crt" || ! -f "${cert_path}/${server_name}.key" ]]; then
@@ -145,119 +147,300 @@ install-self-signed-ssl-certificate() {
         return 1
     fi
 
-    echo -e "${YELLOW}Creating full chain PEM file...${NC}"
-    cat "${cert_path}/${server_name}.crt" "${cert_path}/rootCA.crt" > "${cert_path}/${server_name}.fullchain.pem"
+    # echo "$Creating full chain PEM file..."
+    # cat "${cert_path}/${server_name}.crt" "${cert_path}/rootCA.crt" > "${cert_path}/${server_name}.fullchain.pem"
 
-    # Create backup and install script on remote server
-    ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "${user}@${server_ip}" "
-        # Create backup of existing certificates
-        if [[ -f '${remote_path}.pem' ]]; then
-            cp '${remote_path}.pem' '${remote_path}.pem.backup-\$(date +%Y%m%d_%H%M%S)'
-            echo 'Backed up existing certificate'
-        fi
+    echo "Backing up existing certificates on remote server..."
+    ssh -i "$local_ssh_key_path" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "${user}@${server_ip}" "
+            # Create backup of existing certificates
+            if [[ -f '${remote_path}.pem' ]]; then
+                cp '${remote_path}.pem' '${remote_path}/${server_name}.crt.backup_$(date +%Y%m%d_%H%M%S)'
+                echo 'Backed up existing certificate'
+            fi
 
-        if [[ -f '${remote_path}.key' ]]; then
-            cp '${remote_path}.key' '${remote_path}.key.backup-\$(date +%Y%m%d_%H%M%S)'
-            echo 'Backed up existing private key'
-        fi
+            if [[ -f '${remote_path}.key' ]]; then
+                cp '${remote_path}.key' '${remote_path}/${server_name}.key.backup_$(date +%Y%m%d_%H%M%S)'
+                echo 'Backed up existing private key'
+            fi
 
-        # Create temporary files for validation
-        mkdir -p /tmp/ssl_validation
+            # Create temporary files for validation
+            mkdir -p /tmp/ssl_validation
     "
 
     # Copy certificate files to remote server
-    scp -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "${cert_path}/${server_name}.fullchain.pem" "${user}@${server_ip}:/tmp/ssl_validation/pveproxy-ssl.pem"
-    scp -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "${cert_path}/${server_name}.key" "${user}@${server_ip}:/tmp/ssl_validation/pveproxy-ssl.key"
+    scp -i "$local_ssh_key_path" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "${cert_path}/${server_name}.crt" "${user}@${server_ip}:/tmp/ssl_validation/${server_name}.crt"
+    scp -i "$local_ssh_key_path" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "${cert_path}/${server_name}.key" "${user}@${server_ip}:/tmp/ssl_validation/${server_name}.key"
 
-    # Install and validate on remote server
-    ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "${user}@${server_ip}" "
-        # Test certificate and key match
-        cert_hash=\$(openssl x509 -noout -modulus -in '/tmp/ssl_validation/pveproxy-ssl.pem' | openssl md5)
-        key_hash=\$(openssl rsa -noout -modulus -in '/tmp/ssl_validation/pveproxy-ssl.key' | openssl md5)
+    # Install SSL certificate on remote server
+    ssh -i "$local_ssh_key_path" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "${user}@${server_ip}" "
+    # Test certificate and key match
+    cert_hash=\$(openssl x509 -noout -modulus -in '/tmp/ssl_validation/${server_name}.crt' | openssl md5)
+    key_hash=\$(openssl rsa -noout -modulus -in '/tmp/ssl_validation/${server_name}.key' | openssl md5)
 
-        if [[ \"\$cert_hash\" != \"\$key_hash\" ]]; then
-            echo -e '${RED}Certificate and private key do not match${NC}'
-            rm -rf /tmp/ssl_validation
-            exit 1
-        fi
-
-        # Move validated files to final location
-        cp '/tmp/ssl_validation/pveproxy-ssl.pem' '${remote_path}.pem'
-        cp '/tmp/ssl_validation/pveproxy-ssl.key' '${remote_path}.key'
-
-        # Set proper permissions
-        chmod 640 '${remote_path}.pem'
-        chmod 640 '${remote_path}.key'
-        chown root:www-data '${remote_path}.pem'
-        chown root:www-data '${remote_path}.key'
-
-        # Clean up temporary files
+    if [[ \"\$cert_hash\" != \"\$key_hash\" ]]; then
+        echo -e '${RED}Certificate and private key do not match${NC}'
         rm -rf /tmp/ssl_validation
-
-        echo 'SSL certificate files installed successfully'
-    "
-
-    # Test configuration and restart service with rollback
-    ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "${user}@${server_ip}" "
-        # Test pveproxy configuration
-        if systemctl is-active --quiet pveproxy; then
-            echo 'Stopping pveproxy service...'
-            systemctl stop pveproxy
-            sleep 2
-        fi
-
-        # Test if pveproxy can start with new certificates
-        echo 'Testing pveproxy with new certificates...'
-        if timeout 10 systemctl start pveproxy; then
-            sleep 5
-            if systemctl is-active --quiet pveproxy; then
-                echo -e '${GREEN}Proxmox proxy started successfully with new certificates${NC}'
-                # Test if web interface is responding
-                if curl -k -s --max-time 5 https://localhost:8006 > /dev/null 2>&1; then
-                    echo -e '${GREEN}Web interface is responding${NC}'
-                else
-                    echo -e '${YELLOW}Warning: Web interface may not be fully ready yet${NC}'
-                fi
-            else
-                echo -e '${RED}Proxmox proxy failed to start properly${NC}'
-                # Rollback
-                echo 'Rolling back to previous certificates...'
-                if ls '${remote_path}.pem.backup-'* 1> /dev/null 2>&1; then
-                    latest_backup_pem=\$(ls -t '${remote_path}.pem.backup-'* | head -1)
-                    latest_backup_key=\$(ls -t '${remote_path}.key.backup-'* | head -1)
-                    cp \"\$latest_backup_pem\" '${remote_path}.pem'
-                    cp \"\$latest_backup_key\" '${remote_path}.key'
-                    systemctl start pveproxy
-                    echo -e '${YELLOW}Rolled back to previous certificates${NC}'
-                fi
-                exit 1
-            fi
-        else
-            echo -e '${RED}Failed to start pveproxy with new certificates${NC}'
-            # Rollback
-            echo 'Rolling back to previous certificates...'
-            if ls '${remote_path}.pem.backup-'* 1> /dev/null 2>&1; then
-                latest_backup_pem=\$(ls -t '${remote_path}.pem.backup-'* | head -1)
-                latest_backup_key=\$(ls -t '${remote_path}.key.backup-'* | head -1)
-                cp \"\$latest_backup_pem\" '${remote_path}.pem'
-                cp \"\$latest_backup_key\" '${remote_path}.key'
-                systemctl start pveproxy
-                echo -e '${YELLOW}Rolled back to previous certificates${NC}'
-            fi
-            exit 1
-        fi
-    "
-
-    if [[ $? -eq 0 ]]; then
-        echo -e "${GREEN}SSL certificate installed successfully on ${server_name}${NC}"
-        echo -e "${YELLOW}Please import the rootCA.crt file into your browser's trusted certificates${NC}"
-        echo -e "${YELLOW}Certificate location: ${cert_path}/rootCA.crt${NC}"
-        return 0
-    else
-        echo -e "${RED}SSL certificate installation failed${NC}"
-        return 1
+        exit 1
     fi
+
+    # Move validated files to final location
+    cp '/tmp/ssl_validation/${server_name}.crt' '${remote_path}/${server_name}.crt'
+    cp '/tmp/ssl_validation/${server_name}.key' '${remote_path}/${server_name}.key'
+
+    # Set proper permissions
+    chmod 640 '${remote_path}/${server_name}.crt'
+    chmod 640 '${remote_path}/${server_name}.key'
+    chown root:www-data '${remote_path}/${server_name}.crt'
+    chown root:www-data '${remote_path}/${server_name}.key'
+
+    # Clean up temporary files
+    rm -rf /tmp/ssl_validation
+    "
 }
+
+# install-self-signed-ssl-certificate() {
+#     local cert_path="$1"
+#     local server_name="$2"
+#     local user="$3"
+#     local server_ip="$4"
+#     local remote_path="${5:-/etc/pve/local/pveproxy-ssl}"
+
+#     echo -e "${YELLOW}Installing SSL certificate on ${server_name}...${NC}"
+
+#     # Validate certificate files exist locally
+#     if [[ ! -f "${cert_path}/${server_name}.crt" || ! -f "${cert_path}/${server_name}.key" ]]; then
+#         echo -e "${RED}Certificate files not found. Cannot install.${NC}"
+#         return 1
+#     fi
+
+#     # Validate certificate files are valid
+#     if ! openssl x509 -in "${cert_path}/${server_name}.crt" -text -noout > /dev/null 2>&1; then
+#         echo -e "${RED}Invalid certificate file. Cannot install.${NC}"
+#         return 1
+#     fi
+
+#     if ! openssl rsa -in "${cert_path}/${server_name}.key" -check -noout > /dev/null 2>&1; then
+#         echo -e "${RED}Invalid private key file. Cannot install.${NC}"
+#         return 1
+#     fi
+
+#     echo -e "${YELLOW}Creating full chain PEM file...${NC}"
+#     cat "${cert_path}/${server_name}.crt" "${cert_path}/rootCA.crt" > "${cert_path}/${server_name}.fullchain.pem"
+
+#     # Create backup and install script on remote server
+#     if [[ -n $6 ]]; then
+#         ssh -i "$6" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "${user}@${server_ip}" "
+#             # Create backup of existing certificates
+#             if [[ -f '${remote_path}.pem' ]]; then
+#                 cp '${remote_path}.pem' '${remote_path}.pem.backup-$(date +%Y%m%d_%H%M%S)'
+#                 echo 'Backed up existing certificate'
+#             fi
+
+#             if [[ -f '${remote_path}.key' ]]; then
+#                 cp '${remote_path}.key' '${remote_path}.key.backup-$(date +%Y%m%d_%H%M%S)'
+#                 echo 'Backed up existing private key'
+#             fi
+
+#             # Create temporary files for validation
+#             mkdir -p /tmp/ssl_validation
+#         "
+#     else
+#         ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "${user}@${server_ip}" "
+#             # Create backup of existing certificates
+#             if [[ -f '${remote_path}.pem' ]]; then
+#                 cp '${remote_path}.pem' '${remote_path}.pem.backup-$(date +%Y%m%d_%H%M%S)'
+#                 echo 'Backed up existing certificate'
+#             fi
+
+#             if [[ -f '${remote_path}.key' ]]; then
+#                 cp '${remote_path}.key' '${remote_path}.key.backup-$(date +%Y%m%d_%H%M%S)'
+#                 echo 'Backed up existing private key'
+#             fi
+
+#             # Create temporary files for validation
+#             mkdir -p /tmp/ssl_validation
+#         "
+#     fi
+
+#     # Copy certificate files to remote server
+#     if [[ -n $6 ]]; then
+#         scp -i "$6" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "${cert_path}/${server_name}.fullchain.pem" "${user}@${server_ip}:/tmp/ssl_validation/${server_name}.pem"
+#         scp -i "$6" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "${cert_path}/${server_name}.key" "${user}@${server_ip}:/tmp/ssl_validation/${server_name}.key"
+#     else
+#         scp -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "${cert_path}/${server_name}.fullchain.pem" "${user}@${server_ip}:/tmp/ssl_validation/${server_name}.pem"
+#         scp -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "${cert_path}/${server_name}.key" "${user}@${server_ip}:/tmp/ssl_validation/${server_name}.key"
+#     fi
+
+#     # Install and validate on remote server
+#     if [[ -n $6 ]]; then
+#         ssh -i "$6" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "${user}@${server_ip}" "
+#             # Test certificate and key match
+#             cert_hash=\$(openssl x509 -noout -modulus -in '/tmp/ssl_validation/${server_name}.pem' | openssl md5)
+#             key_hash=\$(openssl rsa -noout -modulus -in '/tmp/ssl_validation/${server_name}.key' | openssl md5)
+
+#             if [[ \"\$cert_hash\" != \"\$key_hash\" ]]; then
+#                 echo -e '${RED}Certificate and private key do not match${NC}'
+#                 rm -rf /tmp/ssl_validation
+#                 exit 1
+#             fi
+
+#             # Move validated files to final location
+#             cp '/tmp/ssl_validation/${server_name}.pem' '${remote_path}.pem'
+#             cp '/tmp/ssl_validation/${server_name}.key' '${remote_path}.key'
+
+#             # Set proper permissions
+#             chmod 640 '${remote_path}.pem'
+#             chmod 640 '${remote_path}.key'
+#             chown root:www-data '${remote_path}.pem'
+#             chown root:www-data '${remote_path}.key'
+
+#             # Clean up temporary files
+#             rm -rf /tmp/ssl_validation
+
+#             echo 'SSL certificate files installed successfully'
+#         "
+#     else
+#         ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "${user}@${server_ip}" "
+#             # Test certificate and key match
+#             cert_hash=\$(openssl x509 -noout -modulus -in '/tmp/ssl_validation/${server_name}.pem' | openssl md5)
+#             key_hash=\$(openssl rsa -noout -modulus -in '/tmp/ssl_validation/${server_name}.key' | openssl md5)
+
+#             if [[ \"\$cert_hash\" != \"\$key_hash\" ]]; then
+#                 echo -e '${RED}Certificate and private key do not match${NC}'
+#                 rm -rf /tmp/ssl_validation
+#                 exit 1
+#             fi
+
+#             # Move validated files to final location
+#             cp '/tmp/ssl_validation/${server_name}.pem' '${remote_path}.pem'
+#             cp '/tmp/ssl_validation/${server_name}.key' '${remote_path}.key'
+
+#             # Set proper permissions
+#             chmod 640 '${remote_path}.pem'
+#             chmod 640 '${remote_path}.key'
+#             chown root:www-data '${remote_path}.pem'
+#             chown root:www-data '${remote_path}.key'
+
+#             # Clean up temporary files
+#             rm -rf /tmp/ssl_validation
+
+#             echo 'SSL certificate files installed successfully'
+#         "
+#     fi
+
+#     # # Test configuration and restart service with rollback
+#     # if [[ -n $6 ]]; then
+#     #     ssh -i "$6" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "${user}@${server_ip}" "
+#     #         # Test pveproxy configuration
+#     #         if systemctl is-active --quiet pveproxy; then
+#     #             echo 'Stopping pveproxy service...'
+#     #             systemctl stop pveproxy
+#     #             sleep 2
+#     #         fi
+#     #
+#     #         # Test if pveproxy can start with new certificates
+#     #         echo 'Testing pveproxy with new certificates...'
+#     #         if timeout 10 systemctl start pveproxy; then
+#     #             sleep 5
+#     #             if systemctl is-active --quiet pveproxy; then
+#     #                 echo -e '${GREEN}Proxmox proxy started successfully with new certificates${NC}'
+#     #                 # Test if web interface is responding
+#     #                 if curl -k -s --max-time 5 https://localhost:8006 > /dev/null 2>&1; then
+#     #                     echo -e '${GREEN}Web interface is responding${NC}'
+#     #                 else
+#     #                     echo -e '${YELLOW}Warning: Web interface may not be fully ready yet${NC}'
+#     #                 fi
+#     #             else
+#     #                 echo -e '${RED}Proxmox proxy failed to start properly${NC}'
+#     #                 # Rollback
+#     #                 echo 'Rolling back to previous certificates...'
+#     #                 if ls '${remote_path}.pem.backup-'* 1> /dev/null 2>&1; then
+#     #                     latest_backup_pem=$(ls -t '${remote_path}.pem.backup-'* | head -1)
+#     #                     latest_backup_key=$(ls -t '${remote_path}.key.backup-'* | head -1)
+#     #                     cp \"$latest_backup_pem\" '${remote_path}.pem'
+#     #                     cp \"$latest_backup_key\" '${remote_path}.key'
+#     #                     systemctl start pveproxy
+#     #                     echo -e '${YELLOW}Rolled back to previous certificates${NC}'
+#     #                 fi
+#     #                 exit 1
+#     #             fi
+#     #         else
+#     #             echo -e '${RED}Failed to start pveproxy with new certificates${NC}'
+#     #             # Rollback
+#     #             echo 'Rolling back to previous certificates...'
+#     #             if ls '${remote_path}.pem.backup-'* 1> /dev/null 2>&1; then
+#     #                 latest_backup_pem=$(ls -t '${remote_path}.pem.backup-'* | head -1)
+#     #                 latest_backup_key=$(ls -t '${remote_path}.key.backup-'* | head -1)
+#     #                 cp \"$latest_backup_pem\" '${remote_path}.pem'
+#     #                 cp \"$latest_backup_key\" '${remote_path}.key'
+#     #                 systemctl start pveproxy
+#     #                 echo -e '${YELLOW}Rolled back to previous certificates${NC}'
+#     #             fi
+#     #             exit 1
+#     #         fi
+#     #     "
+#     # else
+#     #     ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "${user}@${server_ip}" "
+#     #         # Test pveproxy configuration
+#     #         if systemctl is-active --quiet pveproxy; then
+#     #             echo 'Stopping pveproxy service...'
+#     #             systemctl stop pveproxy
+#     #             sleep 2
+#     #         fi
+#     #
+#     #         # Test if pveproxy can start with new certificates
+#     #         echo 'Testing pveproxy with new certificates...'
+#     #         if timeout 10 systemctl start pveproxy; then
+#     #             sleep 5
+#     #             if systemctl is-active --quiet pveproxy; then
+#     #                 echo -e '${GREEN}Proxmox proxy started successfully with new certificates${NC}'
+#     #                 # Test if web interface is responding
+#     #                 if curl -k -s --max-time 5 https://localhost:8006 > /dev/null 2>&1; then
+#     #                     echo -e '${GREEN}Web interface is responding${NC}'
+#     #                 else
+#     #                     echo -e '${YELLOW}Warning: Web interface may not be fully ready yet${NC}'
+#     #                 fi
+#     #             else
+#     #                 echo -e '${RED}Proxmox proxy failed to start properly${NC}'
+#     #                 # Rollback
+#     #                 echo 'Rolling back to previous certificates...'
+#     #                 if ls '${remote_path}.pem.backup-'* 1> /dev/null 2>&1; then
+#     #                     latest_backup_pem=$(ls -t '${remote_path}.pem.backup-'* | head -1)
+#     #                     latest_backup_key=$(ls -t '${remote_path}.key.backup-'* | head -1)
+#     #                     cp \"$latest_backup_pem\" '${remote_path}.pem'
+#     #                     cp \"$latest_backup_key\" '${remote_path}.key'
+#     #                     systemctl start pveproxy
+#     #                     echo -e '${YELLOW}Rolled back to previous certificates${NC}'
+#     #                 fi
+#     #                 exit 1
+#     #             fi
+#     #         else
+#     #             echo -e '${RED}Failed to start pveproxy with new certificates${NC}'
+#     #             # Rollback
+#     #             echo 'Rolling back to previous certificates...'
+#     #             if ls '${remote_path}.pem.backup-'* 1> /dev/null 2>&1; then
+#     #                 latest_backup_pem=$(ls -t '${remote_path}.pem.backup-'* | head -1)
+#     #                 latest_backup_key=$(ls -t '${remote_path}.key.backup-'* | head -1)
+#     #                 cp \"$latest_backup_pem\" '${remote_path}.pem'
+#     #                 cp \"$latest_backup_key\" '${remote_path}.key'
+#     #                 systemctl start pveproxy
+#     #                 echo -e '${YELLOW}Rolled back to previous certificates${NC}'
+#     #             fi
+#     #             exit 1
+#     #         fi
+#     #     "
+#     # fi
+
+#     if [[ $? -eq 0 ]]; then
+#         echo -e "${GREEN}SSL certificate installed successfully on ${server_name}${NC}"
+#         echo -e "${YELLOW}Please import the rootCA.crt file into your browser's trusted certificates${NC}"
+#         echo -e "${YELLOW}Certificate location: ${cert_path}/rootCA.crt${NC}"
+#         return 0
+#     else
+#         echo -e "${RED}SSL certificate installation failed${NC}"
+#         return 1
+#     fi
+# }
 
 # Generate SSH key for Ansible to connect to Proxmox
 generate-ssh-key() {

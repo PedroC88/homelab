@@ -1,5 +1,6 @@
 *.retry
 tmp/
+ansible/inventories/containers
 terraform/containers/variables
 terraform/containers/instances
 terraform/vms/variables

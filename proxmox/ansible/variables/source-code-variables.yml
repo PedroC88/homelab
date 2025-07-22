@@ -3,6 +3,7 @@
 
 # Bash directories with absolute paths
 temp_dir: /home/pedro/HomeLab/proxmox/./tmp
+ssh_keys_dir: /home/pedro/HomeLab/proxmox/./tmp/ssh_keys
 
 # Terraform directories with absolute paths
 terraform_dir: /home/pedro/HomeLab/proxmox/./terraform
@@ -12,3 +13,4 @@ terraform_templates_vms_dir: /home/pedro/HomeLab/proxmox/./terraform/vms/instanc
 
 # Ansible directories with absolute paths
 variable_templates_dir: /home/pedro/HomeLab/proxmox/./ansible/variables/templates
+ansible_inventories_dir: /home/pedro/HomeLab/proxmox/./ansible/inventories

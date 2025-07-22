@@ -1,4 +1,4 @@
-- name: Configure container {{ container_id }} for qBittorrent
+- name: Mount shares on container {{ container_id }}
   hosts: proxmox
   become: yes
 
@@ -19,57 +19,70 @@
       ansible.builtin.command:
         cmd: pct start {{ container_id }}
 
+- name: Configure container {{ container_id }} for qBittorrent - System Setup
+  hosts: torrents
+  vars:
+    ansible_user: root
+
+  tasks:
+    - name: Wait for container to be ready
+      ansible.builtin.wait_for:
+        port: 22
+        delay: 10
+        timeout: 60
+        state: started
+
+    - name: Upgrade System Packages
+      ansible.builtin.apt:
+        update_cache: yes
+        upgrade: dist
+
     - name: Updating LXC container and installing qbittorrent-nox
-      ansible.builtin.command:
-        cmd: pct exec {{ container_id }} -- bash -c "apt update -y && apt full-upgrade -y && apt install qbittorrent-nox -y"
+      ansible.builtin.apt:
+        name: qbittorrent-nox
+        state: latest
+        update_cache: yes
+        cache_valid_time: 3600
 
-    - name: Output success message
-      ansible.builtin.debug:
-        msg: "qBittorrent-nox has been successfully installed on LXC container '{{ container_id }}'."
+    - name: Create qBittorrent temporary directory
+      ansible.builtin.file:
+        path: /mnt/smb/plex/tmp
+        state: directory
 
-    # - name: Pause
-    #   ansible.builtin.pause:
-    #     prompt: >
-    #       "In a proxmox shell:
-    #         1.- run 'pct enter {{ container_id }}'
-    #         2.- run 'adduser {{ container_torrents_user }} --geco '' ' (this will be your username for the web interface, don't change it)
-    #         3.- enter a password when prompted (this will be your password for the web interface)
-    #         4.- 'exit' the container (you can also exit the proxmox shell)
-    #        Finally, please enter on this shell to continue with the script
-    #       "
+    - name: Enale qBittorrent-nox service
+      become: yes
+      ansible.builtin.systemd:
+        name: qbittorrent-nox@{{ container_default_user }}
+        enabled: true
+        state: stopped
 
-      # groupadd -f --system qbittorrent
-      # sudo useradd --system --gid="qbittorrent" --create-home --home-dir="/var/lib/qbittorrent" --shell="/usr/sbin/nologin" {{ container_torrents_user }}
-      # adduser {{ container_torrents_user }} qbittorrent
-      # systemctl enable qbittorrent-nox@{{ container_torrents_user }}
+- name: Configure container {{ container_id }} for qBittorrent - System Setup
+  hosts: torrents
 
-    - name: Configure qBittorrent-nox
+  tasks:
+    - name: Accept qBittorrent-nox license
       ansible.builtin.shell: |
-          pct exec {{ container_id }} -- bash -c '
-          groupadd -f --system qbittorrent
-          if ! getent passwd "{{ container_torrents_user }}" > /dev/null; then
-            useradd --system --gid="qbittorrent" --create-home --home-dir="/var/lib/qbittorrent" --shell="/usr/sbin/nologin" {{ container_torrents_user }}
-            adduser {{ container_torrents_user }} qbittorrent
-          fi
-          cd /var/lib/qbittorrent
-          (qbittorrent-nox --confirm-legal-notice) &
-          PID=$!
-          sleep 10
-          kill -SIGINT $PID
-          wait $PID
-          systemctl enable qbittorrent-nox@{{ container_torrents_user }}
-          mkdir -p /mnt/smb/plex/tmp
-          '
+        cd {{ container_default_user_home_path }}
+        timeout 10 qbittorrent-nox --confirm-legal-notice > /dev/null 2>&1 || true
 
-    - name: Reboot LXC container if requested
-      ansible.builtin.command:
-        cmd: pct reboot {{ container_id }}
-      when: reboot_container is not defined or reboot_container | bool
+- name: Configure container {{ container_id }} for qBittorrent - System Setup
+  hosts: torrents
+  vars:
+    ansible_user: root
 
-    - name: Print qBittorrent status log
+  tasks:
+    - name: Reboot LXC container
+      become: yes
+      ansible.builtin.reboot:
+        msg: "Rebooting container {{ container_id }} to apply changes."
+        connect_timeout: 5
+        reboot_timeout: 60
+
+    - name: Get qBittorrent status log
       ansible.builtin.command:
-        cmd: pct exec {{ container_id }} -- bash -c 'systemctl status qbittorrent-nox@{{ container_torrents_user }}'
+        cmd: systemctl status qbittorrent-nox@{{ container_default_user }} --no-pager --full --lines=2000
       register: qbittorrent_status
+      failed_when: false
 
     - name: Show qBittorrent service status
       ansible.builtin.debug:

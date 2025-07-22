@@ -64,6 +64,7 @@ if ! validate-paths $scriptRootPath; then exit 1; fi
 sed -i -E "s#temp_dir:.*#temp_dir: $scriptRootPath/$TEMP_DIR#" ansible/variables/source-code-variables.yml
 sed -i -E "s#ansible_dir:.*#ansible_dir: $scriptRootPath/$ansible_relative_path#" ansible/variables/source-code-variables.yml
 sed -i -E "s#variable_templates_dir:.*#variable_templates_dir: $scriptRootPath/$variables_templates_relative_path#" ansible/variables/source-code-variables.yml
+sed -i -E "s#ansible_inventories_dir:.*#ansible_inventories_dir: $scriptRootPath/$ansible_inventories_relative_path#" ansible/variables/source-code-variables.yml
 sed -i -E "s#ansible_ssh_private_key_file=.*#ansible_ssh_private_key_file=$SSH_KEYS_PATH/proxmox#" ansible/inventories/inventory-root.ini
 sed -i -E "s#terraform_dir:.*#terraform_dir: $scriptRootPath/$terraform_relative_path#" ansible/variables/source-code-variables.yml
 sed -i -E "s#terraform_temp_dir:.*#terraform_temp_dir: $scriptRootPath/$terraform_temp_relative_path#" ansible/variables/source-code-variables.yml
@@ -209,18 +210,10 @@ fi
 if read -p "Do you want to deploy the Torrents container? [y/N]: " response; [[ "$response" =~ $YES_REGEX ]]; then
     echo "Deploying Torrents container using Ansible..."
 
-    torrentsId=$(grep -oP 'container_id: \K\d+' $ansible_vars_relative_path/containers/torrents-variables.yml)
-    generate-self-signed-ssl-certificate "$SSL_CERTIFICATES_PATH" "torrents" "$proxmox_network_subnet.$torrentsId"
-    if install-self-signed-ssl-certificate "$SSL_CERTIFICATES_PATH" "torrents" "$PROXMOX_USER_ROOT" "$PROXMOX_SERVER_IP" "/etc/pve/local/pveproxy-ssl"; then
-        echo -e "${GREEN}SSL certificate installation completed successfully${NC}"
-        echo -e "${GREEN}Web UI should be accessible at: https://${PROXMOX_SERVER_IP}:${PROXMOX_SERVER_PORT}${NC}"
-    else
-        echo -e "${RED}SSL certificate installation failed. Web UI should still be accessible with the previous certificate.${NC}"
-    fi
-
-    containerName=$(grep -oP 'container_type: "\K[^"]*' "$ansible_vars_relative_path/containers/torrents-variables.yml")
-    mkdir -p "$terraform_instances_containers_relative_path/$containerName"
-    cp $terraform_templates_containers_relative_path/*.tf $terraform_instances_containers_relative_path/$containerName/
+    container_variables_path="$ansible_vars_relative_path/containers/torrents-variables.yml"
+    container_type=$(grep -oP 'container_type: "\K[^"]*' "$container_variables_path")
+    mkdir -p "$terraform_instances_containers_relative_path/$container_type"
+    cp $terraform_templates_containers_relative_path/*.tf $terraform_instances_containers_relative_path/$container_type/
 
     if ! ansible-playbook \
             -i "./ansible/inventories/inventory-root.ini" \
@@ -237,9 +230,36 @@ if read -p "Do you want to deploy the Torrents container? [y/N]: " response; [[ 
             -e "@./ansible/variables/source-code-variables.yml" \
             -e "@./ansible/variables/proxmox-infrastructure.yml" \
             -e "@./ansible/variables/containers/torrents-variables.yml" \
+            ansible/playbooks/containers/configure-container-ssh.yml; then
+        echo -e "$FINAL_MESSAGE_ERROR"
+        exit 1
+    fi
+
+    if ! ansible-playbook \
+            -i "./ansible/inventories/inventory-root.ini" \
+            -i "./ansible/inventories/containers/torrents-inventory.ini" \
+            -e "@./ansible/variables/source-code-variables.yml" \
+            -e "@./ansible/variables/proxmox-infrastructure.yml" \
+            -e "@./ansible/variables/containers/torrents-variables.yml" \
             ansible/playbooks/containers/torrents-setup.yml; then
         echo -e "$FINAL_MESSAGE_ERROR"
         exit 1
+    fi
+
+    container_id=$(grep -oP 'container_id: \K\d+' "$container_variables_path")
+    # container_user=$(grep -oP 'container_default_user: "\K[^"]*' "$container_variables_path")
+    container_ssl_certs_path=$(grep -oP 'container_default_user_home_path: "\K[^"]*' "$container_variables_path")
+
+    generate-self-signed-ssl-certificate "$SSL_CERTIFICATES_PATH" "$container_type" "$proxmox_network_subnet.$container_id"
+    if install-self-signed-ssl-certificate "$SSL_CERTIFICATES_PATH" \
+                                           "$container_type" \
+                                           "root" \
+                                           "$proxmox_network_subnet.$container_id" \
+                                           "$container_ssl_certs_path" \
+                                           "$SSH_KEYS_PATH/${container_type}_id_ed25519"; then
+        echo -e "${GREEN}SSL certificate installation completed successfully${NC}"
+    else
+        echo -e "${RED}SSL certificate installation failed.${NC}"
     fi
 else
     echo -e "${YELLOW}Skipping Torrents container deployment.${NC}"

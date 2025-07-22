@@ -1,0 +1,9 @@
+[{{ container_type }}]
+{{ proxmox_network_subnet }}.{{ container_id }}
+
+[{{ container_type }}:vars]
+ansible_user={{ container_default_user }}
+ansible_ssh_private_key_file={{ ssh_keys_dir }}/{{ container_type }}_id_ed25519
+
+[defaults]
+interpreter_python=auto_silent
