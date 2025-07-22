@@ -5,10 +5,24 @@ This directory contains Terraform configuration files for managing Proxmox VE in
 ## 🎯 Purpose
 
 The Terraform configuration provides:
-- Infrastructure as Code (IaC) for Proxmox LXC containers
-- Declarative resource management
-- State tracking and dependency management
-- Reproducible deployments
+- **Infrastructure as Code (IaC)** for Proxmox LXC containers
+- **Declarative resource management** with proper dependency tracking
+- **State tracking and dependency management** for reproducible deployments
+- **Container lifecycle management** with idmap configuration and permission fixes
+- **Template management** with automatic OS template downloads
+
+## ✨ Recent Improvements
+
+### Container Management
+- **Idmap configuration**: Automatic user namespace mapping for unprivileged containers
+- **Permission correction**: Filesystem ownership fixes after idmap changes
+- **Start sequence control**: Containers created stopped, configured, then optionally started
+- **Conflict prevention**: Duplicate idmap entry cleanup and validation
+
+### Resource Management
+- **Template downloads**: Automatic Ubuntu template retrieval if missing
+- **Dependency management**: Proper resource ordering and dependencies
+- **State management**: Improved state tracking and cleanup
 
 ## 📁 Directory Structure
 
@@ -88,7 +102,8 @@ variable "container_hostname" {
 ### Container Resources
 **File**: `containers.tf`
 
-Defines LXC container resources:
+Defines LXC container resources with proper lifecycle management:
+
 ```terraform
 # Download the OS template if it doesn't exist
 resource "proxmox_virtual_environment_download_file" "container_template" {
@@ -97,6 +112,7 @@ resource "proxmox_virtual_environment_download_file" "container_template" {
   node_name    = var.proxmox_node
   url          = "http://download.proxmox.com/images/system/${var.container_template}"
   file_name    = var.container_template
+  overwrite    = false
 }
 
 resource "proxmox_virtual_environment_container" "container" {
@@ -134,6 +150,78 @@ resource "proxmox_virtual_environment_container" "container" {
 
   initialization {
     hostname = var.container_hostname
+    ip_config {
+      ipv4 {
+        address = "${var.network_subnet}.${var.container_id}/${var.network_netmask}"
+        gateway = var.network_gateway
+      }
+    }
+  }
+
+  features {
+    nesting = true
+  }
+
+  start_on_boot = var.container_onboot
+  started = false  # Always create stopped for idmap configuration
+  unprivileged = var.container_unprivileged
+}
+
+# Configure user namespace mapping (idmap) for security
+resource "null_resource" "set_idmap" {
+  depends_on = [proxmox_virtual_environment_container.container]
+
+  provisioner "local-exec" {
+    command = <<EOT
+      # Ensure container is stopped
+      pct stop ${var.container_id} || true
+
+      # Remove any existing idmap entries and add new ones
+      sed -i '/^lxc\.idmap/d' /etc/pve/lxc/${var.container_id}.conf
+      echo "lxc.idmap = u 0 ${var.container_id}00000 65536" >> /etc/pve/lxc/${var.container_id}.conf
+      echo "lxc.idmap = g 0 ${var.container_id}00000 65536" >> /etc/pve/lxc/${var.container_id}.conf
+
+      # Fix filesystem ownership to match new idmap
+      chown -R ${var.container_id}00000:${var.container_id}00000 /var/lib/lxc/${var.container_id}/rootfs/ || true
+    EOT
+  }
+
+  triggers = {
+    container_id = var.container_id
+  }
+}
+
+# Start container if configured to do so
+resource "null_resource" "start_container" {
+  depends_on = [null_resource.set_idmap]
+
+  count = var.container_start ? 1 : 0
+
+  provisioner "local-exec" {
+    command = "pct start ${var.container_id}"
+  }
+
+  triggers = {
+    container_id = var.container_id
+    should_start = var.container_start
+  }
+}
+```
+
+### Key Features
+
+#### Idmap Configuration
+- **User namespace mapping**: Each container gets a unique 65536 UID/GID range
+- **Security isolation**: Prevents container breakout and privilege escalation
+- **Automatic cleanup**: Removes duplicate idmap entries before adding new ones
+- **Permission correction**: Fixes filesystem ownership after idmap changes
+
+#### Deployment Sequence
+1. **Template Download**: Ensures Ubuntu template is available
+2. **Container Creation**: Creates container in stopped state
+3. **Idmap Configuration**: Sets up user namespace mapping
+4. **Permission Fixing**: Corrects filesystem ownership
+5. **Optional Start**: Starts container only if configured
     ip_config {
       ipv4 {
         address = "${var.network_subnet}.${var.container_id}/${var.network_netmask}"

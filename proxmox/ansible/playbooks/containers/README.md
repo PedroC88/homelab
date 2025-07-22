@@ -1,4 +1,4 @@
-# Container Deployment with Terraform
+# Container Deployment and Configuration
 
 This directory contains Ansible playbooks for deploying and configuring Proxmox LXC containers using Terraform as the infrastructure provisioning engine.
 
@@ -9,15 +9,30 @@ The container deployment system combines Ansible's configuration management capa
 ### Architecture Flow
 
 ```
-Ansible Variables → Jinja2 Templates → Terraform Config → Proxmox API → LXC Container
+Ansible Variables → Jinja2 Templates → Terraform Config → Proxmox API → LXC Container → SSH Setup → Service Configuration
 ```
+
+## ✨ Recent Improvements
+
+### Deployment Enhancements
+- **SSH automation**: Automated SSH server setup and key deployment
+- **User management**: Proper user creation with sudo privileges
+- **Service isolation**: Services run as non-root users where possible
+- **Error handling**: Robust timeout and retry mechanisms
+
+### Security Improvements
+- **Idmap integration**: Seamless integration with Terraform's user namespace mapping
+- **Permission management**: Automated file and directory permission setup
+- **SSH key distribution**: Automated deployment to multiple users
 
 ## 📁 File Structure
 
 ```
 containers/
 ├── install-container.yml         # Main container deployment playbook
+├── configure-container-ssh.yml   # SSH server setup and key deployment
 ├── plex-setup.yml               # Plex-specific configuration playbook
+├── torrents-setup.yml           # qBittorrent-nox setup and configuration
 └── README.md                    # This documentation
 ```
 
@@ -33,16 +48,34 @@ This playbook orchestrates the complete container deployment:
 3. **Configuration Validation**: Validates Terraform syntax and dependencies
 4. **Plan Creation**: Generates deployment plan for review
 5. **Infrastructure Deployment**: Applies Terraform configuration to create container
+6. **SSH Configuration**: Calls SSH setup playbook for remote access
+7. **Service Setup**: Calls application-specific setup playbooks
 
-### Application Setup Playbook
-**File**: `plex-setup.yml`
+### SSH Configuration Playbook
+**File**: `configure-container-ssh.yml`
 
-Application-specific setup that runs after container creation:
+Automated SSH setup that runs after container creation:
 
+1. **SSH Server Installation**: Installs and configures OpenSSH server
+2. **User Management**: Creates users with proper groups and sudo privileges
+3. **SSH Key Deployment**: Copies SSH keys to authorized_keys for multiple users
+4. **Service Management**: Ensures SSH service is running and enabled
+5. **Permission Setup**: Sets correct file and directory permissions
+
+### Application Setup Playbooks
+
+#### Plex Setup (`plex-setup.yml`)
 1. **System Updates**: Updates container OS and installs dependencies
 2. **Service Installation**: Installs Plex Media Server
-3. **Configuration**: Configures service settings
-4. **Service Management**: Handles service startup and reboot
+3. **Configuration**: Configures service settings and permissions
+4. **Service Management**: Handles service startup and auto-start
+
+#### Torrents Setup (`torrents-setup.yml`)
+1. **System Updates**: Updates packages and installs dependencies
+2. **qBittorrent Installation**: Installs qBittorrent-nox
+3. **User Configuration**: Sets up dedicated user for service
+4. **Service Configuration**: Configures systemd service and auto-start
+5. **License Acceptance**: Automated license acceptance with timeout handling
 
 ## 🔧 Configuration
 
@@ -214,6 +247,10 @@ terraform apply \
 
 ### Common Issues
 
+## 🐛 Troubleshooting
+
+### Common Issues
+
 1. **Container ID Conflicts**:
    ```bash
    # Check existing containers
@@ -235,11 +272,41 @@ terraform apply \
    # Verify network settings in variables
    ```
 
-4. **Terraform State Issues**:
+4. **SSH Connection Failures**:
    ```bash
-   # Check Terraform state
-   cd ../../../terraform
-   terraform state list
+   # Test SSH access
+   ssh -i ../../tmp/ssh_keys/container_ssh root@192.168.4.{container_id}
+
+   # Check SSH service in container
+   pct exec {container_id} -- systemctl status ssh
+   ```
+
+5. **Permission Issues After Idmap**:
+   ```bash
+   # Check container ownership (run on Proxmox host)
+   ls -la /var/lib/lxc/{container_id}/rootfs/
+
+   # Fix if needed
+   chown -R {container_id}00000:{container_id}00000 /var/lib/lxc/{container_id}/rootfs/
+   ```
+
+6. **Service Installation Failures**:
+   ```bash
+   # Check container logs
+   pct exec {container_id} -- journalctl -xe
+
+   # Test package installation manually
+   pct exec {container_id} -- apt update
+   pct exec {container_id} -- apt install -y openssh-server
+   ```
+
+7. **User Creation Issues**:
+   ```bash
+   # Check if user exists
+   pct exec {container_id} -- id pedro
+
+   # Check sudo privileges
+   pct exec {container_id} -- sudo -l -U pedro
    ```
 
 ### Debug Mode
@@ -259,6 +326,32 @@ View Terraform plan:
 ```bash
 cd ../../../terraform
 terraform plan -var-file="variables/proxmox-infrastructure.tfvars" -var-file="variables/containers/plex.tfvars"
+```
+
+### Container-Specific Debugging
+
+#### SSH Issues
+```bash
+# Check SSH key permissions
+ls -la ../../tmp/ssh_keys/
+
+# Test direct container access
+pct enter {container_id}
+
+# Check SSH configuration
+pct exec {container_id} -- cat /etc/ssh/sshd_config | grep -E "(PermitRootLogin|PubkeyAuthentication)"
+```
+
+#### Service Issues
+```bash
+# Check service status
+pct exec {container_id} -- systemctl status {service_name}
+
+# View service logs
+pct exec {container_id} -- journalctl -u {service_name} -f
+
+# Test service manually
+pct exec {container_id} -- /usr/bin/qbittorrent-nox --daemon --no-browser
 ```
 
 ## 📊 Container Management

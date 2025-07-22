@@ -5,10 +5,24 @@ This directory contains Ansible playbooks, variables, and configuration files fo
 ## 🎯 Purpose
 
 The Ansible configuration serves as the control layer that:
-- Manages configuration templates and variables
-- Generates Terraform configuration files
-- Orchestrates container deployment and setup
-- Handles SSL certificates and SSH key management
+- **Manages configuration templates and variables** with dynamic generation
+- **Generates Terraform configuration files** from templates
+- **Orchestrates container deployment and setup** with proper sequencing
+- **Handles SSL certificates and SSH key management** with error resilience
+- **Configures container services** with automated installation and setup
+
+## ✨ Recent Improvements
+
+### Container Management
+- **SSH configuration automation**: Automated SSH server setup in containers
+- **User management**: Proper user creation with sudo privileges
+- **Service configuration**: Automated service installation and startup
+- **Error handling**: Robust error recovery and timeout management
+
+### Security Enhancements
+- **SSH key deployment**: Automated key installation for multiple users
+- **Permission management**: Proper file and directory permissions
+- **Service isolation**: Containers run services as non-root users where possible
 
 ## 📁 Directory Structure
 
@@ -17,16 +31,15 @@ ansible/
 ├── inventories/                   # Ansible inventory files
 │   └── inventory-root.ini        # Main inventory for Proxmox hosts
 ├── playbooks/                    # Automation playbooks
-│   ├── proxmox/                  # Proxmox infrastructure playbooks
-│   │   ├── configure-permissions.yml # Permission management
-│   │   ├── configure-storage.yml # Storage configuration
-│   │   ├── enable-passthrough.yml # GPU passthrough setup
-│   │   └── update-hosts.yml      # Host configuration updates
 │   ├── generate-terraform-config.yml # Terraform config generation
+│   ├── configure-permissions.yml     # Permission management
+│   ├── update-hosts.yml              # Host configuration updates
 │   └── containers/               # Container-specific playbooks
-│       ├── install-container.yml # Generic container installation
-│       ├── plex-setup.yml        # Plex-specific setup
-│       └── README.md             # Container deployment documentation
+│       ├── install-container.yml     # Generic container installation
+│       ├── configure-container-ssh.yml # SSH setup automation
+│       ├── plex-setup.yml            # Plex-specific setup
+│       ├── torrents-setup.yml        # qBittorrent setup and configuration
+│       └── README.md                 # Container deployment documentation
 ├── variables/                    # Configuration variables
 │   ├── proxmox-infrastructure.yml # Infrastructure settings
 │   ├── requirements.yml          # Ansible requirements

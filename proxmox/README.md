@@ -5,11 +5,29 @@ This directory contains the complete infrastructure automation suite for managin
 ## 🎯 Overview
 
 The Proxmox infrastructure management system provides:
-- Automated SSL certificate and SSH key management
-- Hybrid Ansible + Terraform deployment pipeline
-- Container lifecycle management
-- Service-specific configuration (Plex, etc.)
-- Infrastructure as Code best practices
+- **Automated SSL certificate and SSH key management** with robust error handling
+- **Hybrid Ansible + Terraform deployment pipeline** with proper sequencing
+- **Container lifecycle management** with idmap configuration and permission fixes
+- **Service-specific configuration** (Plex, Torrents, etc.)
+- **Infrastructure as Code best practices** with state management
+
+## ✨ Recent Improvements
+
+### SSL Certificate Management
+- **Fixed SSH parameter handling**: Resolved variable expansion issues in SSL installation
+- **Conditional SSH key usage**: Proper handling when SSH keys are optional
+- **Error resilience**: Better error handling and rollback mechanisms
+
+### Container Management
+- **Idmap configuration**: Automatic user namespace mapping for unprivileged containers
+- **Permission fixes**: Filesystem ownership correction after idmap changes
+- **Start sequence control**: Containers created stopped for configuration, then started conditionally
+- **Conflict resolution**: Prevents duplicate idmap entries and permission mismatches
+
+### Infrastructure Automation
+- **Enhanced error handling**: Graceful failure recovery in all deployment stages
+- **Variable validation**: Better checking of required API tokens and paths
+- **Debug capabilities**: Improved logging and troubleshooting information
 
 ## 📁 Directory Structure
 
@@ -110,15 +128,22 @@ Manual configuration conversion tool for:
 
 Utility functions for:
 - System updates and package management
-- SSL certificate generation and installation
+- SSL certificate generation and installation with improved SSH parameter handling
 - SSH key generation and deployment
 - Color-coded output and logging
+- Enhanced error handling and validation
 
 **Key Functions**:
 - `update-system`: System update and upgrade
-- `generate-self-signed-ssl-certificate`: SSL certificate creation
-- `install-self-signed-ssl-certificate`: Certificate deployment
+- `generate-self-signed-ssl-certificate`: SSL certificate creation with CA chain
+- `install-self-signed-ssl-certificate`: Certificate deployment with conditional SSH key usage
 - `generate-ssh-key`: SSH key generation and installation
+- `validate-paths`: Configuration validation and prerequisite checking
+
+**Recent Improvements**:
+- **SSH parameter handling**: Fixed variable expansion issues when SSH keys are optional
+- **Conditional execution**: Proper handling of with/without SSH key scenarios
+- **Error resilience**: Better error handling and recovery mechanisms
 
 ## 🔐 Security Features
 
@@ -168,15 +193,32 @@ ansible-playbook ansible/playbooks/containers/plex-setup.yml
 ## 📊 Container Management
 
 ### Supported Containers
-- **Plex Media Server**: Media streaming platform
-- **Extensible**: Framework supports additional containers
+- **Plex Media Server**: Media streaming platform with automated setup
+- **Torrents**: qBittorrent-nox with SSH configuration and service management
+- **Extensible framework**: Supports additional container types
 
 ### Container Features
 - **Resource allocation**: CPU, memory, and storage limits
-- **Network configuration**: Static IP assignment
-- **Security**: Unprivileged containers by default
-- **Lifecycle management**: Start/stop/restart automation
-- **Template management**: Automatic template download
+- **Network configuration**: Static IP assignment with proper gateway configuration
+- **Security**: Unprivileged containers with user namespace mapping (idmap)
+- **Lifecycle management**: Start/stop/restart automation with proper sequencing
+- **Template management**: Automatic Ubuntu template download
+- **Permission management**: Filesystem ownership correction for idmap configurations
+
+### Container Deployment Process
+1. **Creation**: Container created in stopped state
+2. **Idmap Configuration**: User namespace mapping configured for security
+3. **Permission Fixing**: Filesystem ownership corrected for new mapping
+4. **Optional Start**: Container started only if configured to do so
+5. **SSH Setup**: Automated SSH server installation and key deployment
+6. **Service Configuration**: Application-specific setup (Plex, qBittorrent, etc.)
+
+### Idmap Configuration
+Containers use user namespace mapping for security isolation:
+- **Range**: Each container gets unique 65536 UID/GID range
+- **Pattern**: Container ID followed by 00000 (e.g., ID 113 → 11300000-11365535)
+- **Benefits**: Prevents container breakout and improves security
+- **Automatic**: Terraform handles idmap setup and filesystem permission fixes
 
 ### Adding New Containers
 1. **Create variables file**:
@@ -245,11 +287,36 @@ container_cores: 2
    ssh -i tmp/ssh_keys/proxmox root@192.168.4.99
    ```
 
-4. **Container Conflicts**:
+4. **Container Permission Issues** (after idmap changes):
    ```bash
-   # Check existing containers
-   pct list
-   # Use different container_id
+   # Stop container
+   pct stop 113
+
+   # Fix filesystem ownership (run on Proxmox host)
+   chown -R 11300000:11300000 /var/lib/lxc/113/rootfs/
+
+   # Start container
+   pct start 113
+   ```
+
+5. **SSL Certificate Installation Errors**:
+   ```bash
+   # Check SSH parameter usage
+   # Error: "ssh: invalid option"
+   # Solution: Recent fixes handle optional SSH keys properly
+   ```
+
+6. **Container Won't Start After Idmap Changes**:
+   ```bash
+   # Check container configuration
+   pct config 113
+
+   # Verify idmap entries
+   grep "lxc.idmap" /etc/pve/lxc/113.conf
+
+   # Check subuid/subgid ranges
+   cat /etc/subuid | grep root
+   cat /etc/subgid | grep root
    ```
 
 ### Debug Mode
