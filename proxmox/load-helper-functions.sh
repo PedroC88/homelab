@@ -18,6 +18,7 @@ terraform_templates_containers_relative_path="$terraform_relative_path/container
 terraform_instances_containers_relative_path="$terraform_relative_path/containers/instances"
 terraform_templates_vms_relative_path="$terraform_relative_path/vms"
 terraform_instances_vms_relative_path="$terraform_relative_path/vms/instances"
+export ANSIBLE_CONFIG="$ansible_relative_path/ansible.cfg"
 mkdir -p "$terraform_temp_relative_path"
 
 PROXMOX_NETWORK_SUBNET=$(grep -oP 'proxmox_network_subnet: "\K[^"]*' ./ansible/variables/proxmox-infrastructure.yml) #"192.168.4"
@@ -524,6 +525,69 @@ validate-paths() {
     token_secret=$(grep -oP "proxmox_api_token_secret: \K(.*)" ansible/variables/proxmox-infrastructure.yml)
     if [[ -z "$token_secret" || "$token_secret" == "" || "$token_secret" == "''" || "$token_secret" == '""' ]]; then
         echo -e "${RED}Proxmox API token secret is not set in ansible/variables/proxmox-infrastructure.yml.${NC}"
+        exit 1
+    fi
+}
+
+install-container() {
+    containerName=$1
+
+    echo "Deploying $containerName container using Ansible..."
+
+    container_variables_path="$ansible_vars_relative_path/containers/$containerName-variables.yml"
+    container_type=$(grep -oP 'container_type: "\K[^"]*' "$container_variables_path")
+    mkdir -p "$terraform_instances_containers_relative_path/$container_type"
+    cp $terraform_templates_containers_relative_path/*.tf $terraform_instances_containers_relative_path/$container_type/
+
+    # Deploy the container using Terraform
+    if ! ansible-playbook \
+            -i "./ansible/inventories/inventory-root.ini" \
+            -e "@./ansible/variables/source-code-variables.yml" \
+            -e "@./ansible/variables/proxmox-infrastructure.yml" \
+            -e "@./ansible/variables/containers/$containerName-variables.yml" \
+            ansible/playbooks/containers/install-container.yml; then
+        echo -e "$FINAL_MESSAGE_ERROR"
+        exit 1
+    fi
+
+    # Deploy an SSH key for the container
+    if ! ansible-playbook \
+            -i "./ansible/inventories/inventory-root.ini" \
+            -e "@./ansible/variables/source-code-variables.yml" \
+            -e "@./ansible/variables/proxmox-infrastructure.yml" \
+            -e "@./ansible/variables/containers/$containerName-variables.yml" \
+            ansible/playbooks/containers/configure-container-ssh.yml; then
+        echo -e "$FINAL_MESSAGE_ERROR"
+        exit 1
+    fi
+
+    # Generate and deploy a self-signed SSL certificate to the container
+    container_ssl_certs_path=$(grep -oP 'container_default_user_home_path: "\K[^"]*' "$container_variables_path")
+    if [[ -n "$container_ssl_certs_path" ]]; then
+        container_id=$(grep -oP 'container_id: \K\d+' "$container_variables_path")
+        generate-self-signed-ssl-certificate "$SSL_CERTIFICATES_PATH" "$container_type" "$proxmox_network_subnet.$container_id"
+        if install-self-signed-ssl-certificate "$SSL_CERTIFICATES_PATH" \
+                                            "$container_type" \
+                                            "root" \
+                                            "$proxmox_network_subnet.$container_id" \
+                                            "$container_ssl_certs_path" \
+                                            "$SSH_KEYS_PATH/${container_type}_id_ed25519"; then
+            echo -e "${GREEN}SSL certificate installation completed successfully${NC}"
+        else
+            echo -e "${RED}SSL certificate installation failed.${NC}"
+        fi
+    else
+        echo -e "${YELLOW}Skipping SSL certificate generation and installation for $containerName.${NC}"
+    fi
+
+    if ! ansible-playbook \
+            -i "./ansible/inventories/inventory-root.ini" \
+            -i "./ansible/inventories/containers/$containerName-inventory.ini" \
+            -e "@./ansible/variables/source-code-variables.yml" \
+            -e "@./ansible/variables/proxmox-infrastructure.yml" \
+            -e "@./ansible/variables/containers/$containerName-variables.yml" \
+            ansible/playbooks/containers/${containerName}-setup.yml; then
+        echo -e "$FINAL_MESSAGE_ERROR"
         exit 1
     fi
 }

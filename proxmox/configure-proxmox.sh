@@ -208,61 +208,16 @@ fi
 
 # Deploy the Torrents container using Ansible
 if read -p "Do you want to deploy the Torrents container? [y/N]: " response; [[ "$response" =~ $YES_REGEX ]]; then
-    echo "Deploying Torrents container using Ansible..."
-
-    container_variables_path="$ansible_vars_relative_path/containers/torrents-variables.yml"
-    container_type=$(grep -oP 'container_type: "\K[^"]*' "$container_variables_path")
-    mkdir -p "$terraform_instances_containers_relative_path/$container_type"
-    cp $terraform_templates_containers_relative_path/*.tf $terraform_instances_containers_relative_path/$container_type/
-
-    if ! ansible-playbook \
-            -i "./ansible/inventories/inventory-root.ini" \
-            -e "@./ansible/variables/source-code-variables.yml" \
-            -e "@./ansible/variables/proxmox-infrastructure.yml" \
-            -e "@./ansible/variables/containers/torrents-variables.yml" \
-            ansible/playbooks/containers/install-container.yml; then
-        echo -e "$FINAL_MESSAGE_ERROR"
-        exit 1
-    fi
-
-    if ! ansible-playbook \
-            -i "./ansible/inventories/inventory-root.ini" \
-            -e "@./ansible/variables/source-code-variables.yml" \
-            -e "@./ansible/variables/proxmox-infrastructure.yml" \
-            -e "@./ansible/variables/containers/torrents-variables.yml" \
-            ansible/playbooks/containers/configure-container-ssh.yml; then
-        echo -e "$FINAL_MESSAGE_ERROR"
-        exit 1
-    fi
-
-    if ! ansible-playbook \
-            -i "./ansible/inventories/inventory-root.ini" \
-            -i "./ansible/inventories/containers/torrents-inventory.ini" \
-            -e "@./ansible/variables/source-code-variables.yml" \
-            -e "@./ansible/variables/proxmox-infrastructure.yml" \
-            -e "@./ansible/variables/containers/torrents-variables.yml" \
-            ansible/playbooks/containers/torrents-setup.yml; then
-        echo -e "$FINAL_MESSAGE_ERROR"
-        exit 1
-    fi
-
-    container_id=$(grep -oP 'container_id: \K\d+' "$container_variables_path")
-    # container_user=$(grep -oP 'container_default_user: "\K[^"]*' "$container_variables_path")
-    container_ssl_certs_path=$(grep -oP 'container_default_user_home_path: "\K[^"]*' "$container_variables_path")
-
-    generate-self-signed-ssl-certificate "$SSL_CERTIFICATES_PATH" "$container_type" "$proxmox_network_subnet.$container_id"
-    if install-self-signed-ssl-certificate "$SSL_CERTIFICATES_PATH" \
-                                           "$container_type" \
-                                           "root" \
-                                           "$proxmox_network_subnet.$container_id" \
-                                           "$container_ssl_certs_path" \
-                                           "$SSH_KEYS_PATH/${container_type}_id_ed25519"; then
-        echo -e "${GREEN}SSL certificate installation completed successfully${NC}"
-    else
-        echo -e "${RED}SSL certificate installation failed.${NC}"
-    fi
+    install-container "torrents"
 else
     echo -e "${YELLOW}Skipping Torrents container deployment.${NC}"
+fi
+
+#Deploy the OpenVPN container
+if read -p "Do you want to deploy the OpenVPN container? [y/N]: " response; [[ "$response" =~ $YES_REGEX ]]; then
+    install-container "openvpn"
+else
+    echo -e "${YELLOW}Skipping OpenVPN container deployment.${NC}"
 fi
 
 echo -e "$FINAL_MESSAGE_SUCCESS"

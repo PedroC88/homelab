@@ -1,0 +1,64 @@
+- name: "Allow container {{ container_id }}: {{ container_description }} to use VPN Tunnels in host"
+  hosts: proxmox
+  become: yes
+
+  tasks:
+    - name: "Stop container {{ container_id }}"
+      ansible.builtin.shell: |
+        pct stop {{ container_id }}
+
+    - name: Allow TUN access for container
+      ansible.builtin.lineinfile:
+        path: /etc/pve/lxc/{{ container_id }}.conf
+        line: "lxc.cgroup2.devices.allow: c 10:200 rwm"
+        state: present
+
+    - name: Mount TUN device for container
+      ansible.builtin.lineinfile:
+        path: /etc/pve/lxc/{{ container_id }}.conf
+        line: "lxc.mount.entry: /dev/net/tun dev/net/tun none bind,create=file"
+        state: present
+
+    - name: "Grant container {{ container_id }} access to the tun device"
+      ansible.builtin.shell: |
+        chown {{ container_id }}00000:{{ container_id }}00000 /dev/net/tun
+
+    - name: "Start container {{ container_id }}"
+      ansible.builtin.shell: |
+        pct start {{ container_id }}
+
+- name: "Configure container {{ container_id }}: {{ container_description }} - System Setup"
+  hosts: openvpn
+  vars:
+    ansible_user: root
+
+  tasks:
+    - name: Upgrade System Packages
+      ansible.builtin.apt:
+        update_cache: yes
+        upgrade: dist
+
+    - name: Install OpenVPN
+      ansible.builtin.apt:
+        name: openvpn
+        state: latest
+        update_cache: no
+
+- name: Start/Stop container {{ container_id }} as per settings
+  hosts: proxmox
+  become: yes
+
+  tasks:
+    - name: "Stop container when requested"
+      ansible.builtin.shell:
+        cmd: pct stop {{ container_id }}
+      when: not (container_start | default(false))
+
+    - name: "Get container status"
+      ansible.builtin.command:
+        cmd: pct status {{ container_id }}
+      register: container_status
+
+    - name: "Display container status"
+      debug:
+        msg: "Container {{ container_id }} status: {{ container_status.stdout }}"

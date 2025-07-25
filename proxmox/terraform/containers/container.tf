@@ -52,6 +52,6 @@ resource "proxmox_virtual_environment_container" "container" {
     nesting = true
   }
   start_on_boot = var.container_onboot
-  started = var.container_start
+  started = false
   unprivileged = var.container_unprivileged
 }
