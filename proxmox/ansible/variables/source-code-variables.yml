@@ -14,3 +14,4 @@ terraform_templates_vms_dir: /home/pedro/HomeLab/proxmox/./terraform/vms/instanc
 # Ansible directories with absolute paths
 variable_templates_dir: /home/pedro/HomeLab/proxmox/./ansible/variables/templates
 ansible_inventories_dir: /home/pedro/HomeLab/proxmox/./ansible/inventories
+ansible_playbooks_dir: /home/pedro/HomeLab/proxmox/./ansible/playbooks

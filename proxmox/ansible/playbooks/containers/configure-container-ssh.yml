@@ -24,18 +24,18 @@
   become: yes
 
   tasks:
-    - name: "Start container when requested"
+    - name: "Start container"
       ansible.builtin.shell:
         cmd: pct start {{ container_id }}
 
-    - name: Ensure openssh-server is installed
+    - name: Install/update openssh-server
       ansible.builtin.shell: |
         pct exec {{ container_id }} -- bash -c "
         apt update -y &&
         apt full-upgrade -y &&
         apt install openssh-server -y"
 
-    - name: Create user and group for container
+    - name: Create default user and group for container
       ansible.builtin.shell: |
         pct exec {{ container_id }} -- bash -c '
         groupadd -f {{ container_default_user_group }}

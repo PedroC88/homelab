@@ -1,33 +1,40 @@
-- name: "Allow container {{ container_id }}: {{ container_description }} to use VPN Tunnels in host"
+- name: "Allow container {{ container_id }} - {{ container_type }} to use VPN Tunnels in host"
   hosts: proxmox
   become: yes
 
   tasks:
-    - name: "Stop container {{ container_id }}"
+    - name: "Stop container {{ container_id }} - {{ container_type }}"
       ansible.builtin.shell: |
         pct stop {{ container_id }}
 
-    - name: Allow TUN access for container
+    - name: Allow TUN access for container {{ container_id }} - {{ container_type }}
       ansible.builtin.lineinfile:
         path: /etc/pve/lxc/{{ container_id }}.conf
         line: "lxc.cgroup2.devices.allow: c 10:200 rwm"
         state: present
 
-    - name: Mount TUN device for container
+    - name: Mount TUN device in container {{ container_id }} - {{ container_type }}
       ansible.builtin.lineinfile:
         path: /etc/pve/lxc/{{ container_id }}.conf
-        line: "lxc.mount.entry: /dev/net/tun dev/net/tun none bind,create=file"
+        line: "lxc.mount.entry: /dev/net/tun dev/net/tun none bind,create=file,rw"
         state: present
 
-    - name: "Grant container {{ container_id }} access to the tun device"
+    - name: "Grant access to TUN device to container {{ container_id }} - {{ container_type }}"
       ansible.builtin.shell: |
         chown {{ container_id }}00000:{{ container_id }}00000 /dev/net/tun
 
-    - name: "Start container {{ container_id }}"
+    - name: "Start container {{ container_id }} - {{ container_type }}"
       ansible.builtin.shell: |
         pct start {{ container_id }}
 
-- name: "Configure container {{ container_id }}: {{ container_description }} - System Setup"
+    - name: "Wait for container {{ container_id }} - {{ container_type }} to be ready"
+      ansible.builtin.wait_for:
+        port: 22
+        delay: 10
+        timeout: 60
+        state: started
+
+- name: "Configure container {{ container_id }} - {{ container_type }} for OpenVPN"
   hosts: openvpn
   vars:
     ansible_user: root
@@ -44,11 +51,107 @@
         state: latest
         update_cache: no
 
-- name: Start/Stop container {{ container_id }} as per settings
+    - name: Install Curl
+      ansible.builtin.apt:
+        name: curl
+        state: latest
+        update_cache: no
+
+    - name: Stop OpenVPN service
+      ansible.builtin.systemd:
+        name: openvpn@protonvpn.service
+        state: stopped
+        enabled: false
+
+    - name: Backup /etc/resolv.conf
+      ansible.builtin.shell:
+        cmd: mv /etc/resolv.conf /etc/resolv.conf.backup-$(date +%Y%m%d%H%M%S)
+
+    - name: Set owner for /etc/resolv.conf
+      ansible.builtin.file:
+        path: /etc/resolv.conf
+        owner: root
+        group: "{{ container_default_user_group }}"
+        mode: '0666'
+        state: touch
+
+    - name: Push ProtonVPN configuration file
+      ansible.builtin.copy:
+        src: "{{ ansible_playbooks_dir }}/containers/support-files/openvpn-serverconfig.protonvpn.tcp.ovpn"
+        dest: "/etc/openvpn/protonvpn.conf"
+        owner: "root"
+        group: "{{ container_default_user_group }}"
+
+        mode: '0644'
+
+    - name: Push ProtonVPN custom resolv script
+      ansible.builtin.copy:
+        src: "{{ ansible_playbooks_dir }}/containers/support-files/openvpn-custom-update-resolv.sh"
+        dest: "/etc/openvpn/custom-update-resolv"
+        owner: "root"
+        group: "{{ container_default_user_group }}"
+        mode: '0777'
+
+    - name: Push ProtonVPN credentials file
+      ansible.builtin.copy:
+        src: "{{ ansible_playbooks_dir }}/containers/support-files/openvpn-credentials.protonvpn.auth"
+        dest: "/etc/openvpn/credentials.protonvpn.auth"
+        owner: "root"
+        group: "{{ container_default_user_group }}"
+        mode: '0644'
+
+    - name: 'Set permissions for openvpn directory'
+      ansible.builtin.file:
+        path: /etc/openvpn
+        owner: root
+        group: "{{ container_default_user_group }}"
+        mode: '0777'
+        recurse: yes
+
+    - name: 'Configure DNS namespace for OpenVPN'
+      ansible.builtin.shell: |
+        echo "namespace $(openvpn --config /etc/openvpn/protonvpn.conf | grep -oP ".*custom-update-resolv tun\d* \d* \d* \K[0-9\.]*")" >> /etc/resolv.conf
+
+    - name: 'Update OpenVPN configuration file: up script'
+      ansible.builtin.lineinfile:
+        path: "/etc/openvpn/protonvpn.conf"
+        regexp: '^script-security'
+        line: ''
+
+    - name: 'Update OpenVPN configuration file: up script'
+      ansible.builtin.lineinfile:
+        path: "/etc/openvpn/protonvpn.conf"
+        regexp: '^up '
+        line: ''
+
+    - name: 'Update OpenVPN configuration file: down script'
+      ansible.builtin.lineinfile:
+        path: "/etc/openvpn/protonvpn.conf"
+        regexp: '^down '
+        line: ''
+
+    - name: Enable OpenVPN service
+      ansible.builtin.systemd:
+        name: openvpn@protonvpn.service
+        state: stopped
+        enabled: true
+
+- name: Start/Stop container {{ container_id }} - {{ container_type }} as per settings
   hosts: proxmox
   become: yes
 
   tasks:
+    - name: Reboot Container
+      ansible.builtin.shell: |
+        pct exec {{ container_id }} -- bash -c "reboot"
+
+    - name: "Wait for 10 seconds before checking container status"
+      ansible.builtin.wait_for:
+        # port: 22
+        # delay: 10
+        timeout: 10
+        # state: started
+
     - name: "Stop container when requested"
       ansible.builtin.shell:
         cmd: pct stop {{ container_id }}
@@ -62,3 +165,12 @@
     - name: "Display container status"
       debug:
         msg: "Container {{ container_id }} status: {{ container_status.stdout }}"
+
+    - name: "Get container IP address"
+      ansible.builtin.shell:
+        cmd: pct exec {{ container_id }} -- bash -c "curl ipinfo.io"
+      register: container_ip
+
+    - name: "Display container IP address"
+      debug:
+        msg: "Container {{ container_id }} IP address: {{ container_ip.stdout }}"
