@@ -1,0 +1,11 @@
+updateSystem: no
+generateProxmoxSslCert: no
+generateProxmoxSshKey: no
+installAnsible: no
+updateProxmoxDataCenterSettings: no
+deployTrueNasVM: no
+configureMountPoints: no
+deployHassVM: no
+deployPlexContainer: no
+deployTorrentsContainer: no
+deployOpenVpnContainer: yes

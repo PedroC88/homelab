@@ -2,7 +2,20 @@
 
 source ./load-helper-functions.sh
 
-if read -p "Do you want to update this system before starting? [y/N]: " response; [[ "$response" =~ $YES_REGEX ]]; then
+deploymentSettings=./configure-proxmox.yml
+ifUpdateSystem=$(grep -E '^updateSystem: yes' "$deploymentSettings")
+ifGenerateProxmoxSslCert=$(grep -E '^generateProxmoxSslCert: yes' "$deploymentSettings")
+ifGenerateProxmoxSshKey=$(grep -E '^generateProxmoxSshKey: yes' "$deploymentSettings")
+ifInstallAnsible=$(grep -E '^installAnsible: yes' "$deploymentSettings")
+ifUpdateProxmoxDataCenterSettings=$(grep -E '^updateProxmoxDataCenterSettings: yes' "$deploymentSettings")
+ifDeployTrueNasVM=$(grep -E '^deployTrueNasVM: yes' "$deploymentSettings")
+ifConfigureMountPoints=$(grep -E '^configureMountPoints: yes' "$deploymentSettings")
+ifDeployHassVM=$(grep -E '^deployHassVM: yes' "$deploymentSettings")
+ifDeployPlexContainer=$(grep -E '^deployPlexContainer: yes' "$deploymentSettings")
+ifDeployTorrentsContainer=$(grep -E '^deployTorrentsContainer: yes' "$deploymentSettings")
+ifDeployOpenVpnContainer=$(grep -E '^deployOpenVpnContainer: yes' "$deploymentSettings")
+
+if [[ ! -z $ifUpdateSystem ]]; then
     if update-system -yes; then
         echo -e "${GREEN}System update completed successfully${NC}"
     else
@@ -14,7 +27,7 @@ else
 fi
 
 # Generate and install self-signed SSL certificate
-if read -p "Do you want to generate a self-signed SSL certificate and install it on the remote server? [y/N]: " response; [[ "$response" =~ $YES_REGEX ]]; then
+if [[ ! -z $ifGenerateProxmoxSslCert ]]; then
     generate-self-signed-root-ssl-certificate "$SSL_CERTIFICATES_PATH"
     generate-self-signed-ssl-certificate "$SSL_CERTIFICATES_PATH" "proxmox" "$PROXMOX_SERVER_IP"
 
@@ -29,7 +42,7 @@ else
 fi
 
 # Generate and install SSH keys for the Proxmox root user
-if read -p "Do you want to generate SSH keys for the Proxmox root user? [y/N]: " response; [[ "$response" =~ $YES_REGEX ]]; then
+if [[ ! -z $ifGenerateProxmoxSshKey ]]; then
     if generate-ssh-key "${PROXMOX_USER_ROOT}" "@pam" "${SSH_KEYS_PATH}" "proxmox" "${PROXMOX_SERVER_IP}" -yes; then
         echo -e "${GREEN}SSH key generation completed successfully${NC}"
     else
@@ -46,7 +59,7 @@ else
     exit 1
 fi
 
-if read -p "Do you want to install Ansible on this system? [y/N]: " response; [[ "$response" =~ $YES_REGEX ]]; then
+if [[ ! -z $ifInstallAnsible ]]; then
     if install-ansible; then
         echo -e "${GREEN}Ansible installation completed successfully${NC}"
     else
@@ -71,7 +84,7 @@ sed -i -E "s#terraform_temp_dir:.*#terraform_temp_dir: $scriptRootPath/$terrafor
 sed -i -E "s#terraform_templates_containers_dir:.*#terraform_templates_containers_dir: $scriptRootPath/$terraform_instances_containers_relative_path#" ansible/variables/source-code-variables.yml
 sed -i -E "s#terraform_templates_vms_dir:.*#terraform_templates_vms_dir: $scriptRootPath/$terraform_instances_vms_relative_path#" ansible/variables/source-code-variables.yml
 
-if read -p "Do you want to update the Proxmox DataCenter configuration? [y/N]: " response; [[ "$response" =~ $YES_REGEX ]]; then
+if [[ ! -z $ifUpdateProxmoxDataCenterSettings ]]; then
     echo "Updating Proxmox DataCenter configuration..."
     if ! ansible-playbook \
             -i "./ansible/inventories/inventory-root.ini" \
@@ -97,7 +110,7 @@ fi
 # Deploy the TrueNAS Virtual Machine using Ansible
 proxmox_network_subnet=$(grep -oP 'proxmox_network_subnet: \"\K[^"]*' $ansible_vars_relative_path/proxmox-infrastructure.yml)
 trueNAS_id=$(grep -oP 'vm_id: \K\d+' $ansible_vars_relative_path/vms/trueNAS-variables.yml)
-if read -p "Do you want to deploy the TrueNAS Virtual Machine? [y/N]: " response; [[ "$response" =~ $YES_REGEX ]]; then
+if [[ ! -z $ifDeployTrueNasVM ]]; then
     echo "Deploying TrueNAS Virtual Machine using Ansible..."
 
     vmName=$(grep -oP 'vm_type: "\K[^"]*' "$ansible_vars_relative_path/vms/trueNAS-variables.yml")
@@ -138,7 +151,7 @@ else
 fi
 
 # Configure mount points for containers using Ansible
-if read -p "Do you want to configure the mount points for the containers? [y/N]: " response; [[ "$response" =~ $YES_REGEX ]]; then
+if [[ ! -z $ifConfigureMountPoints ]]; then
     echo "Configuring mount points for containers..."
 
     if ! ansible-playbook \
@@ -155,7 +168,7 @@ else
 fi
 
 # Deploy the HASS Virtual Machine using Ansible
-if read -p "Do you want to deploy the HASS Virtual Machine? [y/N]: " response; [[ "$response" =~ $YES_REGEX ]]; then
+if [[ ! -z $ifDeployHassVM ]]; then
     echo "Deploying HASS Virtual Machine using Ansible..."
 
     vmName=$(grep -oP 'vm_type: "\K[^"]*' "$ansible_vars_relative_path/vms/hass-variables.yml")
@@ -176,7 +189,7 @@ else
 fi
 
 # Deploy the Plex container using Ansible
-if read -p "Do you want to deploy the Plex container? [y/N]: " response; [[ "$response" =~ $YES_REGEX ]]; then
+if [[ ! -z $ifDeployPlexContainer ]]; then
     echo "Deploying Plex container using Ansible..."
 
     containerName=$(grep -oP 'container_type: "\K[^"]*' "$ansible_vars_relative_path/containers/plex-variables.yml")
@@ -207,14 +220,14 @@ else
 fi
 
 # Deploy the Torrents container using Ansible
-if read -p "Do you want to deploy the Torrents container? [y/N]: " response; [[ "$response" =~ $YES_REGEX ]]; then
+if [[ ! -z $ifDeployTorrentsContainer ]]; then
     install-container "torrents"
 else
     echo -e "${YELLOW}Skipping Torrents container deployment.${NC}"
 fi
 
 #Deploy the OpenVPN container
-if read -p "Do you want to deploy the OpenVPN container? [y/N]: " response; [[ "$response" =~ $YES_REGEX ]]; then
+if [[ ! -z $ifDeployOpenVpnContainer ]]; then
     install-container "openvpn"
 else
     echo -e "${YELLOW}Skipping OpenVPN container deployment.${NC}"
