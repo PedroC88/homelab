@@ -19,12 +19,6 @@
       ansible.builtin.command:
         cmd: pct start {{ container_id }}
 
-- name: Configure container {{ container_id }} for qBittorrent - System Setup
-  hosts: torrents
-  vars:
-    ansible_user: root
-
-  tasks:
     - name: Wait for container to be ready
       ansible.builtin.wait_for:
         port: 22
@@ -32,6 +26,12 @@
         timeout: 60
         state: started
 
+- name: Configure container {{ container_id }} - {{ container_type }} for QbitTorrent-Nox
+  hosts: torrents
+  vars:
+    ansible_user: root
+
+  tasks:
     - name: Upgrade System Packages
       ansible.builtin.apt:
         update_cache: yes
@@ -45,32 +45,23 @@
         cache_valid_time: 3600
 
     - name: Enable qBittorrent-nox service
-      become: yes
       ansible.builtin.systemd:
         name: qbittorrent-nox@{{ container_default_user }}
         enabled: true
         state: stopped
 
-    - name: Grant permissions to {{ container_default_user}} to qBittorrent home
+    - name: "Grant permissions to {{ container_default_user }} to qBittorrent home"
       ansible.builtin.shell: |
-        chown -R {{ root }}:{{ container_default_user_group }} {{container_default_user_home_path}}
+        chown -R root:{{ container_default_user_group }} {{container_default_user_home_path}}
         chmod -R 774 {{container_default_user_home_path}}
 
-- name: Configure container {{ container_id }} for qBittorrent - System Setup
-  hosts: torrents
-
-  tasks:
     - name: Accept qBittorrent-nox license
       ansible.builtin.shell: |
         cd {{ container_default_user_home_path }}
         timeout 10 qbittorrent-nox --confirm-legal-notice > /dev/null 2>&1 || true
+      become: true
+      become_user: "{{ container_default_user }}"
 
-- name: Configure container {{ container_id }} for qBittorrent - System Setup
-  hosts: torrents
-  vars:
-    ansible_user: root
-
-  tasks:
     - name: Reboot LXC container
       become: yes
       ansible.builtin.reboot:
@@ -88,7 +79,7 @@
       ansible.builtin.debug:
         var: qbittorrent_status.stdout
 
-- name: Stop container {{ container_id }} after setup
+- name: Start/Stop container {{ container_id }} - {{ container_type }} as per settings
   hosts: proxmox
   become: yes
 

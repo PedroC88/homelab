@@ -188,6 +188,16 @@ else
     echo -e "${YELLOW}Skipping HASS Virtual Machine deployment.${NC}"
 fi
 
+#Deploy the OpenVPN container
+if [[ ! -z $ifDeployOpenVpnContainer ]]; then
+    install-container "openvpn"
+else
+    echo -e "${YELLOW}Skipping OpenVPN container deployment.${NC}"
+fi
+
+echo -e "$FINAL_MESSAGE_SUCCESS"
+
+
 # Deploy the Plex container using Ansible
 if [[ ! -z $ifDeployPlexContainer ]]; then
     echo "Deploying Plex container using Ansible..."
@@ -225,12 +235,3 @@ if [[ ! -z $ifDeployTorrentsContainer ]]; then
 else
     echo -e "${YELLOW}Skipping Torrents container deployment.${NC}"
 fi
-
-#Deploy the OpenVPN container
-if [[ ! -z $ifDeployOpenVpnContainer ]]; then
-    install-container "openvpn"
-else
-    echo -e "${YELLOW}Skipping OpenVPN container deployment.${NC}"
-fi
-
-echo -e "$FINAL_MESSAGE_SUCCESS"

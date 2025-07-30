@@ -538,6 +538,7 @@ install-container() {
     container_type=$(grep -oP 'container_type: "\K[^"]*' "$container_variables_path")
     mkdir -p "$terraform_instances_containers_relative_path/$container_type"
     cp $terraform_templates_containers_relative_path/*.tf $terraform_instances_containers_relative_path/$container_type/
+    container_ssl_certs_path=$(grep -oP 'container_default_user_home_path: "\K[^"]*' "$container_variables_path")
 
     # Deploy the container using Terraform
     if ! ansible-playbook \
@@ -562,7 +563,6 @@ install-container() {
     fi
 
     # Generate and deploy a self-signed SSL certificate to the container
-    container_ssl_certs_path=$(grep -oP 'container_default_user_home_path: "\K[^"]*' "$container_variables_path")
     if [[ -n "$container_ssl_certs_path" ]]; then
         container_id=$(grep -oP 'container_id: \K\d+' "$container_variables_path")
         generate-self-signed-ssl-certificate "$SSL_CERTIFICATES_PATH" "$container_type" "$proxmox_network_subnet.$container_id"

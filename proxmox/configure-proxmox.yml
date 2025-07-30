@@ -6,6 +6,6 @@ updateProxmoxDataCenterSettings: no
 deployTrueNasVM: no
 configureMountPoints: no
 deployHassVM: no
+deployOpenVpnContainer: no
 deployPlexContainer: no
 deployTorrentsContainer: no
-deployOpenVpnContainer: yes
