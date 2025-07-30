@@ -12,9 +12,14 @@ container_template    = "{{ container_template }}"
 container_unprivileged = {{ container_unprivileged | lower }}
 container_onboot      = {{ container_onboot | lower }}
 container_start       = {{ container_start | lower }}
+
+# Container hardware
+container_memory = {{ container_memory }}
+container_cores  = {{ container_cores }}
 container_storage     = "{{ container_storage }}"
 container_storage_size = "{{ container_storage_size }}"
 
-# Resource Allocation
-container_memory = {{ container_memory }}
-container_cores  = {{ container_cores }}
+# Container Networking
+{% if container_network_gateway is defined %}
+network_gateway = "{{ container_network_gateway }}"
+{% endif %}

@@ -10,5 +10,5 @@ proxmox_node = "{{ proxmox_node }}"
 
 # Network Configuration
 network_subnet = "{{ proxmox_network_subnet }}"
-network_netmask = "{{ proxmox_network_netmask }}"
-network_gateway = "{{ proxmox_network_gateway }}"
+network_netmask = {{ proxmox_network_netmask }}
+network_default_gateway = "{{ proxmox_network_gateway }}"

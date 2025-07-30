@@ -24,22 +24,48 @@ variable "proxmox_node" {
 variable "network_subnet" {
   description = "Network subnet for containers (first 3 octets)"
   type        = string
+  validation {
+    condition     = can(regex("^\\d{1,3}(\\.\\d{1,3}){2}$", var.network_subnet))
+    error_message = "Network subnet must be a valid IPv4 address in the format 'x.x.x'."
+  }
 }
 
 variable "network_netmask" {
   description = "Network netmask for containers"
+  type        = number
+  default     = 24
+  validation {
+    condition     = var.network_netmask >= 0 && var.network_netmask <= 32
+    error_message = "Network netmask must be a valid number between 0 and 32."
+  }
+}
+
+variable "network_default_gateway" {
+  description = "Default network gateway for containers (overriden with network_gateway if set)"
   type        = string
+  validation {
+    condition     = can(regex("^\\d{1,3}(\\.\\d{1,3}){3}$", var.network_default_gateway))
+    error_message = "Network default gateway must be a valid IPv4 address."
+  }
 }
 
 variable "network_gateway" {
-  description = "Network gateway for containers"
+  description = "Network gateway for containers (if different from network_default_gateway)"
   type        = string
+  default     = ""
+  validation {
+    condition     = can(regex("^\\d{1,3}(\\.\\d{1,3}){3}$", var.network_gateway)) || var.network_gateway == ""
+    error_message = "Network gateway must be a valid IPv4 address or empty if not used."
+  }
 }
 
 variable "container_id" {
   description = "Container ID (also used as last octet of IP)"
   type        = number
-  default     = 100
+  validation {
+    condition     = var.container_id >= 100 && var.container_id <= 255
+    error_message = "Container ID must be a number between 100 and 255 (inclusive)."
+  }
 }
 
 variable "container_hostname" {

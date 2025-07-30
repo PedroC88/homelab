@@ -44,7 +44,7 @@ resource "proxmox_virtual_environment_container" "container" {
     ip_config {
       ipv4 {
         address = "${var.network_subnet}.${var.container_id}/${var.network_netmask}"
-        gateway = var.network_gateway
+        gateway = var.network_gateway != "" ? var.network_gateway : var.network_default_gateway
       }
     }
   }

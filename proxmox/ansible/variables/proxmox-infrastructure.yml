@@ -9,7 +9,7 @@ proxmox_api_token_secret: "2b2974d3-d279-483c-963c-9ca57e038666"
 
 # Network Configuration
 proxmox_network_subnet: "192.168.4"
-proxmox_network_netmask: "24"
+proxmox_network_netmask: 24
 proxmox_network_gateway: "192.168.4.1"
 
 # Storage Configuration
