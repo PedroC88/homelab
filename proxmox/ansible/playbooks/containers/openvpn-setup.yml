@@ -135,6 +135,30 @@
         name: openvpn@protonvpn.service
         state: stopped
         enabled: true
+        daemon_reload: yes
+
+    - name: Push VPN Gateway Service
+      ansible.builtin.copy:
+        src: "{{ ansible_playbooks_dir }}/containers/support-files/openvpn-gateway.service"
+        dest: "/etc/systemd/system/openvpn-gateway.service"
+        owner: "root"
+        group: "{{ container_default_user_group }}"
+        mode: '0772'
+
+    - name: Push VPN Gateway Script
+      ansible.builtin.copy:
+        src: "{{ ansible_playbooks_dir }}/containers/support-files/openvpn-gateway-setup.sh"
+        dest: "/usr/local/bin/openvpn-gateway.sh"
+        owner: "root"
+        group: "{{ container_default_user_group }}"
+        mode: '0774'
+
+    - name: Enable VPN Gateway Service
+      ansible.builtin.systemd:
+        name: openvpn-gateway.service
+        state: stopped
+        enabled: true
+        daemon_reload: yes
 
 - name: Start/Stop container {{ container_id }} - {{ container_type }} as per settings
   hosts: proxmox
@@ -147,10 +171,7 @@
 
     - name: "Wait for 10 seconds before checking container status"
       ansible.builtin.wait_for:
-        # port: 22
-        # delay: 10
         timeout: 10
-        # state: started
 
     - name: "Stop container when requested"
       ansible.builtin.shell:

@@ -1,0 +1,15 @@
+[Unit]
+Description=VPN Gateway Routing Configuration
+After=network-online.target openvpn@protonvpn.service
+Wants=network-online.target
+Requires=openvpn@protonvpn.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/bin/openvpn-gateway.sh
+ExecStop=/usr/local/bin/openvpn-gateway.sh
+TimeoutStartSec=60
+
+[Install]
+WantedBy=multi-user.target
