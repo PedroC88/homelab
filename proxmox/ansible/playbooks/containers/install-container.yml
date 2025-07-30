@@ -104,3 +104,19 @@
         pct mount {{ container_id }}
         chown -R {{ container_id }}00000:{{ container_id }}00000 /var/lib/lxc/{{ container_id }}/rootfs
         pct unmount {{ container_id }}
+
+#------- OS SETUP -------
+    - name: "Start container {{ container_id }}"
+      ansible.builtin.shell:
+        cmd: pct start {{ container_id }}
+
+    - name: "Set timezone as same as host"
+      ansible.builtin.shell: |
+        hostTimeZone=$(timedatectl | grep -oP "Time zone: \K[^ ]*")
+        pct exec {{ container_id }} -- bash -c "timedatectl set-timezone $hostTimeZone"
+      register: timezone_result
+      failed_when: timezone_result.rc != 0
+
+    - name: "Stop Container"
+      ansible.builtin.shell:
+        cmd: pct stop {{ container_id }}
