@@ -33,6 +33,7 @@ containers/
 ├── configure-container-ssh.yml   # SSH server setup and key deployment
 ├── plex-setup.yml               # Plex-specific configuration playbook
 ├── torrents-setup.yml           # qBittorrent-nox setup and configuration
+├── openvpn-setup.yml            # OpenVPN client and gateway configuration
 └── README.md                    # This documentation
 ```
 
@@ -76,6 +77,14 @@ Automated SSH setup that runs after container creation:
 3. **User Configuration**: Sets up dedicated user for service
 4. **Service Configuration**: Configures systemd service and auto-start
 5. **License Acceptance**: Automated license acceptance with timeout handling
+
+#### OpenVPN Setup (`openvpn-setup.yml`)
+1. **Container Preparation**: Configures TUN device access and permissions
+2. **System Updates**: Updates packages and installs OpenVPN and dependencies
+3. **VPN Configuration**: Installs ProtonVPN configuration and credentials
+4. **Gateway Setup**: Configures VPN gateway routing with iptables rules
+5. **Service Management**: Configures OpenVPN and gateway services with proper dependencies
+6. **Network Validation**: Verifies VPN connection and IP address assignment
 
 ## 🔧 Configuration
 
@@ -187,6 +196,30 @@ Generates container-specific Terraform configuration with:
   - GPG key management
   - Repository configuration
   - Service management
+
+### qBittorrent Torrents
+- **Type**: `torrents`
+- **Description**: Torrent client with web interface
+- **Default Port**: 8080
+- **Setup Playbook**: `torrents-setup.yml`
+- **Features**:
+  - qBittorrent-nox installation
+  - Dedicated user creation
+  - Service configuration
+  - License acceptance automation
+
+### OpenVPN Client
+- **Type**: `openvpn`
+- **Description**: VPN client with gateway routing
+- **Setup Playbook**: `openvpn-setup.yml`
+- **Special Requirements**: Requires TUN device access
+- **Features**:
+  - ProtonVPN client configuration
+  - TUN device setup
+  - Gateway routing with iptables
+  - DNS resolution management
+  - Service dependency management
+  - Automatic VPN connection
 
 ### Adding New Container Types
 
@@ -352,6 +385,34 @@ pct exec {container_id} -- journalctl -u {service_name} -f
 
 # Test service manually
 pct exec {container_id} -- /usr/bin/qbittorrent-nox --daemon --no-browser
+```
+
+#### OpenVPN Issues
+```bash
+# Check TUN device access
+pct exec {container_id} -- ls -la /dev/net/tun
+
+# Check OpenVPN service status
+pct exec {container_id} -- systemctl status openvpn@protonvpn
+
+# Check VPN gateway service
+pct exec {container_id} -- systemctl status openvpn-gateway
+
+# Test VPN connection
+pct exec {container_id} -- curl ipinfo.io
+
+# Check routing table
+pct exec {container_id} -- ip route show
+
+# Check iptables rules
+pct exec {container_id} -- iptables -L -n -v
+pct exec {container_id} -- iptables -t nat -L -n -v
+
+# Verify TUN interface
+pct exec {container_id} -- ip addr show tun0
+
+# Check VPN logs
+pct exec {container_id} -- journalctl -u openvpn@protonvpn -f
 ```
 
 ## 📊 Container Management

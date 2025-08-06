@@ -195,6 +195,7 @@ ansible-playbook ansible/playbooks/containers/plex-setup.yml
 ### Supported Containers
 - **Plex Media Server**: Media streaming platform with automated setup
 - **Torrents**: qBittorrent-nox with SSH configuration and service management
+- **OpenVPN**: VPN client container with gateway routing and ProtonVPN support
 - **Extensible framework**: Supports additional container types
 
 ### Container Features
@@ -211,7 +212,7 @@ ansible-playbook ansible/playbooks/containers/plex-setup.yml
 3. **Permission Fixing**: Filesystem ownership corrected for new mapping
 4. **Optional Start**: Container started only if configured to do so
 5. **SSH Setup**: Automated SSH server installation and key deployment
-6. **Service Configuration**: Application-specific setup (Plex, qBittorrent, etc.)
+6. **Service Configuration**: Application-specific setup (Plex, qBittorrent, OpenVPN, etc.)
 
 ### Idmap Configuration
 Containers use user namespace mapping for security isolation:
@@ -233,7 +234,19 @@ Containers use user namespace mapping for security isolation:
       ansible/playbooks/containers/newapp-setup.yml
    ```
 
-3. **Update main script**:
+3. **Create setup playbook**:
+   ```bash
+   cp ansible/playbooks/containers/plex-setup.yml \
+      ansible/playbooks/containers/newapp-setup.yml
+   ```
+
+4. **Create container inventory** (if needed):
+   ```bash
+   cp ansible/inventories/containers/plex-inventory.ini \
+      ansible/inventories/containers/newapp-inventory.ini
+   ```
+
+5. **Update main script**:
    Add container deployment to `configure-proxmox.sh`
 
 ## 🔄 Configuration Management
@@ -306,17 +319,25 @@ container_cores: 2
    # Solution: Recent fixes handle optional SSH keys properly
    ```
 
-6. **Container Won't Start After Idmap Changes**:
+7. **Container specialization errors**:
    ```bash
-   # Check container configuration
-   pct config 113
+   # Check container-specific service status
+   pct exec 113 -- systemctl status plexmediaserver
+   pct exec 113 -- systemctl status qbittorrent-nox
+   pct exec 113 -- systemctl status openvpn@protonvpn
+   pct exec 113 -- systemctl status openvpn-gateway
+   ```
 
-   # Verify idmap entries
-   grep "lxc.idmap" /etc/pve/lxc/113.conf
-
-   # Check subuid/subgid ranges
-   cat /etc/subuid | grep root
-   cat /etc/subgid | grep root
+8. **VPN-specific issues**:
+   ```bash
+   # Check TUN device access
+   pct exec 113 -- ls -la /dev/net/tun
+   
+   # Check VPN connection
+   pct exec 113 -- curl ipinfo.io
+   
+   # Check VPN gateway status
+   pct exec 113 -- ip route show
    ```
 
 ### Debug Mode
