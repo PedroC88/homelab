@@ -24,9 +24,12 @@
   become: yes
 
   tasks:
-    - name: "Start container"
-      ansible.builtin.shell:
-        cmd: pct start {{ container_id }}
+    - name: "Start container if not already running"
+      ansible.builtin.shell: |
+        if ! pct status {{ container_id }} | grep -q "status: running"; then
+          pct start {{ container_id }}
+        fi
+      changed_when: false
 
     - name: Install/update openssh-server
       ansible.builtin.shell: |
