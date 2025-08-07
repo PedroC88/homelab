@@ -505,19 +505,19 @@ container_user_mapping = {
 provider "proxmox" {
   # Proxmox API endpoint (HTTPS required)
   endpoint = var.proxmox_api_url
-  
+
   # API token authentication (preferred over username/password)
   api_token = "${var.proxmox_api_token_id}=${var.proxmox_api_token_secret}"
-  
+
   # SSL certificate validation (disable for self-signed certs)
   insecure = true
-  
+
   # Connection timeout settings
   timeout = 300
-  
+
   # Retry configuration for API calls
   retries = 3
-  
+
   # Enable debug logging (for troubleshooting)
   # debug = true
 }
@@ -565,7 +565,7 @@ graph TD
     C --> D[Permission Correction]
     D --> E[Conditional Start]
     E --> F[Health Validation]
-    
+
     G[Variable Validation] --> A
     H[Provider Authentication] --> A
     I[Network Bridge Check] --> B
@@ -635,8 +635,8 @@ terraform state list
 pvesh get /cluster/resources --type vm
 
 # Find next available ID
-for i in {100..999}; do 
-  if ! pvesh get /nodes/proxmox/lxc/$i &>/dev/null; then 
+for i in {100..999}; do
+  if ! pvesh get /nodes/proxmox/lxc/$i &>/dev/null; then
     echo "Available ID: $i"; break
   fi
 done
@@ -823,7 +823,7 @@ for container in plex nextcloud qbittorrent; do
     -var-file="variables/proxmox-infrastructure.tfvars" \
     -var-file="variables/containers/${container}.tfvars" \
     -out="${container}.tfplan"
-  
+
   terraform apply "${container}.tfplan"
 done
 
@@ -866,7 +866,7 @@ terraform {
     region         = "us-east-1"
     encrypt        = true
     dynamodb_table = "terraform-locks"
-    
+
     # Optional: Use assume role for access
     role_arn = "arn:aws:iam::123456789012:role/TerraformRole"
   }
@@ -892,7 +892,7 @@ terraform {
     address = "consul.example.com:8500"
     scheme  = "https"
     path    = "terraform/homelab/state"
-    
+
     # Optional: Authentication
     ca_file   = "/path/to/ca.pem"
     cert_file = "/path/to/cert.pem"
@@ -924,17 +924,17 @@ terraform apply -replace=proxmox_virtual_environment_container.container \
 locals {
   # Calculate container IP based on ID
   container_ip = "${var.network_subnet}.${var.container_id}"
-  
+
   # Generate unique idmap ranges
   idmap_uid_start = var.container_id * 100000
   idmap_gid_start = var.container_id * 100000
-  
+
   # Container naming convention
   container_fqdn = "${var.container_hostname}.${var.domain_name}"
-  
+
   # Conditional resource configuration
   enable_nesting = var.container_type == "docker" ? true : false
-  
+
   # Resource tags
   common_tags = {
     Environment = var.environment
@@ -1064,22 +1064,22 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v3
-    
+
     - name: Setup Terraform
       uses: hashicorp/setup-terraform@v2
       with:
         terraform_version: 1.6.0
-    
+
     - name: Terraform Init
       run: terraform init
       working-directory: ./proxmox/terraform
-    
+
     - name: Terraform Plan
       run: terraform plan
       working-directory: ./proxmox/terraform
       env:
         TF_VAR_proxmox_api_token_secret: ${{ secrets.PROXMOX_API_TOKEN }}
-    
+
     - name: Terraform Apply
       if: github.ref == 'refs/heads/main'
       run: terraform apply -auto-approve

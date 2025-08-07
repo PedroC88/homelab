@@ -5,6 +5,7 @@ installAnsible: no
 updateProxmoxDataCenterSettings: no
 deployTrueNasVM: no
 configureMountPoints: no
+deployProxmoxBackupServerContainer: yes
 deployHassVM: no
 deployOpenVpnContainer: no
 deployPlexContainer: no

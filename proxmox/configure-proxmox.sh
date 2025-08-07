@@ -10,6 +10,7 @@ ifInstallAnsible=$(grep -E '^installAnsible: yes' "$deploymentSettings")
 ifUpdateProxmoxDataCenterSettings=$(grep -E '^updateProxmoxDataCenterSettings: yes' "$deploymentSettings")
 ifDeployTrueNasVM=$(grep -E '^deployTrueNasVM: yes' "$deploymentSettings")
 ifConfigureMountPoints=$(grep -E '^configureMountPoints: yes' "$deploymentSettings")
+ifDeployProxmoxBackupServerContainer=$(grep -E '^deployProxmoxBackupServerContainer: yes' "$deploymentSettings")
 ifDeployHassVM=$(grep -E '^deployHassVM: yes' "$deploymentSettings")
 ifDeployPlexContainer=$(grep -E '^deployPlexContainer: yes' "$deploymentSettings")
 ifDeployTorrentsContainer=$(grep -E '^deployTorrentsContainer: yes' "$deploymentSettings")
@@ -165,6 +166,13 @@ if [[ ! -z $ifConfigureMountPoints ]]; then
     fi
 else
     echo -e "${YELLOW}Skipping mount points configuration.${NC}"
+fi
+
+# Deploy the Proxmox Backup Server container using Ansible
+if [[ ! -z $ifDeployProxmoxBackupServerContainer ]]; then
+    install-container "proxmox-backup"
+else
+    echo -e "${YELLOW}Skipping Proxmox Backup Server container deployment.${NC}"
 fi
 
 # Deploy the HASS Virtual Machine using Ansible

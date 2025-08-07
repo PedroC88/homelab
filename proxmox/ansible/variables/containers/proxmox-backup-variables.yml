@@ -1,0 +1,21 @@
+# Plex Container Configuration
+# This file contains the configuration for a Plex Media Server container in Proxmox.
+
+# LXC Container Details
+container_id: 102
+container_type: "proxmox-backup"
+container_hostname: "proxmox-backup.local"
+container_description: "Proxmox Backup container"
+container_memory: 4096
+container_cores: 2
+container_unprivileged: true
+container_onboot: true
+container_start: true
+container_storage: "local-lvm"
+container_storage_size: 32
+container_template: "debian-12-standard_12.7-1_amd64.tar.zst"
+
+# Container-Specific Configuration
+container_default_user_group: "proxmox-backup"
+container_default_user: "backup"
+container_default_user_home_path: "/var/lib/proxmox-backup"

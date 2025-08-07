@@ -1,0 +1,463 @@
+# - name: Mount shares on container {{ container_id }}
+#   hosts: proxmox
+#   become: yes
+
+#   tasks:
+#     - name: Create the mount point directory inside the container
+#       ansible.builtin.command:
+#         cmd: pct exec {{ container_id }} -- bash -c 'mkdir -p "/mnt/smb/backups/proxmox"'
+
+#     - name: Stop container if running
+#       ansible.builtin.command:
+#         cmd: pct stop {{ container_id }}
+
+#     - name: Set mount point for Plex container
+#       ansible.builtin.command:
+#         cmd: pct set {{ container_id }} -mp0 {{ proxmox_mount_point_plex_torrents }},mp=/mnt/smb/plex
+
+#     - name: Start container
+#       ansible.builtin.command:
+#         cmd: pct start {{ container_id }}
+
+#     - name: Wait for container to be ready
+#       ansible.builtin.wait_for:
+#         port: 22
+#         delay: 10
+#         timeout: 60
+#         state: started
+
+- name: Configure container {{ container_id }} - {{ container_type }} for Proxmox Backup Server
+  hosts: proxmox-backup
+  vars:
+    ansible_user: root
+
+  tasks:
+    - name: Upgrade System Packages
+      ansible.builtin.apt:
+        update_cache: yes
+        upgrade: dist
+      ignore_errors: yes  # Ignore errors from bad repositories initially
+
+    - name: Remove any existing PBS enterprise repositories
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - /etc/apt/sources.list.d/pbs-enterprise.list
+        - /etc/apt/sources.list.d/proxmox-backup.list
+        - /etc/apt/sources.list.d/proxmox-backup-server.list
+
+    - name: Remove PBS repositories from main sources.list
+      ansible.builtin.lineinfile:
+        path: /etc/apt/sources.list
+        regexp: ".*proxmox.*pbs.*"
+        state: absent
+
+    - name: Clean apt cache after repository cleanup
+      ansible.builtin.apt:
+        update_cache: yes
+        cache_valid_time: 0
+      ignore_errors: yes
+
+    - name: Check available memory
+      ansible.builtin.command:
+        cmd: free -h
+      register: memory_info
+
+    - name: Display memory information
+      ansible.builtin.debug:
+        msg: |
+          Memory Information:
+          {{ memory_info.stdout }}
+
+          Note: Proxmox Backup Server requires at least 2GB RAM
+
+    - name: Check disk space
+      ansible.builtin.command:
+        cmd: df -h /
+      register: disk_info
+
+    - name: Display disk information
+      ansible.builtin.debug:
+        msg: |
+          Disk Space Information:
+          {{ disk_info.stdout }}
+
+          Note: Ensure sufficient space for PBS installation and operation
+
+    - name: Install required packages
+      ansible.builtin.apt:
+        name:
+          - gnupg
+          - curl
+          - ca-certificates
+        state: present
+
+    - name: Create keyrings directory
+      ansible.builtin.file:
+        path: /etc/apt/keyrings
+        state: directory
+        mode: '0755'
+
+    - name: Remove any existing PBS GPG keys
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - /etc/apt/keyrings/proxmox-backup-server.gpg
+        - /etc/apt/keyrings/proxmox-backup.gpg
+        - /etc/apt/trusted.gpg.d/proxmox-backup-server.gpg
+
+    - name: Download Proxmox Backup Server GPG key
+      ansible.builtin.get_url:
+        url: "https://enterprise.proxmox.com/debian/proxmox-release-bookworm.gpg"
+        dest: /etc/apt/keyrings/proxmox-backup-server.gpg
+        mode: '0644'
+        force: yes
+
+    - name: Add Proxmox Backup Server repository (no-subscription)
+      ansible.builtin.apt_repository:
+        repo: "deb [signed-by=/etc/apt/keyrings/proxmox-backup-server.gpg] http://download.proxmox.com/debian/pbs bookworm pbs-no-subscription"
+        state: present
+        filename: proxmox-backup-server
+        update_cache: no
+
+    - name: Remove any enterprise repository entries that might conflict
+      ansible.builtin.apt_repository:
+        repo: "{{ item }}"
+        state: absent
+      loop:
+        - "deb https://enterprise.proxmox.com/debian/pbs bookworm pbs-enterprise"
+        - "deb [signed-by=/etc/apt/keyrings/proxmox-backup-server.gpg] https://enterprise.proxmox.com/debian/pbs bookworm pbs-enterprise"
+        - "deb https://enterprise.proxmox.com/debian/pbs bookworm pbs-no-subscription"
+      ignore_errors: yes
+
+    - name: Update apt cache after repository changes
+      ansible.builtin.apt:
+        update_cache: yes
+        cache_valid_time: 0
+
+    - name: Verify repository configuration
+      ansible.builtin.command:
+        cmd: apt-cache policy
+      register: apt_policy
+      failed_when: false
+
+    - name: Display repository configuration
+      ansible.builtin.debug:
+        msg: |
+          Current repository configuration:
+          {{ apt_policy.stdout }}
+      when: apt_policy.stdout is defined
+
+    - name: Check for PBS package availability
+      ansible.builtin.command:
+        cmd: apt-cache search proxmox-backup-server
+      register: package_search
+      failed_when: false
+
+    - name: Display PBS package availability
+      ansible.builtin.debug:
+        msg: |
+          PBS package search results:
+          {{ package_search.stdout if package_search.stdout else 'No packages found - repository might not be working' }}
+
+    - name: Install Proxmox Backup Server
+      ansible.builtin.apt:
+        name:
+          - proxmox-backup-server
+        state: present
+        update_cache: yes
+
+    - name: Create PBS data directories with correct permissions
+      ansible.builtin.file:
+        path: "{{ item.path }}"
+        state: directory
+        owner: "{{ item.owner }}"
+        group: "{{ item.group }}"
+        mode: "{{ item.mode }}"
+      loop:
+        - { path: "{{ container_default_user_home_path }}", owner: "{{ container_default_user }}", group: "{{ container_default_user_group }}", mode: "0755" }
+        - { path: "{{ container_default_user_home_path }}/stats", owner: "{{ container_default_user }}", group: "{{ container_default_user_group }}", mode: "0755" }
+        - { path: "/var/log/proxmox-backup", owner: "{{ container_default_user }}", group: "{{ container_default_user_group }}", mode: "0755" }
+        - { path: "/run/proxmox-backup", owner: "{{ container_default_user }}", group: "{{ container_default_user_group }}", mode: "0755" }
+
+    - name: Create PBS configuration with correct ownership
+      ansible.builtin.file:
+        path: /etc/proxmox-backup
+        state: directory
+        owner: "{{ container_default_user }}"
+        group: "{{ container_default_user_group }}"
+        mode: '0750'
+        recurse: yes
+
+    - name: Create basic proxy configuration
+      ansible.builtin.copy:
+        content: |
+          # Proxmox Backup Proxy Configuration
+          # This file is automatically generated
+
+          [api]
+          listen-address = 0.0.0.0:8007
+
+        dest: /etc/proxmox-backup/proxy.cfg
+        owner: "{{ container_default_user }}"
+        group: "{{ container_default_user_group }}"
+        mode: '0640'
+
+    - name: Create basic server configuration
+      ansible.builtin.copy:
+        content: |
+          # Proxmox Backup Server Configuration
+          # This file is automatically generated
+
+          [backup]
+
+        dest: /etc/proxmox-backup/server.cfg
+        owner: "{{ container_default_user }}"
+        group: "{{ container_default_user_group }}"
+        mode: '0640'
+
+    - name: Check which PBS service files exist
+      ansible.builtin.find:
+        paths:
+          - /lib/systemd/system
+          - /etc/systemd/system
+        patterns: "proxmox-backup*"
+      register: pbs_service_files
+
+    - name: Display available service files
+      ansible.builtin.debug:
+        msg: "Available PBS service files: {{ pbs_service_files.files | map(attribute='path') | list }}"
+
+    - name: List all installed PBS packages for verification
+      ansible.builtin.shell: dpkg -l | grep -i proxmox-backup || echo "No PBS packages found"
+      register: pbs_packages_detailed
+      changed_when: false
+
+    - name: Display detailed PBS packages
+      ansible.builtin.debug:
+        msg: "Detailed PBS packages:\n{{ pbs_packages_detailed.stdout }}"
+
+    - name: Enable and start Proxmox Backup Server services
+      ansible.builtin.systemd:
+        name: "{{ item }}"
+        enabled: yes
+        state: started
+      loop: "{{ pbs_service_files.files | map(attribute='path') | map('basename') | map('regex_replace', '\\.service$', '') | list }}"
+      register: service_start
+      failed_when: false
+      when: pbs_service_files.files | length > 0
+
+    - name: Check if services started successfully
+      ansible.builtin.command:
+        cmd: systemctl is-active {{ item }}
+      loop: "{{ pbs_service_files.files | map(attribute='path') | map('basename') | map('regex_replace', '\\.service$', '') | list }}"
+      register: service_status
+      failed_when: false
+      when: pbs_service_files.files | length > 0
+
+    - name: Display service status
+      ansible.builtin.debug:
+        msg: "Service {{ item.item }} status: {{ item.stdout }}"
+      loop: "{{ service_status.results }}"
+
+    - name: Wait for Proxmox Backup Server to be ready
+      ansible.builtin.wait_for:
+        port: 8007
+        delay: 10
+        timeout: 30
+        msg: "Proxmox Backup Server web interface not ready after 30 seconds"
+      ignore_errors: yes  # Continue to see diagnostic information
+
+    - name: Check Proxmox Backup Server status
+      ansible.builtin.command:
+        cmd: systemctl status {{ item }} --no-pager --lines=10
+      loop: "{{ pbs_service_files.files | map(attribute='path') | map('basename') | map('regex_replace', '\\.service$', '') | list }}"
+      register: pbs_status
+      failed_when: false
+      when: pbs_service_files.files | length > 0
+
+    - name: Display Proxmox Backup Server status
+      ansible.builtin.debug:
+        msg: |
+          === {{ item.item }} Service Status ===
+          {{ item.stdout }}
+          ===================================
+      loop: "{{ pbs_status.results }}"
+
+    - name: Check for any errors in journal logs
+      ansible.builtin.command:
+        cmd: journalctl -u {{ item }} --no-pager --lines=20
+      loop: "{{ pbs_service_files.files | map(attribute='path') | map('basename') | map('regex_replace', '\\.service$', '') | list }}"
+      register: journal_logs
+      failed_when: false
+      when: pbs_service_files.files | length > 0
+
+    - name: Display journal logs if services failed
+      ansible.builtin.debug:
+        msg: |
+          === {{ item.item }} Journal Logs ===
+          {{ item.stdout }}
+          ===================================
+      loop: "{{ journal_logs.results }}"
+      when: "'failed' in item.stdout or 'error' in item.stdout.lower()"
+
+    - name: Always show recent journal logs for debugging
+      ansible.builtin.debug:
+        msg: |
+          === {{ item.item }} Recent Journal Logs ===
+          {{ item.stdout }}
+          ===================================
+      loop: "{{ journal_logs.results }}"
+
+    - name: Check if PBS packages are properly installed
+      ansible.builtin.command:
+        cmd: dpkg -l | grep proxmox-backup
+      register: installed_packages
+      failed_when: false
+
+    - name: Display installed PBS packages
+      ansible.builtin.debug:
+        msg: |
+          Installed Proxmox Backup packages:
+          {{ installed_packages.stdout }}
+
+    - name: Check for PBS configuration files
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      loop:
+        - /etc/proxmox-backup
+        - /etc/proxmox-backup/proxy.cfg
+        - /etc/proxmox-backup/server.cfg
+        - "{{ container_default_user_home_path }}"
+        - "{{ container_default_user_home_path }}/stats"
+      register: config_files
+
+    - name: Display configuration file status
+      ansible.builtin.debug:
+        msg: "Config file {{ item.item }}: {{ 'exists' if item.stat.exists else 'missing' }}"
+      loop: "{{ config_files.results }}"
+
+    - name: Check PBS listening ports
+      ansible.builtin.command:
+        cmd: netstat -tlnp | grep -E "(8007|82[0-9][0-9])"
+      register: listening_ports
+      failed_when: false
+
+    - name: Display listening ports
+      ansible.builtin.debug:
+        msg: |
+          PBS listening ports:
+          {{ listening_ports.stdout if listening_ports.stdout else 'No PBS ports detected' }}
+
+    - name: Check PBS process status
+      ansible.builtin.command:
+        cmd: ps aux | grep -E "(proxmox-backup|pbs)" | grep -v grep
+      register: pbs_processes
+      failed_when: false
+
+    - name: Display PBS processes
+      ansible.builtin.debug:
+        msg: |
+          PBS processes:
+          {{ pbs_processes.stdout if pbs_processes.stdout else 'No PBS processes running' }}
+
+    - name: Try manual service restart with debug
+      ansible.builtin.command:
+        cmd: systemctl restart {{ item }}
+      loop: "{{ pbs_service_files.files | map(attribute='path') | map('basename') | map('regex_replace', '\\.service$', '') | list }}"
+      register: manual_restart
+      failed_when: false
+      when: pbs_service_files.files | length > 0
+
+    - name: Check manual restart results
+      ansible.builtin.debug:
+        msg: |
+          Manual restart of {{ item.item }}:
+          Return code: {{ item.rc }}
+          Stdout: {{ item.stdout }}
+          Stderr: {{ item.stderr }}
+      loop: "{{ manual_restart.results }}"
+      when: manual_restart is defined and manual_restart.results is defined
+
+    - name: Final service status check
+      ansible.builtin.command:
+        cmd: systemctl is-active {{ item }} && systemctl is-enabled {{ item }}
+      loop: "{{ pbs_service_files.files | map(attribute='path') | map('basename') | map('regex_replace', '\\.service$', '') | list }}"
+      register: final_status
+      failed_when: false
+      when: pbs_service_files.files | length > 0
+
+    - name: Display final service status
+      ansible.builtin.debug:
+        msg: "Service {{ item.item }}: {{ item.stdout }} (RC: {{ item.rc }})"
+      loop: "{{ final_status.results }}"
+      when: final_status is defined and final_status.results is defined
+
+    - name: Final status summary
+      ansible.builtin.debug:
+        msg: |
+          Proxmox Backup Server installation completed!
+          Web interface: https://{{ ansible_default_ipv4.address }}:8007
+          Default credentials: root (set password on first login)
+
+          If the service is not running, check the logs above for errors.
+          Common issues:
+          - Insufficient memory (needs at least 2GB RAM)
+          - Storage space issues
+          - Network configuration problems
+
+    # - name: Enable qBittorrent-nox service
+    #   ansible.builtin.systemd:
+    #     name: qbittorrent-nox@{{ container_default_user }}
+    #     enabled: true
+    #     state: stopped
+
+    # - name: "Grant permissions to {{ container_default_user }} to qBittorrent home"
+    #   ansible.builtin.shell: |
+    #     chown -R root:{{ container_default_user_group }} {{container_default_user_home_path}}
+    #     chmod -R 774 {{container_default_user_home_path}}
+
+    # - name: Accept qBittorrent-nox license
+    #   ansible.builtin.shell: |
+    #     cd {{ container_default_user_home_path }}
+    #     timeout 10 qbittorrent-nox --confirm-legal-notice > /dev/null 2>&1 || true
+    #   become: true
+    #   become_user: "{{ container_default_user }}"
+
+    # - name: Reboot LXC container
+    #   become: yes
+    #   ansible.builtin.reboot:
+    #     msg: "Rebooting container {{ container_id }} to apply changes."
+    #     connect_timeout: 5
+    #     reboot_timeout: 60
+
+    # - name: Get qBittorrent status log
+    #   ansible.builtin.command:
+    #     cmd: systemctl status qbittorrent-nox@{{ container_default_user }} --no-pager --full --lines=2000
+    #   register: qbittorrent_status
+    #   failed_when: false
+
+    # - name: Show qBittorrent service status
+    #   ansible.builtin.debug:
+    #     var: qbittorrent_status.stdout
+
+- name: Start/Stop container {{ container_id }} - {{ container_type }} as per settings
+  hosts: proxmox
+  become: yes
+
+  tasks:
+    - name: "Stop container when requested"
+      ansible.builtin.shell:
+        cmd: pct stop {{ container_id }}
+      when: not (container_start | default(false))
+
+    - name: "Get container status"
+      ansible.builtin.command:
+        cmd: pct status {{ container_id }}
+      register: container_status
+
+    - name: "Display container status"
+      debug:
+        msg: "Container {{ container_id }} status: {{ container_status.stdout }}"
