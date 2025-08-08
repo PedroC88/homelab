@@ -7,6 +7,7 @@ Requires=openvpn@protonvpn.service
 [Service]
 Type=oneshot
 RemainAfterExit=yes
+ExecStartPre=/bin/sleep 5
 ExecStart=/usr/local/bin/openvpn-gateway.sh
 ExecStop=/usr/local/bin/openvpn-gateway.sh
 TimeoutStartSec=60

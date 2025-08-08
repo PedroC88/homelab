@@ -2,7 +2,7 @@
 # This file contains the configuration for a Plex Media Server container in Proxmox.
 
 # LXC Container Details
-container_id: 101
+container_id: 106
 container_type: "openvpn"
 container_hostname: "openvpn.local"
 container_description: "OpenVPN container"

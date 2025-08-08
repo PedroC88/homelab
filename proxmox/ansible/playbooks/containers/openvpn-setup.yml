@@ -3,9 +3,12 @@
   become: yes
 
   tasks:
-    - name: "Stop container {{ container_id }} - {{ container_type }}"
+    - name: "Stop container if running"
       ansible.builtin.shell: |
-        pct stop {{ container_id }}
+        if pct status {{ container_id }} | grep -q "status: running"; then
+          pct stop {{ container_id }}
+        fi
+      changed_when: false
 
     - name: Allow TUN access for container {{ container_id }} - {{ container_type }}
       ansible.builtin.lineinfile:
@@ -112,7 +115,7 @@
       ansible.builtin.shell: |
         echo "namespace $(openvpn --config /etc/openvpn/protonvpn.conf | grep -oP ".*custom-update-resolv tun\d* \d* \d* \K[0-9\.]*")" >> /etc/resolv.conf
 
-    - name: 'Update OpenVPN configuration file: up script'
+    - name: 'Update OpenVPN configuration file: script security'
       ansible.builtin.lineinfile:
         path: "/etc/openvpn/protonvpn.conf"
         regexp: '^script-security'

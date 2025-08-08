@@ -14,7 +14,7 @@ container_start: true
 container_storage: "local-lvm"
 container_storage_size: 8
 container_template: "ubuntu-25.04-standard_25.04-1.1_amd64.tar.zst"
-container_network_gateway: "192.168.4.101"
+container_network_gateway: "192.168.4.106"
 
 # Container-Specific Configuration
 container_default_user_group: "qbittorrent"
