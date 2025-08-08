@@ -1,49 +1,66 @@
-# Configuration Reference
+# Configuration Reference 📋
 
-This document provides a comprehensive reference for all configuration options available in the HomeLab Proxmox infrastructure management system.
+This document provides a comprehensive reference for all configuration options available in the HomeLab Proxmox infrastructure management system. Use this as your complete guide for customizing the infrastructure to your specific needs.
 
 ## 📋 Configuration File Overview
 
 ### File Structure
 ```
 proxmox/ansible/variables/
-├── proxmox-infrastructure.yml    # Core infrastructure settings
-├── requirements.yml              # Ansible requirements
-├── source-code-variables.yml     # Source code paths
-├── user-account.yml              # User account settings
-├── containers/                   # Container configurations
-│   └── plex-variables.yml        # Plex container settings
-├── security/                     # Security configurations
-│   └── user-account.yml          # Security user settings
-└── templates/                    # Jinja2 templates
+├── proxmox-infrastructure.yml     # Core infrastructure settings
+├── requirements.yml               # Ansible requirements
+├── source-code-variables.yml      # Auto-generated source paths
+├── user-account.yml               # User account settings
+├── containers/                    # Container configurations
+│   ├── plex-variables.yml         # Plex Media Server settings
+│   ├── torrents-variables.yml     # qBittorrent settings
+│   ├── openvpn-variables.yml      # OpenVPN server settings
+│   └── proxmox-backup-variables.yml # Backup server settings
+├── security/                      # Security configurations
+│   └── user-account.yml           # Security user settings
+├── vms/                           # Virtual machine configurations
+│   ├── trueNAS-variables.yml      # TrueNAS storage server
+│   └── hass-variables.yml         # Home Assistant
+└── templates/                     # Jinja2 templates (auto-generated)
     ├── container-config.tfvars.j2
     └── proxmox-infrastructure.tfvars.j2
 ```
+
+### Configuration Hierarchy
+1. **Infrastructure** → Core Proxmox and network settings
+2. **Security** → Authentication, certificates, SSH keys
+3. **Containers** → Individual container specifications
+4. **VMs** → Virtual machine configurations
+5. **Templates** → Dynamic configuration generation
 
 ## 🏗️ Infrastructure Configuration
 
 ### File: `proxmox-infrastructure.yml`
 
+This is the main configuration file that defines your Proxmox environment and global settings.
+
 #### Proxmox Server Settings
 ```yaml
-# Proxmox Server Configuration
-proxmox_server_ip: "192.168.4.99"
+# Proxmox Infrastructure Settings
+proxmox_server_ip: "192.168.1.100"
   # Description: IP address of your Proxmox VE server
   # Type: String (IP address)
   # Required: Yes
-  # Example: "10.0.1.100"
+  # Example: "10.0.1.100", "192.168.1.50"
 
 proxmox_server_port: "8006"
   # Description: Web UI and API port for Proxmox
   # Type: String (port number)
   # Required: Yes
   # Default: "8006"
+  # Note: Change only if you've customized Proxmox port
 
 proxmox_node: "proxmox"
   # Description: Name of the Proxmox node
   # Type: String
   # Required: Yes
   # Note: Must match the node name in Proxmox cluster
+  # Find with: ssh root@proxmox-ip "hostname"
 ```
 
 #### API Authentication
@@ -55,379 +72,529 @@ proxmox_api_token_id: "root@pam!ansible"
   # Required: Yes
   # Format: "user@realm!tokenname"
   # Example: "automation@pve!deploy"
+  # Create in: Datacenter → Permissions → API Tokens
 
 proxmox_api_token_secret: "your-token-secret"
   # Description: API token secret
   # Type: String (UUID format)
   # Required: Yes
   # Security: Keep secret, never commit to version control
-  # Example: "2b2974d3-d279-483c-963c-9ca57e038666"
+  # Example: "your-api-token-secret-here"
+  # Note: Generated when creating API token
 ```
 
 #### Network Configuration
 ```yaml
 # Network Configuration
-proxmox_network_subnet: "192.168.4"
-  # Description: Network subnet for containers (without CIDR)
+proxmox_network_subnet: "192.168.1"
+  # Description: Network subnet without CIDR notation
   # Type: String
   # Required: Yes
-  # Example: "10.0.1" for 10.0.1.0/24 network
+  # Note: Containers will get IPs like 192.168.1.111, 192.168.1.112
 
 proxmox_network_netmask: "24"
   # Description: Network mask in CIDR notation
-  # Type: String
+  # Type: String or Integer
   # Required: Yes
   # Common values: "24" (/24), "16" (/16), "8" (/8)
+  # Example: "24" = 255.255.255.0
 
-proxmox_network_gateway: "192.168.4.1"
-  # Description: Default gateway for container network
-  # Type: String (IP address)
+proxmox_network_gateway: "192.168.1.1"
+  # Description: Default gateway for containers
+  # Type: String
   # Required: Yes
-  # Example: "10.0.1.1"
 ```
 
 #### Storage Configuration
 ```yaml
 # Storage Configuration
-proxmox_storage_container_templates: local
-  # Description: Storage for container templates
+proxmox_storage_main: "local"
+  # Description: Storage for ISOs, templates, and backups
   # Type: String
   # Required: Yes
-  # Common values: "local", "shared-storage"
+  # Common values: "local"
+  # Find available: ssh root@proxmox-ip "pvesm status"
 
-proxmox_storage_container_path: "/var/lib/vz/template/cache"
-  # Description: File system path for templates
+proxmox_storage_node: "local-lvm"
+  # Description: Storage backend for container disks
+  # Type: String
+  # Required: Yes
+  # Common values: "local-lvm", "local-zfs", "ceph"
+  # Note: Must have sufficient space for all containers
+
+proxmox_storage_container_templates_path: "/var/lib/vz/template/cache"
+  # Description: File system path for container templates
   # Type: String (absolute path)
   # Required: Yes
   # Default: "/var/lib/vz/template/cache"
+  # Note: Don't change unless you've customized Proxmox
+```
 
-proxmox_storage_node: "local-lvm"
-  # Description: Storage backend for containers
+#### Mount Points and NAS Integration
+```yaml
+# Mount Points Configuration
+proxmox_mount_point_root: "/mnt"
+  # Description: Root directory for all mount points
+  # Type: String (absolute path)
+  # Default: "/mnt"
+
+proxmox_mount_point_smb: "/mnt/smb"
+  # Description: SMB/CIFS mount point directory
+  # Type: String (absolute path)
+  # Default: "/mnt/smb"
+
+proxmox_mount_point_plex: "/mnt/smb/plex"
+  # Description: Plex media storage mount point
+  # Type: String (absolute path)
+  # Default: "/mnt/smb/plex"
+
+# NAS Configuration (Optional)
+nas_server_ip: "192.168.1.10"
+  # Description: IP address of NAS server for shared storage
+
+container_nas_username: "media"
+  # Description: Username for NAS access
   # Type: String
-  # Required: Yes
-  # Common values: "local-lvm", "local-zfs", "shared-storage"
+  # Required: Only if using shared storage
+  # Note: User should have read/write access to shares
 ```
 
 ## 📦 Container Configuration
 
-### File: `containers/plex-variables.yml`
+Each container has its own configuration file in the `containers/` directory. Here are the detailed options:
 
-#### Container Identity
+### Common Container Settings
+
+All containers share these base settings:
+
 ```yaml
 # Container Identity
-container_id: 100
-  # Description: Unique container ID (also used as IP last octet)
+container_id: 111
+  # Description: Unique container ID in Proxmox
   # Type: Integer
   # Required: Yes
-  # Range: 100-999 (recommended)
-  # Note: Must be unique across all containers
+  # Range: 100-999 (avoid conflicts)
+  # Note: Each container must have a unique ID
 
 container_type: "plex"
-  # Description: Container type identifier
+  # Description: Type identifier for the container
   # Type: String
   # Required: Yes
-  # Used for: Playbook selection, file naming
-  # Examples: "plex", "nextcloud", "homeassistant"
+  # Common values: "plex", "torrents", "openvpn", "proxmox-backup"
+  # Note: Used for organizing and identifying containers
 
 container_hostname: "plex.local"
-  # Description: Container hostname
+  # Description: Hostname for the container
   # Type: String
   # Required: Yes
-  # Format: Valid hostname
-  # Examples: "plex.local", "media.domain.com"
+  # Format: alphanumeric with dots and hyphens
+  # Example: "media-server.local", "downloads.lab"
 
 container_description: "Plex Media Server container"
-  # Description: Human-readable container description
+  # Description: Human-readable description
   # Type: String
-  # Required: Yes
-  # Used for: Proxmox UI display
+  # Required: No
+  # Example: "Production Plex server with 4K support"
 ```
 
-#### Resource Allocation
+### Resource Allocation
 ```yaml
-# Resource Allocation
+# Resource Configuration
 container_memory: 4096
-  # Description: Memory allocation in MB
+  # Description: RAM allocation in MB
   # Type: Integer
   # Required: Yes
-  # Minimum: 512 (for basic containers)
-  # Recommended: 2048+ (for media servers)
-  # Maximum: Limited by host memory
+  # Minimum: 512 (basic services)
+  # Recommended: 2048+ (media servers)
+  # High-performance: 4096+ (4K transcoding)
 
 container_cores: 2
-  # Description: Number of CPU cores
+  # Description: CPU cores allocated to container
   # Type: Integer
   # Required: Yes
-  # Minimum: 1
-  # Maximum: Host CPU cores
-  # Note: Fractional cores not supported in this config
+  # Range: 1-8 (depends on host CPU)
+  # Note: More cores help with transcoding and encoding
 
 container_storage_size: 8
-  # Description: Storage size in GB
+  # Description: Container disk size in GB
   # Type: Integer
   # Required: Yes
-  # Minimum: 4 (for basic OS)
-  # Recommended: 8+ (for applications)
-  # Note: Can be expanded later
+  # Minimum: 4GB (basic OS)
+  # Recommended: 8GB+ (with applications)
+  # Note: Separate from mounted storage
+
+container_storage: "local-lvm"
+  # Description: Storage backend for container
+  # Type: String
+  # Required: Yes
+  # Common values: "local-lvm", "local-zfs"
+  # Note: Must match available storage pools
 ```
 
-#### Container Options
+### Container Behavior
 ```yaml
-# Container Options
+# Container Lifecycle
 container_unprivileged: true
   # Description: Run container in unprivileged mode
   # Type: Boolean
   # Required: Yes
-  # Default: true (recommended for security)
-  # Note: Some applications may require privileged mode
+  # Default: true
+  # Security: Always use true for security
 
 container_onboot: true
-  # Description: Start container on host boot
+  # Description: Start container when Proxmox boots
   # Type: Boolean
   # Required: Yes
-  # Default: true (for services)
-  # Use false for: Development, testing containers
+  # Default: true for production services
 
 container_start: true
   # Description: Start container after creation
   # Type: Boolean
   # Required: Yes
   # Default: true
-  # Use false for: Template creation
+  # Note: Set false for manual control
 
-container_storage: "local-lvm"
-  # Description: Storage backend for container
-  # Type: String
-  # Required: Yes
-  # Must match: Available storage in Proxmox
-  # Common values: "local-lvm", "local-zfs"
-```
-
-#### Template Configuration
-```yaml
 # Template Configuration
 container_template: "ubuntu-25.04-standard_25.04-1.1_amd64.tar.zst"
-  # Description: Container template filename
+  # Description: LXC template to use
   # Type: String
   # Required: Yes
-  # Format: Template filename from Proxmox repository
-  # Examples:
-  #   - "ubuntu-24.04-standard_24.04-1_amd64.tar.zst"
-  #   - "debian-12-standard_12.2-1_amd64.tar.zst"
-  #   - "centos-9-stream-default_20221109_amd64.tar.xz"
+  # Check available: ssh root@proxmox-ip "pveam available | grep ubuntu"
+  # Update regularly for security patches
 ```
 
-## 🔧 Source Code Configuration
+### User Configuration
+```yaml
+# User Settings
+container_default_user: "your_username"
+  # Description: Primary user account in container
+  # Type: String
+  # Required: Yes
+  # Note: Will be created with sudo privileges; use your preferred username
 
-### File: `source-code-variables.yml`
+container_default_user_group: "plex"
+  # Description: Primary group for service user
+  # Type: String
+  # Required: Yes
+  # Example: "plex", "qbittorrent", "openvpn"
+
+container_default_user_home_path: "/var/lib/plex"
+  # Description: Home directory for service user
+  # Type: String (absolute path)
+  # Required: Yes
+  # Common patterns: "/var/lib/servicename"
+```
+
+## 🎯 Service-Specific Configurations
+
+### Plex Media Server
+
+**File**: `containers/plex-variables.yml`
 
 ```yaml
-# Source Code Paths (Auto-generated)
-terraform_dir: /absolute/path/to/terraform
-  # Description: Absolute path to Terraform directory
-  # Type: String (absolute path)
-  # Auto-generated: Yes
-  # Used by: Ansible playbooks
+# Plex-specific settings (inherits common container settings)
+container_id: 111
+container_type: "plex"
+container_hostname: "plex.local"
+container_memory: 4096                # 4GB for smooth operation
+container_cores: 2                    # 2+ cores for transcoding
+container_storage_size: 8             # 8GB for OS and Plex app
 
-ansible_dir: /absolute/path/to/ansible
-  # Description: Absolute path to Ansible directory
-  # Type: String (absolute path)
-  # Auto-generated: Yes
-  # Used by: Ansible playbooks
+# Plex user configuration
+container_default_user_group: "plex"
+container_default_user_home_path: "/var/lib/plex"
 
-variable_templates_dir: /absolute/path/to/templates
-  # Description: Absolute path to template directory
-  # Type: String (absolute path)
-  # Auto-generated: Yes
-  # Used by: Template generation
+# Network (IP will be proxmox_network_subnet.container_id)
+# Result: 192.168.1.114 if subnet is "192.168.1"
 ```
+
+**Post-deployment access**: `https://192.168.1.114:8007`
+
+### qBittorrent (Torrents)
+
+**File**: `containers/torrents-variables.yml`
+
+```yaml
+# qBittorrent-specific settings
+container_id: 112
+container_type: "torrents"
+container_hostname: "torrents.local"
+container_memory: 4096                # 4GB for download handling
+container_cores: 2                    # 2 cores sufficient
+container_storage_size: 8             # 8GB for OS and app
+
+# qBittorrent user configuration
+container_default_user_group: "qbittorrent"
+container_default_user_home_path: "/var/lib/qbittorrent"
+```
+
+**Post-deployment access**: `http://192.168.1.112:8080`
+**Default credentials**: `admin` / `adminadmin` (change immediately)
+
+### OpenVPN Server
+
+**File**: `containers/openvpn-variables.yml`
+
+```yaml
+# OpenVPN-specific settings
+container_id: 113
+container_type: "openvpn"
+container_hostname: "openvpn.local"
+container_memory: 1024                # 1GB sufficient for VPN
+container_cores: 1                    # 1 core sufficient
+container_storage_size: 4             # 4GB sufficient
+
+# OpenVPN user configuration
+container_default_user_group: "openvpn"
+container_default_user_home_path: "/etc/openvpn"
+```
+
+**Service port**: 1194/UDP
+**Management**: SSH into container for client certificate generation
+
+### Proxmox Backup Server
+
+**File**: `containers/proxmox-backup-variables.yml`
+
+```yaml
+# Proxmox Backup Server settings
+container_id: 114
+container_type: "proxmox-backup"
+container_hostname: "backup.local"
+container_memory: 2048                # 2GB for backup operations
+container_cores: 2                    # 2 cores for compression
+container_storage_size: 8             # 8GB for OS and app
+
+# Backup server user configuration
+container_default_user_group: "backup"
+container_default_user_home_path: "/var/lib/proxmox-backup"
+```
+
+**Post-deployment access**: `https://192.168.1.114:8007`
+
+## 🖥️ Virtual Machine Configuration
+
+### TrueNAS Storage Server
+
+**File**: `vms/trueNAS-variables.yml`
+
+```yaml
+# TrueNAS VM Configuration
+vm_id: 200
+vm_type: "truenas"
+vm_name: "TrueNAS-Storage"
+vm_description: "TrueNAS SCALE storage server"
+
+# Resource allocation
+vm_memory: 8192                       # 8GB minimum for TrueNAS
+vm_cores: 4                           # 4 cores for storage operations
+vm_sockets: 1
+vm_numa: false
+
+# Storage configuration
+vm_disk_size: 32                      # 32GB for TrueNAS OS
+vm_disk_storage: "local-lvm"
+vm_disk_format: "qcow2"
+
+# Network configuration
+vm_network_bridge: "vmbr0"
+vm_network_model: "virtio"
+
+# ISO configuration
+vm_iso_storage: "local"
+vm_iso_file: "TrueNAS-SCALE-25.04.1.iso"
+```
+
+**Post-deployment**: Configure storage pools and shares via web interface
+
+### Home Assistant
+
+**File**: `vms/hass-variables.yml`
+
+```yaml
+# Home Assistant VM Configuration
+vm_id: 201
+vm_type: "hass"
+vm_name: "HomeAssistant"
+vm_description: "Home Assistant OS virtual machine"
+
+# Resource allocation
+vm_memory: 4096                       # 4GB for Home Assistant
+vm_cores: 2                           # 2 cores sufficient
+vm_sockets: 1
+
+# Storage configuration
+vm_disk_size: 32                      # 32GB for HAOS and data
+vm_disk_storage: "local-lvm"
+vm_disk_format: "qcow2"
+
+# Network configuration
+vm_network_bridge: "vmbr0"
+vm_network_model: "virtio"
+
+# HAOS image configuration
+vm_iso_storage: "local"
+vm_iso_file: "haos_ova-16.0.qcow2"
+```
+
+**Post-deployment access**: `http://192.168.1.201:8123`
 
 ## 🔐 Security Configuration
 
-### File: `security/user-account.yml`
+### User Account Settings
+
+**File**: `security/user-account.yml`
 
 ```yaml
-# User Account Configuration
-default_user: "root"
-  # Description: Default user for container operations
+# Security user configuration
+security_user_name: "ansible"
+  # Description: Dedicated user for automation
   # Type: String
   # Required: Yes
-  # Common values: "root", "ubuntu", "debian"
+  # Note: Created on Proxmox host for SSH access
 
-ssh_key_type: "rsa"
-  # Description: SSH key type for authentication
+security_user_groups:
+  - "sudo"
+  - "adm"
+  # Description: Groups for security user
+  # Type: List
+  # Required: Yes
+  # Note: sudo group provides administrative access
+
+security_user_shell: "/bin/bash"
+  # Description: Default shell for security user
   # Type: String
   # Required: Yes
-  # Options: "rsa", "ed25519", "ecdsa"
-  # Recommended: "ed25519" or "rsa"
+  # Common values: "/bin/bash", "/bin/zsh"
 
-ssh_key_bits: 2048
-  # Description: SSH key strength in bits
+# SSH key configuration
+security_ssh_key_type: "ed25519"
+  # Description: SSH key algorithm
+  # Type: String
+  # Required: Yes
+  # Recommended: "ed25519" (most secure)
+  # Alternative: "rsa" (if ed25519 not supported)
+
+security_ssh_key_bits: 4096
+  # Description: Key size in bits (for RSA keys)
   # Type: Integer
-  # Required: Yes (for RSA keys)
-  # Minimum: 2048 (for RSA)
-  # Recommended: 4096 (for RSA)
+  # Required: Only for RSA keys
+  # Minimum: 2048, Recommended: 4096
 ```
 
 ## 🎛️ Ansible Requirements
 
-### File: `requirements.yml`
+**File**: `requirements.yml`
 
 ```yaml
 # Ansible Collections
 collections:
   - name: community.general
-    version: ">=7.0.0"
-    # Description: General-purpose Ansible modules
-    # Required: Yes
-    # Used for: Various utility tasks
+    version: ">=6.0.0"
+    # Description: General Ansible modules
+    # Required for: File operations, service management
 
   - name: ansible.posix
     version: ">=1.4.0"
-    # Description: POSIX-specific modules
-    # Required: Yes
-    # Used for: File operations, system tasks
+    # Description: POSIX system modules
+    # Required for: User management, permissions
 
-# Python Requirements
-python_requirements:
-  - requests>=2.25.0
-    # Description: HTTP library for API calls
-    # Required: Yes
-    # Used for: Proxmox API communication
+  - name: community.crypto
+    version: ">=2.10.0"
+    # Description: Cryptographic operations
+    # Required for: SSL certificate generation
 
-  - jinja2>=3.0.0
-    # Description: Template engine
-    # Required: Yes
-    # Used for: Configuration file generation
+  - name: kubernetes.core
+    version: ">=2.4.0"
+    # Description: Kubernetes management (optional)
+    # Required for: Future k8s integration
 ```
 
 ## 📊 Template Configuration
 
+The system uses Jinja2 templates to generate Terraform configuration files automatically. These templates are processed by Ansible and should not be manually edited.
+
 ### Infrastructure Template: `proxmox-infrastructure.tfvars.j2`
 
 ```terraform
-# Proxmox Infrastructure Configuration
-# This file is generated from Ansible configuration
-# Generated on {{ ansible_date_time.iso8601 }}
+# Auto-generated Terraform configuration
+# Source: proxmox-infrastructure.yml
+# Generated: {{ ansible_date_time.iso8601 }}
 
 # Proxmox API Configuration
 proxmox_api_url = "https://{{ proxmox_server_ip }}:{{ proxmox_server_port }}/api2/json"
-  # Generated from: proxmox_server_ip, proxmox_server_port
-  # Purpose: Terraform provider endpoint
-
 proxmox_api_token_id = "{{ proxmox_api_token_id }}"
-  # Generated from: proxmox_api_token_id
-  # Purpose: API authentication
-
 proxmox_api_token_secret = "{{ proxmox_api_token_secret }}"
-  # Generated from: proxmox_api_token_secret
-  # Purpose: API authentication secret
-
 proxmox_node = "{{ proxmox_node }}"
-  # Generated from: proxmox_node
-  # Purpose: Target Proxmox node
 
 # Network Configuration
 network_subnet = "{{ proxmox_network_subnet }}"
-  # Generated from: proxmox_network_subnet
-  # Purpose: Container network base
-
 network_netmask = "{{ proxmox_network_netmask }}"
-  # Generated from: proxmox_network_netmask
-  # Purpose: Network mask
-
 network_gateway = "{{ proxmox_network_gateway }}"
-  # Generated from: proxmox_network_gateway
-  # Purpose: Default gateway
+
+# Storage Configuration
+storage_main = "{{ proxmox_storage_main }}"
+storage_node = "{{ proxmox_storage_node }}"
 ```
 
 ### Container Template: `container-config.tfvars.j2`
 
 ```terraform
-# {{ container_type | title }} Container Configuration
-# Generated by Ansible on {{ ansible_date_time.iso8601 }}
-# This file contains settings specific to the {{ container_type }} container
+# Auto-generated container configuration
+# Container: {{ container_type }}
+# Generated: {{ ansible_date_time.iso8601 }}
 
 # Container Identity
-container_id          = {{ container_id }}
-  # Generated from: container_id
-  # Purpose: Unique container identifier
-
-container_hostname    = "{{ container_hostname }}"
-  # Generated from: container_hostname
-  # Purpose: Container network name
-
+container_id = {{ container_id }}
+container_hostname = "{{ container_hostname }}"
 container_description = "{{ container_description }}"
-  # Generated from: container_description
-  # Purpose: Human-readable description
-
-container_template    = "{{ container_template }}"
-  # Generated from: container_template
-  # Purpose: OS template selection
-
-# Container Configuration
-container_unprivileged = {{ container_unprivileged | lower }}
-  # Generated from: container_unprivileged
-  # Purpose: Security mode
-
-container_onboot      = {{ container_onboot | lower }}
-  # Generated from: container_onboot
-  # Purpose: Auto-start behavior
-
-container_start       = {{ container_start | lower }}
-  # Generated from: container_start
-  # Purpose: Initial start state
-
-container_storage     = "{{ container_storage }}"
-  # Generated from: container_storage
-  # Purpose: Storage backend
-
-container_storage_size = "{{ container_storage_size }}"
-  # Generated from: container_storage_size
-  # Purpose: Storage allocation
 
 # Resource Allocation
 container_memory = {{ container_memory }}
-  # Generated from: container_memory
-  # Purpose: Memory allocation
+container_cores = {{ container_cores }}
+container_storage_size = {{ container_storage_size }}
 
-container_cores  = {{ container_cores }}
-  # Generated from: container_cores
-  # Purpose: CPU allocation
+# Container Settings
+container_unprivileged = {{ container_unprivileged | lower }}
+container_onboot = {{ container_onboot | lower }}
+container_start = {{ container_start | lower }}
+
+# Network Configuration
+container_ip = "{{ proxmox_network_subnet }}.{{ container_id }}"
+container_gateway = "{{ proxmox_network_gateway }}"
 ```
 
 ## 📝 Configuration Examples
 
-### Example 1: Basic Plex Setup
+### Example 1: Basic Home Setup
 ```yaml
 # Infrastructure
 proxmox_server_ip: "192.168.1.100"
-proxmox_node: "pve-node1"
+proxmox_node: "home-server"
 proxmox_network_subnet: "192.168.1"
 proxmox_network_gateway: "192.168.1.1"
 
-# Container
+# Plex Container (basic)
 container_id: 100
-container_hostname: "plex.local"
-container_memory: 4096
+container_hostname: "plex.home"
+container_memory: 2048                # 2GB for basic transcoding
 container_cores: 2
-container_storage_size: 20
+container_storage_size: 8
 ```
 
-### Example 2: High-Performance Setup
+### Example 2: High-Performance Media Server
 ```yaml
 # Infrastructure
 proxmox_server_ip: "10.0.1.10"
-proxmox_node: "pve-cluster"
+proxmox_node: "media-cluster"
 proxmox_network_subnet: "10.0.1"
 
-# Container
+# Plex Container (high-performance)
 container_id: 200
-container_hostname: "plex-4k.local"
-container_memory: 8192
-container_cores: 4
-container_storage_size: 50
-container_storage: "local-zfs"
+container_hostname: "plex-4k.lab"
+container_memory: 8192                # 8GB for 4K transcoding
+container_cores: 4                    # 4 cores for multiple streams
+container_storage_size: 16            # 16GB for larger cache
 ```
 
 ### Example 3: Development Environment
@@ -437,93 +604,187 @@ proxmox_server_ip: "192.168.56.10"
 proxmox_node: "dev-proxmox"
 proxmox_network_subnet: "192.168.56"
 
-# Container
+# Container (development)
 container_id: 150
-container_hostname: "plex-dev.local"
+container_hostname: "dev-server.local"
 container_memory: 2048
 container_cores: 1
 container_storage_size: 10
-container_onboot: false
-container_start: false
+container_onboot: false               # Don't auto-start dev containers
+container_start: false                # Manual start only
 ```
 
 ## 🔧 Configuration Validation
 
 ### Required Validations
 
-1. **Network Consistency**:
-   - `proxmox_server_ip` must be in same network as containers
-   - `container_id` must be unique
-   - Network range must not conflict with existing services
+Before running the deployment, ensure:
 
-2. **Resource Limits**:
-   - `container_memory` must not exceed host memory
-   - `container_cores` must not exceed host CPU cores
-   - `container_storage_size` must fit in available storage
-
-3. **API Token**:
-   - Token must exist in Proxmox
-   - Token must have required permissions
-   - Token secret must be kept secure
+1. **Unique container IDs**: No duplicate container_id values
+2. **Valid IP addresses**: Proper format for all IP settings
+3. **Sufficient resources**: Memory and storage within host limits
+4. **Network compatibility**: Subnet matches your network
+5. **API token validity**: Token exists and has proper permissions
 
 ### Validation Script
+
 ```bash
 #!/bin/bash
-# Basic configuration validation
+# config-validator.sh - Basic configuration validation
+
+config_errors=0
 
 # Check required files exist
-config_files=(
+required_files=(
     "proxmox-infrastructure.yml"
     "containers/plex-variables.yml"
 )
 
-for file in "${config_files[@]}"; do
+for file in "${required_files[@]}"; do
     if [[ ! -f "ansible/variables/$file" ]]; then
-        echo "Error: Missing configuration file: $file"
-        exit 1
+        echo "ERROR: Missing configuration file: $file"
+        ((config_errors++))
     fi
 done
+
+# Check for duplicate container IDs
+echo "Checking for duplicate container IDs..."
+container_ids=$(grep -h "container_id:" ansible/variables/containers/*.yml | awk '{print $2}' | sort)
+duplicate_ids=$(echo "$container_ids" | uniq -d)
+
+if [[ -n "$duplicate_ids" ]]; then
+    echo "ERROR: Duplicate container IDs found: $duplicate_ids"
+    ((config_errors++))
+fi
 
 # Check API token format
 token_id=$(grep -oP 'proxmox_api_token_id: "\K[^"]*' ansible/variables/proxmox-infrastructure.yml)
 if [[ ! "$token_id" =~ ^[^@]+@[^!]+![^[:space:]]+$ ]]; then
-    echo "Error: Invalid API token format"
-    exit 1
+    echo "ERROR: Invalid API token format: $token_id"
+    echo "Expected format: user@realm!tokenname"
+    ((config_errors++))
 fi
 
-echo "Configuration validation passed"
+# Check network subnet format
+subnet=$(grep -oP 'proxmox_network_subnet: "\K[^"]*' ansible/variables/proxmox-infrastructure.yml)
+if [[ ! "$subnet" =~ ^[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}$ ]]; then
+    echo "ERROR: Invalid network subnet format: $subnet"
+    echo "Expected format: 192.168.1 (without CIDR)"
+    ((config_errors++))
+fi
+
+# Summary
+if [[ $config_errors -eq 0 ]]; then
+    echo "✓ Configuration validation passed"
+    exit 0
+else
+    echo "✗ Configuration validation failed with $config_errors errors"
+    exit 1
+fi
+```
+
+### Running Validation
+
+```bash
+# Make script executable
+chmod +x config-validator.sh
+
+# Run validation
+./config-validator.sh
 ```
 
 ## 🔄 Configuration Updates
 
 ### Updating Infrastructure Settings
-```bash
-# 1. Edit configuration
-nano proxmox/ansible/variables/proxmox-infrastructure.yml
 
-# 2. Regenerate Terraform configuration
-cd proxmox/
-./convert-config.sh infrastructure
+1. **Edit configuration**:
+   ```bash
+   nano proxmox/ansible/variables/proxmox-infrastructure.yml
+   ```
 
-# 3. Apply changes
-cd terraform/
-terraform plan -var-file="variables/proxmox-infrastructure.tfvars"
-terraform apply -var-file="variables/proxmox-infrastructure.tfvars"
-```
+2. **Regenerate Terraform configuration**:
+   ```bash
+   cd proxmox/
+   ansible-playbook ansible/playbooks/generate-terraform-config.yml
+   ```
+
+3. **Apply changes**:
+   ```bash
+   cd terraform/
+   terraform plan -var-file="variables/proxmox-infrastructure.tfvars"
+   terraform apply -var-file="variables/proxmox-infrastructure.tfvars"
+   ```
 
 ### Updating Container Settings
-```bash
-# 1. Edit container configuration
-nano proxmox/ansible/variables/containers/plex-variables.yml
 
-# 2. Regenerate container configuration
-cd proxmox/
-./convert-config.sh container plex
+1. **Edit container configuration**:
+   ```bash
+   nano proxmox/ansible/variables/containers/plex-variables.yml
+   ```
 
-# 3. Apply changes
-cd terraform/
-terraform plan -var-file="variables/containers/plex.tfvars"
-terraform apply -var-file="variables/containers/plex.tfvars"
-```
+2. **Update specific container**:
+   ```bash
+   ansible-playbook ansible/playbooks/containers/install-container.yml \
+     -e "@ansible/variables/containers/plex-variables.yml"
+   ```
 
-This configuration reference provides complete documentation for all available settings and their usage in the HomeLab infrastructure system.
+3. **Reconfigure service** (if needed):
+   ```bash
+   ansible-playbook ansible/playbooks/containers/plex-setup.yml \
+     -e "@ansible/variables/containers/plex-variables.yml"
+   ```
+
+### Adding New Containers
+
+1. **Create configuration file**:
+   ```bash
+   cp ansible/variables/containers/plex-variables.yml \
+      ansible/variables/containers/newservice-variables.yml
+   ```
+
+2. **Edit configuration**:
+   ```bash
+   nano ansible/variables/containers/newservice-variables.yml
+   ```
+
+3. **Update deployment script** (optional):
+   ```bash
+   nano configure-proxmox.yml
+   ```
+   ```yaml
+   deployNewServiceContainer: yes
+   ```
+
+4. **Create setup playbook** (if needed):
+   ```bash
+   cp ansible/playbooks/containers/plex-setup.yml \
+      ansible/playbooks/containers/newservice-setup.yml
+   ```
+
+## 📖 Configuration Best Practices
+
+### Security
+- **Never commit API tokens** to version control
+- **Use unique container IDs** across all environments
+- **Enable unprivileged containers** for security
+- **Regular token rotation** for API access
+
+### Resource Management
+- **Monitor resource usage** and adjust allocations
+- **Plan for growth** when sizing storage
+- **Balance CPU allocation** across containers
+- **Reserve resources** for the Proxmox host
+
+### Network Planning
+- **Document IP assignments** for easy reference
+- **Plan subnet ranges** for future expansion
+- **Consider VLAN separation** for security
+- **Reserve IPs** for infrastructure services
+
+### Maintenance
+- **Regular configuration backups** using git
+- **Test changes** in development environment
+- **Document customizations** for team members
+- **Version control** all configuration changes
+
+This configuration reference provides complete documentation for all available settings and their usage in the HomeLab infrastructure system. Use it as your primary reference when customizing the system for your specific needs.

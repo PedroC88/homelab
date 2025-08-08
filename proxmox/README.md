@@ -1,58 +1,49 @@
-# Proxmox Infrastructure Management
+# Proxmox Infrastructure Management 🏗️
 
-This directory contains the complete infrastructure automation suite for managing Proxmox VE environments, including LXC containers and related services.
+This directory contains the core infrastructure management components for the HomeLab system. It provides automated deployment and configuration of Proxmox VE containers and virtual machines using a hybrid Ansible + Terraform approach.
 
-## 🎯 Overview
+## 🎯 Purpose and Goals
 
-The Proxmox infrastructure management system provides:
-- **Automated SSL certificate and SSH key management** with robust error handling
-- **Hybrid Ansible + Terraform deployment pipeline** with proper sequencing
-- **Container lifecycle management** with idmap configuration and permission fixes
-- **Service-specific configuration** (Plex, Torrents, etc.)
-- **Infrastructure as Code best practices** with state management
+The Proxmox infrastructure management system enables:
 
-## ✨ Recent Improvements
-
-### SSL Certificate Management
-- **Fixed SSH parameter handling**: Resolved variable expansion issues in SSL installation
-- **Conditional SSH key usage**: Proper handling when SSH keys are optional
-- **Error resilience**: Better error handling and rollback mechanisms
-
-### Container Management
-- **Idmap configuration**: Automatic user namespace mapping for unprivileged containers
-- **Permission fixes**: Filesystem ownership correction after idmap changes
-- **Start sequence control**: Containers created stopped for configuration, then started conditionally
-- **Conflict resolution**: Prevents duplicate idmap entries and permission mismatches
-
-### Infrastructure Automation
-- **Enhanced error handling**: Graceful failure recovery in all deployment stages
-- **Variable validation**: Better checking of required API tokens and paths
-- **Debug capabilities**: Improved logging and troubleshooting information
+- **Automated Container Deployment**: Deploy LXC containers with consistent configuration
+- **Service Configuration**: Install and configure applications (Plex, qBittorrent, etc.)
+- **Security Hardening**: Implement user namespace mapping and proper permissions
+- **Infrastructure as Code**: Version-controlled, reproducible deployments
+- **Hybrid Automation**: Combine Ansible's flexibility with Terraform's state management
 
 ## 📁 Directory Structure
 
 ```
 proxmox/
-├── configure-proxmox.sh          # Main deployment script
-├── convert-config.sh             # Configuration conversion utility
-├── load-helper-functions.sh      # Helper functions and utilities
-├── ansible/                      # Ansible configuration management
-│   ├── inventories/              # Ansible inventory files
-│   ├── playbooks/                # Automation playbooks
-│   │   ├── containers/           # Container-specific playbooks
-│   │   └── *.yml                 # General playbooks
-│   └── variables/                # Configuration variables
-│       ├── containers/           # Container configurations
-│       ├── security/             # Security settings
-│       └── templates/            # Jinja2 templates
-├── terraform/                    # Terraform infrastructure code
-│   ├── main.tf                   # Provider configuration
-│   ├── variables.tf              # Variable definitions
-│   ├── containers.tf             # Container resources
-│   └── variables/                # Generated .tfvars files
-└── tmp/                          # Temporary files
-    ├── ssh_keys/                 # SSH key storage
-    └── ssl_certs/                # SSL certificate storage
+├── configure-proxmox.sh              # Main deployment script
+├── configure-proxmox.yml             # Deployment configuration
+├── load-helper-functions.sh          # Shared utility functions
+├── ansible/                          # Ansible configuration management
+│   ├── ansible.cfg                   # Ansible configuration
+│   ├── inventories/                  # Host and group definitions
+│   │   ├── inventory-root.ini         # Main inventory file
+│   │   └── containers/               # Container-specific inventories
+│   ├── playbooks/                    # Automation playbooks
+│   │   ├── containers/               # Container deployment and setup
+│   │   ├── proxmox/                  # Proxmox server configuration
+│   │   └── vms/                      # Virtual machine playbooks
+│   └── variables/                    # Configuration variables
+│       ├── proxmox-infrastructure.yml # Core infrastructure config
+│       ├── containers/               # Container configurations
+│       ├── vms/                      # VM configurations
+│       ├── security/                 # Security settings
+│       └── templates/                # Jinja2 templates
+├── terraform/                        # Infrastructure provisioning
+│   ├── containers/                   # Container Terraform modules
+│   │   ├── main.tf                   # Provider configuration
+│   │   ├── variables.tf              # Variable definitions
+│   │   ├── container.tf              # Container resource definition
+│   │   └── instances/               # Per-service deployments
+│   └── vms/                          # Virtual machine modules
+└── tmp/                             # Temporary files (auto-generated)
+    ├── ssl_certs/                    # Generated SSL certificates
+    └── ssh_keys/                     # Generated SSH keys
 ```
 
 ## 🚀 Quick Start
@@ -63,15 +54,16 @@ proxmox/
 - Network connectivity to Proxmox server
 - Sudo privileges on workstation
 
-### Configuration
-1. **Edit infrastructure settings**:
+### Basic Usage
+
+1. **Configure infrastructure settings**:
    ```bash
    nano ansible/variables/proxmox-infrastructure.yml
    ```
 
-2. **Configure container settings**:
+2. **Choose what to deploy**:
    ```bash
-   nano ansible/variables/containers/plex-variables.yml
+   nano configure-proxmox.yml
    ```
 
 3. **Run deployment**:
@@ -82,156 +74,149 @@ proxmox/
 ## 🔧 Core Components
 
 ### Main Deployment Script
+
 **File**: `configure-proxmox.sh`
 
-The primary automation script that orchestrates:
+The primary automation script that orchestrates the entire deployment process:
+
+**Key Functions**:
 - System updates (optional)
 - SSL certificate generation and installation
 - SSH key generation and deployment
-- Ansible installation
-- Container deployment via Ansible/Terraform
-- Service configuration
+- Ansible installation and configuration
+- Infrastructure configuration
+- Container deployment via Terraform
+- Service-specific configuration
 
 **Usage**:
 ```bash
 ./configure-proxmox.sh
 ```
 
-The script provides interactive prompts for:
-- System update confirmation
-- SSL certificate generation
-- SSH key generation
-- Ansible installation
+The script reads configuration from `configure-proxmox.yml` to determine which components to deploy.
 
-### Configuration Conversion Utility
-**File**: `convert-config.sh`
+### Configuration Management (Ansible)
 
-Manual configuration conversion tool for:
-- Generating Terraform .tfvars from Ansible YAML
-- Converting infrastructure settings
-- Creating container-specific configurations
+**Directory**: `ansible/`
 
-**Usage**:
-```bash
-# Generate all configurations
-./convert-config.sh all
+Handles configuration management, template generation, and service setup:
 
-# Generate infrastructure only
-./convert-config.sh infrastructure
+#### Key Features:
+- **Dynamic configuration generation**: Jinja2 templates create Terraform configs
+- **Service installation**: Automated application setup and configuration
+- **Security management**: SSH keys, SSL certificates, user management
+- **Idempotent operations**: Safe to run multiple times
 
-# Generate specific container config
-./convert-config.sh container plex
-```
+#### Main Playbooks:
+- `playbooks/containers/install-container.yml`: Deploy container infrastructure
+- `playbooks/containers/plex-setup.yml`: Configure Plex Media Server
+- `playbooks/containers/torrents-setup.yml`: Configure qBittorrent
+- `playbooks/containers/openvpn-setup.yml`: Configure OpenVPN server
+- `playbooks/containers/proxmox-backup-setup.yml`: Configure Proxmox Backup Server
+
+### Infrastructure Provisioning (Terraform)
+
+**Directory**: `terraform/`
+
+Manages infrastructure state and resource provisioning:
+
+#### Key Features:
+- **Proxmox provider integration**: Direct API communication with Proxmox
+- **State management**: Track infrastructure changes and dependencies
+- **Resource isolation**: Separate instances for each service
+- **Rollback capabilities**: Terraform state enables safe rollbacks
+
+#### Resource Types:
+- **LXC Containers**: Unprivileged containers with proper security
+- **Virtual Machines**: Full VMs for complex services
+- **Network Configuration**: Bridge networking and IP assignment
+- **Storage Management**: Disk allocation and mount points
 
 ### Helper Functions
+
 **File**: `load-helper-functions.sh`
 
-Utility functions for:
-- System updates and package management
-- SSL certificate generation and installation with improved SSH parameter handling
-- SSH key generation and deployment
-- Color-coded output and logging
-- Enhanced error handling and validation
+Provides shared utility functions used across the system:
 
-**Key Functions**:
-- `update-system`: System update and upgrade
-- `generate-self-signed-ssl-certificate`: SSL certificate creation with CA chain
-- `install-self-signed-ssl-certificate`: Certificate deployment with conditional SSH key usage
-- `generate-ssh-key`: SSH key generation and installation
-- `validate-paths`: Configuration validation and prerequisite checking
-
-**Recent Improvements**:
-- **SSH parameter handling**: Fixed variable expansion issues when SSH keys are optional
-- **Conditional execution**: Proper handling of with/without SSH key scenarios
-- **Error resilience**: Better error handling and recovery mechanisms
-
-## 🔐 Security Features
-
-### SSL Certificate Management
-- **Self-signed certificates**: Generated for Proxmox web UI
-- **Automatic installation**: Deployed to Proxmox server
-- **Trust chain**: Root certificate for local trust
-- **Storage**: Certificates stored in `tmp/ssl_certs/`
-
-### SSH Key Management
-- **Passwordless authentication**: SSH keys for automation
-- **Automatic deployment**: Keys installed on Proxmox server
-- **Secure storage**: Keys stored in `tmp/ssh_keys/`
-- **Root access**: Keys provide root-level access for automation
-
-### API Security
-- **Token-based authentication**: No password storage
-- **Scoped permissions**: Tokens with minimal required access
-- **Encrypted communication**: HTTPS for all API calls
-- **Configuration isolation**: Sensitive data in variables files
+#### Key Functions:
+- `update-system()`: System package management
+- `generate-self-signed-root-ssl-certificate()`: SSL certificate generation
+- `generate-self-signed-ssl-certificate()`: Service-specific certificates
+- `generate-ssh-keys()`: SSH key generation and deployment
+- `install-ansible()`: Ansible installation and setup
+- `validate-paths()`: Directory structure validation
+- `install-container()`: Container deployment wrapper
 
 ## 🛠️ Deployment Process
 
 ### Automated Deployment Flow
-1. **Prerequisites Check**: Verify system requirements
-2. **Optional Updates**: Update system packages
-3. **SSL Setup**: Generate and install SSL certificates
-4. **SSH Setup**: Generate and deploy SSH keys
-5. **Ansible Installation**: Install Ansible if needed
-6. **Configuration Validation**: Verify API tokens and paths
-7. **Terraform Generation**: Create Terraform configs from templates
+
+The deployment follows a carefully orchestrated sequence:
+
+1. **Prerequisites Check**: Verify system requirements and dependencies
+2. **Optional Updates**: Update system packages if requested
+3. **SSL Setup**: Generate and install SSL certificates for Proxmox
+4. **SSH Setup**: Generate and deploy SSH keys for authentication
+5. **Ansible Installation**: Install Ansible and required collections
+6. **Infrastructure Validation**: Verify API access and paths
+7. **Configuration Generation**: Create Terraform configs from templates
 8. **Container Deployment**: Deploy containers via Terraform
-9. **Service Configuration**: Configure application-specific services
+9. **Service Configuration**: Install and configure applications
+10. **Health Verification**: Verify services are running correctly
 
 ### Manual Deployment Options
+
+#### Infrastructure Only
 ```bash
-# Infrastructure only
-ansible-playbook ansible/playbooks/generate-terraform-config.yml
+# Generate Terraform configuration without deployment
+ansible-playbook ansible/playbooks/generate-terraform-config.yml \
+  -e "@ansible/variables/proxmox-infrastructure.yml"
+```
 
-# Container only
-ansible-playbook ansible/playbooks/containers/install-container.yml
+#### Container Deployment Only
+```bash
+# Deploy container without service configuration
+ansible-playbook ansible/playbooks/containers/install-container.yml \
+  -e "@ansible/variables/containers/plex-variables.yml"
+```
 
-# Service configuration only
-ansible-playbook ansible/playbooks/containers/plex-setup.yml
+#### Service Configuration Only
+```bash
+# Configure service in existing container
+ansible-playbook ansible/playbooks/containers/plex-setup.yml \
+  -e "@ansible/variables/containers/plex-variables.yml"
 ```
 
 ## 📊 Container Management
 
-### Supported Containers
-- **Plex Media Server**: Media streaming platform with automated setup
-- **Torrents**: qBittorrent-nox with SSH configuration and service management
-- **OpenVPN**: VPN client container with gateway routing and ProtonVPN support
-- **Extensible framework**: Supports additional container types
+### Supported Services
 
-### Container Features
-- **Resource allocation**: CPU, memory, and storage limits
-- **Network configuration**: Static IP assignment with proper gateway configuration
-- **Security**: Unprivileged containers with user namespace mapping (idmap)
-- **Lifecycle management**: Start/stop/restart automation with proper sequencing
-- **Template management**: Automatic Ubuntu template download
-- **Permission management**: Filesystem ownership correction for idmap configurations
-
-### Container Deployment Process
-1. **Creation**: Container created in stopped state
-2. **Idmap Configuration**: User namespace mapping configured for security
-3. **Permission Fixing**: Filesystem ownership corrected for new mapping
-4. **Optional Start**: Container started only if configured to do so
-5. **SSH Setup**: Automated SSH server installation and key deployment
-6. **Service Configuration**: Application-specific setup (Plex, qBittorrent, OpenVPN, etc.)
-
-### Idmap Configuration
-Containers use user namespace mapping for security isolation:
-- **Range**: Each container gets unique 65536 UID/GID range
-- **Pattern**: Container ID followed by 00000 (e.g., ID 113 → 11300000-11365535)
-- **Benefits**: Prevents container breakout and improves security
-- **Automatic**: Terraform handles idmap setup and filesystem permission fixes
+| Service | Container ID | Ports | Description |
+|---------|-------------|--------|-------------|
+| **Plex** | 111 | 32400 | Media server with transcoding |
+| **qBittorrent** | 112 | 8080 | Torrent client with web UI |
+| **OpenVPN** | 113 | 1194/UDP | VPN server with client management |
+| **Proxmox Backup** | 114 | 8007 | Backup server integration |
 
 ### Adding New Containers
+
+To add support for a new service:
+
 1. **Create variables file**:
    ```bash
    cp ansible/variables/containers/plex-variables.yml \
       ansible/variables/containers/newapp-variables.yml
    ```
 
-2. **Create setup playbook**:
+2. **Edit configuration**:
    ```bash
-   cp ansible/playbooks/containers/plex-setup.yml \
-      ansible/playbooks/containers/newapp-setup.yml
+   nano ansible/variables/containers/newapp-variables.yml
+   ```
+   ```yaml
+   container_id: 115                    # Choose unique ID
+   container_type: "newapp"             # Service identifier
+   container_hostname: "newapp.local"   # Container hostname
+   # ... other settings
    ```
 
 3. **Create setup playbook**:
@@ -240,170 +225,261 @@ Containers use user namespace mapping for security isolation:
       ansible/playbooks/containers/newapp-setup.yml
    ```
 
-4. **Create container inventory** (if needed):
+4. **Create inventory** (if needed):
    ```bash
    cp ansible/inventories/containers/plex-inventory.ini \
       ansible/inventories/containers/newapp-inventory.ini
    ```
 
-5. **Update main script**:
-   Add container deployment to `configure-proxmox.sh`
+5. **Update deployment configuration**:
+   ```bash
+   nano configure-proxmox.yml
+   ```
+   ```yaml
+   deployNewAppContainer: yes
+   ```
+
+6. **Update main script** (optional):
+   Add deployment logic to `configure-proxmox.sh` or use manual deployment
+
+### Container Lifecycle Management
+
+#### Start/Stop Containers
+```bash
+# Start container
+ssh -i tmp/ssh_keys/proxmox root@proxmox-ip "pct start 111"
+
+# Stop container
+ssh -i tmp/ssh_keys/proxmox root@proxmox-ip "pct stop 111"
+
+# Check status
+ssh -i tmp/ssh_keys/proxmox root@proxmox-ip "pct list"
+```
+
+#### Container Maintenance
+```bash
+# Update packages in container
+ssh -i tmp/ssh_keys/proxmox root@proxmox-ip "pct exec 111 -- apt update && apt upgrade -y"
+
+# Access container console
+ssh -i tmp/ssh_keys/proxmox root@proxmox-ip "pct enter 111"
+
+# Check container logs
+ssh -i tmp/ssh_keys/proxmox root@proxmox-ip "pct exec 111 -- journalctl -f"
+```
 
 ## 🔄 Configuration Management
 
 ### Variable Hierarchy
-1. **Infrastructure variables**: Global Proxmox settings
-2. **Container variables**: Container-specific settings
-3. **Security variables**: Authentication and certificates
-4. **Source variables**: File paths and directories
+
+Configuration follows a hierarchical structure:
+
+1. **Infrastructure variables**: Global Proxmox and network settings
+2. **Container variables**: Container-specific resource and network settings
+3. **Security variables**: Authentication, certificates, and SSH keys
+4. **Source variables**: File paths and directories (auto-generated)
 
 ### Template System
-- **Jinja2 templates**: Dynamic configuration generation
-- **Infrastructure template**: Proxmox API and network settings
-- **Container template**: Container-specific configurations
-- **Automatic generation**: Templates processed by Ansible
 
-### Configuration Files
-```yaml
-# Infrastructure settings
-proxmox_server_ip: "192.168.4.99"
-proxmox_api_token_id: "root@pam!ansible"
-proxmox_network_subnet: "192.168.4"
+The system uses Jinja2 templates to generate Terraform configuration:
 
-# Container settings
-container_id: 100
-container_hostname: "plex.local"
-container_memory: 4096
-container_cores: 2
-```
+- **Infrastructure template**: `variables/templates/proxmox-infrastructure.tfvars.j2`
+- **Container template**: `variables/templates/container-config.tfvars.j2`
+- **Automatic generation**: Templates are processed by Ansible during deployment
 
-## 🐛 Troubleshooting
+### Configuration Validation
 
-### Common Issues
+#### Built-in Validation
+- **Syntax checking**: YAML syntax validation
+- **Required fields**: Ensures all required variables are present
+- **Unique constraints**: Prevents duplicate container IDs
+- **Network validation**: Verifies IP ranges and network configuration
 
-1. **API Token Invalid**:
-   ```bash
-   # Test API token
-   curl -k -H "Authorization: PVEAPIToken=root@pam!ansible=token-secret" \
-     https://192.168.4.99:8006/api2/json/version
-   ```
-
-2. **Network Connectivity**:
-   ```bash
-   # Test Proxmox connectivity
-   curl -k -s --max-time 10 "https://192.168.4.99:8006"
-   ```
-
-3. **SSH Key Issues**:
-   ```bash
-   # Test SSH connection
-   ssh -i tmp/ssh_keys/proxmox root@192.168.4.99
-   ```
-
-4. **Container Permission Issues** (after idmap changes):
-   ```bash
-   # Stop container
-   pct stop 113
-
-   # Fix filesystem ownership (run on Proxmox host)
-   chown -R 11300000:11300000 /var/lib/lxc/113/rootfs/
-
-   # Start container
-   pct start 113
-   ```
-
-5. **SSL Certificate Installation Errors**:
-   ```bash
-   # Check SSH parameter usage
-   # Error: "ssh: invalid option"
-   # Solution: Recent fixes handle optional SSH keys properly
-   ```
-
-7. **Container specialization errors**:
-   ```bash
-   # Check container-specific service status
-   pct exec 113 -- systemctl status plexmediaserver
-   pct exec 113 -- systemctl status qbittorrent-nox
-   pct exec 113 -- systemctl status openvpn@protonvpn
-   pct exec 113 -- systemctl status openvpn-gateway
-   ```
-
-8. **VPN-specific issues**:
-   ```bash
-   # Check TUN device access
-   pct exec 113 -- ls -la /dev/net/tun
-   
-   # Check VPN connection
-   pct exec 113 -- curl ipinfo.io
-   
-   # Check VPN gateway status
-   pct exec 113 -- ip route show
-   ```
-
-### Debug Mode
+#### Manual Validation
 ```bash
-# Enable verbose output
-export ANSIBLE_VERBOSITY=3
-./configure-proxmox.sh
+# Check configuration syntax
+ansible-playbook --syntax-check ansible/playbooks/containers/install-container.yml
 
-# Check generated files
-cat terraform/variables/proxmox-infrastructure.tfvars
-cat terraform/variables/containers/plex.tfvars
-```
+# Validate Terraform configuration
+cd terraform/containers/instances/plex/
+terraform validate
 
-### Log Analysis
-```bash
-# View Ansible logs
-journalctl -u ansible
-
-# View Terraform logs
-export TF_LOG=DEBUG
-cd terraform && terraform plan
+# Test API connectivity
+curl -k -H "Authorization: PVEAPIToken=root@pam!ansible=YOUR-TOKEN" \
+  https://proxmox-ip:8006/api2/json/version
 ```
 
 ## 📈 Advanced Usage
 
 ### Custom Configurations
+
+#### Override Variables
 ```bash
-# Override default variables
+# Deploy with custom settings
 ansible-playbook ansible/playbooks/containers/install-container.yml \
-  -e "container_id=101" \
-  -e "container_hostname=custom.local"
+  -e "@ansible/variables/containers/plex-variables.yml" \
+  -e "container_memory=8192" \
+  -e "container_cores=4"
+```
+
+#### Environment-Specific Configs
+```bash
+# Use different variable files for different environments
+ansible-playbook ansible/playbooks/containers/install-container.yml \
+  -e "@ansible/variables/environments/production/plex-variables.yml"
 ```
 
 ### Selective Deployment
-```bash
-# Deploy infrastructure only
-./convert-config.sh infrastructure
 
-# Deploy specific container
+#### Deploy Infrastructure Only
+```bash
+# Generate configuration files without deployment
+./configure-proxmox.sh
+# Stop after configuration generation
+```
+
+#### Deploy Specific Services
+```bash
+# Deploy only Plex
 ansible-playbook ansible/playbooks/containers/install-container.yml \
-  -e "container_type=plex"
+  -e "@ansible/variables/containers/plex-variables.yml"
+
+# Deploy multiple services
+for service in plex torrents openvpn; do
+  ansible-playbook ansible/playbooks/containers/install-container.yml \
+    -e "@ansible/variables/containers/${service}-variables.yml"
+done
 ```
 
 ### State Management
+
+#### Terraform State Operations
 ```bash
-# Check Terraform state
-cd terraform
+# Check current state
+cd terraform/containers/instances/plex/
 terraform state list
+
+# Show resource details
 terraform state show proxmox_virtual_environment_container.container
+
+# Import existing resource
+terraform import proxmox_virtual_environment_container.container proxmox:111
 ```
+
+#### Backup and Restore
+```bash
+# Backup Terraform state
+cp terraform/*.tfstate ~/backups/terraform-state-$(date +%Y%m%d).backup
+
+# Backup configuration
+tar -czf ~/backups/homelab-config-$(date +%Y%m%d).tar.gz ansible/variables/
+```
+
+## 🔒 Security Features
+
+### User Namespace Mapping (Idmap)
+
+Each container uses isolated user namespace mapping:
+
+- **Unique UID/GID ranges**: Each container gets 65536 unique IDs
+- **Automatic calculation**: Range based on container ID (container_id × 65536)
+- **Security isolation**: Prevents container escape and privilege escalation
+- **Proper permissions**: Automatic filesystem ownership correction
+
+### Authentication Methods
+
+#### API Token Authentication
+- **Secure access**: No password-based authentication
+- **Scoped permissions**: Tokens can be limited to specific operations
+- **Revocable**: Tokens can be disabled without changing passwords
+
+#### SSH Key Authentication
+- **Passwordless access**: No password required for SSH
+- **Key-based security**: Uses modern ED25519 cryptography
+- **Automatic deployment**: Keys are generated and installed automatically
+
+### Certificate Management
+
+#### SSL Certificate Generation
+- **Self-signed certificates**: Automatically generated for development
+- **Root CA creation**: Local certificate authority for trust
+- **Browser integration**: Instructions for importing certificates
+
+## 🐛 Troubleshooting
+
+### Common Issues and Solutions
+
+#### Container Creation Failures
+```bash
+# Check available templates
+ssh -i tmp/ssh_keys/proxmox root@proxmox-ip "pveam available | grep ubuntu"
+
+# Verify storage space
+ssh -i tmp/ssh_keys/proxmox root@proxmox-ip "pvesm status"
+
+# Check container ID conflicts
+ssh -i tmp/ssh_keys/proxmox root@proxmox-ip "pct list"
+```
+
+#### Network Connectivity Issues
+```bash
+# Test container network
+ssh -i tmp/ssh_keys/proxmox root@proxmox-ip "pct exec 111 -- ping 8.8.8.8"
+
+# Check DNS resolution
+ssh -i tmp/ssh_keys/proxmox root@proxmox-ip "pct exec 111 -- nslookup google.com"
+
+# Verify service ports
+ssh -i tmp/ssh_keys/proxmox root@proxmox-ip "pct exec 111 -- netstat -tlnp"
+```
+
+#### Authentication Problems
+```bash
+# Test API access
+curl -k -H "Authorization: PVEAPIToken=root@pam!ansible=YOUR-TOKEN" \
+  https://proxmox-ip:8006/api2/json/version
+
+# Verify SSH keys
+ssh -i tmp/ssh_keys/proxmox root@proxmox-ip "hostname"
+
+# Check key permissions
+ls -la tmp/ssh_keys/
+```
+
+For detailed troubleshooting, see the main [TROUBLESHOOTING.md](../TROUBLESHOOTING.md) guide.
 
 ## 🔗 Related Documentation
 
+- [Main Project Documentation](../README.md)
+- [Getting Started Guide](../GETTING_STARTED.md)
+- [Configuration Reference](../CONFIGURATION.md)
+- [System Architecture](../ARCHITECTURE.md)
 - [Ansible Configuration](ansible/README.md)
 - [Terraform Infrastructure](terraform/README.md)
 - [Container Deployment](ansible/playbooks/containers/README.md)
-- [Main Project Documentation](../README.md)
 
 ## 🤝 Contributing
 
-1. Fork the repository
-2. Create a feature branch
-3. Test changes thoroughly
-4. Update documentation
-5. Submit pull request
+### Development Workflow
 
-## 📄 License
+1. **Fork the repository**
+2. **Create feature branch**: `git checkout -b feature/new-service`
+3. **Test changes**: Deploy in development environment
+4. **Update documentation**: Add/update relevant documentation
+5. **Submit pull request**: Include detailed description of changes
 
-This project is licensed under the MIT License - see the LICENSE file for details.
+### Testing Guidelines
+
+- **Test in isolated environment**: Don't test on production systems
+- **Verify idempotency**: Ensure playbooks can run multiple times safely
+- **Check all services**: Verify all services work after changes
+- **Document limitations**: Note any known issues or limitations
+
+### Code Standards
+
+- **YAML formatting**: Use consistent indentation (2 spaces)
+- **Variable naming**: Use descriptive names with consistent prefixes
+- **Comment complex logic**: Add comments for non-obvious operations
+- **Error handling**: Include proper error handling and rollback
+
+This Proxmox infrastructure management system provides a robust foundation for automated container deployment and management. The modular design allows for easy extension and customization while maintaining security and operational excellence.

@@ -1,79 +1,58 @@
-# Architecture Overview
+# System Architecture 🏗️
 
-This document provides a comprehensive overview of the HomeLab Proxmox infrastructure management system architecture, design patterns, and component relationships.
+This document provides a comprehensive overview of the HomeLab Proxmox infrastructure management system architecture, including component relationships, data flow, security design, and operational patterns.
 
-## 🏗️ System Architecture
+## 🎯 System Overview
 
-### High-Level Architecture
+The HomeLab infrastructure management system is a hybrid Infrastructure-as-Code (IaC) solution that combines Ansible for configuration management and Terraform for infrastructure provisioning. It provides automated deployment, configuration, and management of containerized services on Proxmox VE.
+
+### Core Design Principles
+
+1. **Infrastructure as Code**: All infrastructure is defined in version-controlled configuration files
+2. **Hybrid Approach**: Combines Ansible's configuration management with Terraform's provisioning capabilities
+3. **Security First**: Implements unprivileged containers, user namespace mapping, and proper permission management
+4. **Modularity**: Each service is independently configurable and deployable
+5. **Reproducibility**: Identical environments can be deployed repeatedly with consistent results
+6. **Automation**: Minimal manual intervention required for common operations
+
+## 🏗️ High-Level Architecture
 
 ```
 ┌─────────────────────────────────────────────────────────────────────────────────┐
-│                              Control Workstation                                │
+│                           HomeLab Infrastructure System                         │
 ├─────────────────────────────────────────────────────────────────────────────────┤
-│  ┌─────────────┐    ┌─────────────┐    ┌─────────────┐    ┌─────────────┐       │
-│  │    Bash     │───▶│   Ansible   │───▶│  Terraform  │───▶│  Generated  │     │
-│  │   Scripts   │    │Configuration│    │    Plans    │    │Configuration│       │
-│  └─────────────┘    └─────────────┘    └─────────────┘    └─────────────┘       │
 │                                                                                 │
-│  ┌─────────────┐    ┌─────────────┐    ┌─────────────┐                          │
-│  │    SSL      │    │     SSH     │    │    API      │                          │
-│  │Certificates │    │    Keys     │    │   Tokens    │                          │
-│  └─────────────┘    └─────────────┘    └─────────────┘                          │
-└─────────────────────────────────────────────────────────────────────────────────┘
-                                       │
-                                       │ HTTPS API Calls
-                                       │ SSH Connections
-                                       ▼
-┌─────────────────────────────────────────────────────────────────────────────────┐
-│                                Proxmox VE Server                                │
-├─────────────────────────────────────────────────────────────────────────────────┤
-│  ┌─────────────┐    ┌─────────────┐    ┌─────────────┐    ┌─────────────┐       │
-│  │   Proxmox   │    │     LXC     │    │   Storage   │    │   Network   │       │
-│  │  VE Core    │    │ Containers  │    │   Backend   │    │   Bridge    │       │
-│  └─────────────┘    └─────────────┘    └─────────────┘    └─────────────┘       │
+│  ┌─────────────────┐    ┌─────────────────┐    ┌─────────────────┐             │
+│  │   Control       │    │    Proxmox      │    │   Container     │             │
+│  │   Workstation   │───▶│      VE         │───▶│   Services      │             │
+│  │                 │    │    Server       │    │                 │             │
+│  │ • Ansible       │    │                 │    │ • Plex          │             │
+│  │ • Terraform     │    │ • LXC Runtime   │    │ • qBittorrent   │             │
+│  │ • Git           │    │ • API Server    │    │ • OpenVPN       │             │
+│  │ • SSH Keys      │    │ • Web Interface │    │ • Backup Server │             │
+│  │ • SSL Certs     │    │ • Storage       │    │ • Custom Apps   │             │
+│  └─────────────────┘    └─────────────────┘    └─────────────────┘             │
 │                                                                                 │
-│  ┌─────────────┐    ┌─────────────┐    ┌─────────────┐                          │
-│  │    Plex     │    │ qBittorrent │    │   Future    │                          │
-│  │ Container   │    │ Container   │    │ Container   │                          │
-│  │192.168.4.100│    │192.168.4.101│    │192.168.4.102│                          │
-│  └─────────────┘    └─────────────┘    └─────────────┘                          │
 └─────────────────────────────────────────────────────────────────────────────────┘
 ```
 
 ## 🔧 Component Architecture
 
-### Configuration Management Layer
+### Configuration Management Layer (Ansible)
 
 ```
 ┌─────────────────────────────────────────────────────────────────────────────────┐
-│                        Configuration Management (Ansible)                       │
+│                          Ansible Configuration Layer                           │
 ├─────────────────────────────────────────────────────────────────────────────────┤
 │                                                                                 │
-│  ┌─────────────────┐    ┌─────────────────┐    ┌─────────────────┐              │
-│  │   Variables     │    │   Templates     │    │   Playbooks     │              │
-│  │                 │    │                 │    │                 │              │
-│  │ • Infrastructure│───▶│ • Jinja2        │───▶│ • Container     │             │
-│  │ • Containers    │    │ • Terraform     │    │ • Services      │              │
-│  │ • Security      │    │ • Inventories   │    │ • SSL/SSH       │              │
-│  └─────────────────┘    └─────────────────┘    └─────────────────┘              │
-│                                                                                 │
-│  ┌─────────────────┐    ┌─────────────────┐    ┌─────────────────┐              │
-│  │   Inventories   │    │   Requirements  │    │   Generated     │              │
-│  │                 │    │                 │    │                 │              │
-│  │ • Root Access   │    │ • Collections   │    │ • TF Variables  │              │
-│  │ • Container     │    │ • Dependencies  │    │ • SSH Keys      │              │
-│  │ • Dynamic       │    │ • Python Libs   │    │ • SSL Certs     │              │
-│  └─────────────────┘    └─────────────────┘    └─────────────────┘              │
-└─────────────────────────────────────────────────────────────────────────────────┘
-```
-│  ┌─────────────────┐    ┌─────────────────┐    ┌─────────────────┐              │
-│  │   Variables     │    │    Templates    │    │   Playbooks     │              │
-│  │                 │    │                 │    │                 │              │
-│  │ • Infrastructure│───▶│ • Jinja2 (.j2) │───▶│ • Container     │              │
-│  │ • Containers    │    │ • Terraform     │    │   Installation  │              │
-│  │ • Security      │    │   Variables     │    │ • Service Setup │              │
-│  │ • Source Paths  │    │ • Config Files  │    │ • Permissions   │              │
-│  └─────────────────┘    └─────────────────┘    └─────────────────┘              │
+│  ┌─────────────┐    ┌─────────────┐    ┌─────────────┐    ┌─────────────┐      │
+│  │ Variables   │    │ Templates   │    │ Playbooks   │    │ Inventories │      │
+│  │             │    │             │    │             │    │             │      │
+│  │ • YAML      │───▶│ • Jinja2    │───▶│ • Tasks     │───▶│ • Hosts     │      │
+│  │ • Infra     │    │ • Dynamic   │    │ • Handlers  │    │ • Groups    │      │
+│  │ • Container │    │ • Generate  │    │ • Roles     │    │ • SSH Config│      │
+│  │ • Security  │    │ • Validate  │    │ • Includes  │    │ • Variables │      │
+│  └─────────────┘    └─────────────┘    └─────────────┘    └─────────────┘      │
 │                                                                                 │
 │  ┌─────────────────┐    ┌─────────────────┐    ┌─────────────────┐              │
 │  │   Inventory     │    │   Requirements  │    │   Generated     │              │
@@ -85,91 +64,61 @@ This document provides a comprehensive overview of the HomeLab Proxmox infrastru
 └─────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-### Infrastructure Provisioning Layer
+### Infrastructure Provisioning Layer (Terraform)
 
 ```
 ┌─────────────────────────────────────────────────────────────────────────────────┐
-│                    Infrastructure Provisioning (Terraform)                      │
+│                        Terraform Infrastructure Layer                          │
 ├─────────────────────────────────────────────────────────────────────────────────┤
 │                                                                                 │
-│  ┌─────────────────┐    ┌─────────────────┐    ┌─────────────────┐              │
-│  │   Providers     │    │   Resources     │    │   Variables     │              │
-│  │                 │    │                 │    │                 │              │
-│  │ • Proxmox API   │───▶│ • LXC Containers│───▶│ • Infrastructure│             │
-│  │ • Version Lock  │    │ • Templates     │    │ • Container     │              │
-│  │ • Configuration │    │ • Downloads     │    │ • Generated     │              │
-│  │ • Authentication│    │ • Networking    │    │ • Validated     │              │
-│  └─────────────────┘    └─────────────────┘    └─────────────────┘              │
+│  ┌─────────────┐    ┌─────────────┐    ┌─────────────┐    ┌─────────────┐      │
+│  │ Provider    │    │ Resources   │    │ Variables   │    │ State       │      │
+│  │             │    │             │    │             │    │             │      │
+│  │ • Proxmox   │───▶│ • Containers│───▶│ • Input     │───▶│ • Local     │      │
+│  │ • Auth      │    │ • Networks  │    │ • .tfvars   │    │ • Remote    │      │
+│  │ • API       │    │ • Storage   │    │ • Outputs   │    │ • Locking   │      │
+│  │ • Endpoint  │    │ • VMs       │    │ • Modules   │    │ • History   │      │
+│  └─────────────┘    └─────────────┘    └─────────────┘    └─────────────┘      │
 │                                                                                 │
 │  ┌─────────────────┐    ┌─────────────────┐    ┌─────────────────┐              │
-│  │   State Mgmt    │    │   Data Sources  │    │   Provisioners  │              │
+│  │   Templates     │    │   Instances     │    │   Validation    │              │
 │  │                 │    │                 │    │                 │              │
-│  │ • Local State   │    │ • Template Info │    │ • Idmap Config  │              │
-│  │ • Remote State  │    │ • Version Data  │    │ • Permissions   │              │
-│  │ • Lock Management│   │ • Node Status   │    │ • Local Scripts │              │
-│  │ • State Tracking│    │ • Storage Info  │    │ • Remote Exec   │              │
+│  │ • Base Config   │    │ • Per-Service   │    │ • Syntax Check  │              │
+│  │ • Reusable      │    │ • Isolated      │    │ • Dependencies  │              │
+│  │ • Modular       │    │ • Deployable    │    │ • Resources     │              │
 │  └─────────────────┘    └─────────────────┘    └─────────────────┘              │
 └─────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-### Security Architecture
+### Security and Access Layer
 
 ```
 ┌─────────────────────────────────────────────────────────────────────────────────┐
-│                           Security Layer                                        │
+│                            Security Architecture                                │
 ├─────────────────────────────────────────────────────────────────────────────────┤
 │                                                                                 │
-│  ┌─────────────────┐    ┌─────────────────┐    ┌─────────────────┐              │
-│  │ Authentication  │    │   Authorization │    │   Encryption    │              │
-│  │                 │    │                 │    │                 │              │
-│  │ • API Tokens    │───▶│ • Role-Based    │───▶│ • HTTPS/TLS     │             │
-│  │ • SSH Keys      │    │ • Privileges    │    │ • Certificate   │              │
-│  │ • Certificate   │    │ • Permissions   │    │   Management    │              │
-│  │   Validation    │    │ • Access Control│    │ • Key Rotation  │              │
-│  └─────────────────┘    └─────────────────┘    └─────────────────┘              │
+│  ┌─────────────┐    ┌─────────────┐    ┌─────────────┐    ┌─────────────┐      │
+│  │ SSL/TLS     │    │ SSH Keys    │    │ API Tokens  │    │ User Namespaces│   │
+│  │             │    │             │    │             │    │             │      │
+│  │ • Root CA   │    │ • ED25519   │    │ • API Auth  │    │ • Idmap     │      │
+│  │ • Self-Sign │    │ • Per-Host  │    │ • No Passwords│  │ • Isolation │      │
+│  │ • Auto Gen  │    │ • Auto Deploy│  │ • Scoped    │    │ • UID/GID   │      │
+│  │ • Browser   │    │ • Secure    │    │ • Revocable │    │ • Mapping   │      │
+│  └─────────────┘    └─────────────┘    └─────────────┘    └─────────────┘      │
 │                                                                                 │
 │  ┌─────────────────┐    ┌─────────────────┐    ┌─────────────────┐              │
-│  │   Container     │    │   Network       │    │   Resource      │              │
-│  │   Security      │    │   Security      │    │   Isolation     │              │
+│  │ File Permissions│    │ Network Security│    │ Container Security│           │
 │  │                 │    │                 │    │                 │              │
-│  │ • Unprivileged  │    │ • Bridge        │    │ • User Namespaces│              │
-│  │ • User Mapping  │    │   Isolation     │    │ • CPU/Memory    │              │
-│  │ • Filesystem    │    │ • Firewall      │    │   Limits        │              │
-│  │   Permissions   │    │ • Port Security │    │ • Storage Quotas│              │
+│  │ • Proper Owner  │    │ • Firewall      │    │ • Unprivileged  │              │
+│  │ • Group Access  │    │ • VLANs         │    │ • Resource Limits│             │
+│  │ • Mode Bits     │    │ • Segmentation  │    │ • AppArmor      │              │
 │  └─────────────────┘    └─────────────────┘    └─────────────────┘              │
 └─────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-## 🔄 Data Flow Architecture
+## 🔄 Data Flow and Processing
 
-### Deployment Flow
-
-```
-┌─────────────┐    ┌─────────────┐    ┌─────────────┐    ┌─────────────┐
-│   User      │───▶│ Bash Script │───▶│  Ansible    │───▶│ Terraform   │
-│ Execution   │    │   (Main)    │    │ Playbooks   │    │   Apply     │
-└─────────────┘    └─────────────┘    └─────────────┘    └─────────────┘
-                          │                   │                   │
-                          ▼                   ▼                   ▼
-┌─────────────┐    ┌─────────────┐    ┌─────────────┐    ┌─────────────┐
-│  SSL Cert   │    │   Variables │    │  Templates  │    │ Container   │
-│ Generation  │    │ Processing  │    │ Generation  │    │ Creation    │
-└─────────────┘    └─────────────┘    └─────────────┘    └─────────────┘
-                          │                   │                   │
-                          ▼                   ▼                   ▼
-┌─────────────┐    ┌─────────────┐    ┌─────────────┐    ┌─────────────┐
-│ SSH Key     │    │  Config     │    │ .tfvars     │    │   Idmap     │
-│ Deployment  │    │Validation   │    │ Files       │    │ Configuration│
-└─────────────┘    └─────────────┘    └─────────────┘    └─────────────┘
-                                                                │
-                                                                ▼
-                                                   ┌─────────────┐
-                                                   │ Service     │
-                                                   │Configuration│
-                                                   └─────────────┘
-```
-
-### Configuration Flow
+### Configuration Processing Flow
 
 ```
 ┌─────────────────────────────────────────────────────────────────────────────────┐
@@ -178,167 +127,345 @@ This document provides a comprehensive overview of the HomeLab Proxmox infrastru
 │                                                                                 │
 │ Variables → Template Engine → Generated Config → State Management → Deployment │
 │                                                                                 │
-│ ┌─────────┐   ┌─────────┐   ┌─────────┐   ┌─────────┐   ┌─────────┐            │
-│ │ YAML    │──▶│ Jinja2  │──▶│ .tfvars │──▶│ TF State│──▶│ Proxmox │            │
-│ │ Files   │   │ Engine  │   │ Files   │   │ Tracking│   │ API     │            │
-│ └─────────┘   └─────────┘   └─────────┘   └─────────┘   └─────────┘            │
-│                                                                                 │
-│ Infrastructure Variables → Infrastructure Template → Infrastructure Config      │
-│ Container Variables      → Container Template      → Container Config          │
-│ Security Variables       → Security Template       → Security Config           │
+│ ┌─────────┐    ┌─────────┐    ┌─────────┐    ┌─────────┐    ┌─────────┐        │
+│ │ YAML    │───▶│ Jinja2  │───▶│ .tfvars │───▶│ State   │───▶│ Proxmox │        │
+│ │ Config  │    │ Process │    │ Files   │    │ Mgmt    │    │ API     │        │
+│ └─────────┘    └─────────┘    └─────────┘    └─────────┘    └─────────┘        │
+│     │              │              │              │              │             │
+│ ┌─────────┐    ┌─────────┐    ┌─────────┐    ┌─────────┐    ┌─────────┐        │
+│ │Validate │    │Template │    │Terraform│    │Resource │    │Container│        │
+│ │ Syntax  │    │Variables│    │ Plan    │    │ Track   │    │ Deploy  │        │
+│ └─────────┘    └─────────┘    └─────────┘    └─────────┘    └─────────┘        │
 └─────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-## 🏭 Service Architecture
-
-### Container Service Model
+### Deployment Sequence
 
 ```
 ┌─────────────────────────────────────────────────────────────────────────────────┐
-│                            Container Service Architecture                       │
+│                           Deployment Workflow                                   │
 ├─────────────────────────────────────────────────────────────────────────────────┤
 │                                                                                 │
-│  ┌─────────────────┐    ┌─────────────────┐    ┌─────────────────┐              │
-│  │   Base Layer    │    │  Service Layer  │    │ Application     │              │
-│  │                 │    │                 │    │    Layer        │              │
-│  │ • Ubuntu LTS    │───▶│ • SSH Server    │───▶│ • Plex Media    │             │
-│  │ • System Packages│   │ • User Accounts │    │ • qBittorrent   │              │
-│  │ • Dependencies  │    │ • Service Mgmt  │    │ • Custom Apps   │              │
-│  │ • Security      │    │ • Log Management│    │ • Web Interfaces│              │
-│  └─────────────────┘    └─────────────────┘    └─────────────────┘              │
-│                                                                                 │
-│  ┌─────────────────┐    ┌─────────────────┐    ┌─────────────────┐              │
-│  │   Network       │    │   Storage       │    │   Security      │              │
-│  │   Layer         │    │   Layer         │    │   Layer         │              │
-│  │                 │    │                 │    │                 │              │
-│  │ • Static IP     │    │ • LVM Storage   │    │ • Unprivileged  │              │
-│  │ • Bridge Network│    │ • Filesystem    │    │ • User Mapping  │              │
-│  │ • Port Mapping  │    │ • Mount Points  │    │ • Resource      │              │
-│  │ • DNS Config    │    │ • Backup Points │    │   Limits        │              │
-│  └─────────────────┘    └─────────────────┘    └─────────────────┘              │
+│  1. Prerequisites  →  2. Security Setup  →  3. Config Generation              │
+│  ┌─────────────┐      ┌─────────────┐      ┌─────────────┐                    │
+│  │ • System    │      │ • SSL Certs │      │ • Templates │                    │
+│  │ • Updates   │  ──▶ │ • SSH Keys  │  ──▶ │ • Variables │                    │
+│  │ • Ansible   │      │ • API Auth  │      │ • Validation│                    │
+│  └─────────────┘      └─────────────┘      └─────────────┘                    │
+│                                                      │                        │
+│                                                      ▼                        │
+│  6. Service Config ←   5. Container Start ←   4. Infrastructure Deploy        │
+│  ┌─────────────┐      ┌─────────────┐      ┌─────────────┐                    │
+│  │ • App Setup │      │ • Container │      │ • Terraform │                    │
+│  │ • Users     │  ◀── │ • Idmap     │  ◀── │ • Apply     │                    │
+│  │ • Services  │      │ • Start     │      │ • Provision │                    │
+│  └─────────────┘      └─────────────┘      └─────────────┘                    │
 └─────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-### Service Deployment Pattern
+## 🔒 Security Architecture
+
+### Multi-Layer Security Model
 
 ```
-Container Lifecycle: Creation → Configuration → Security → Service → Monitoring
-
-┌─────────────┐    ┌─────────────┐    ┌─────────────┐    ┌─────────────┐
-│  Template   │───▶│   Create    │───▶│   Idmap     │───▶│   Start     │
-│  Download   │    │ Container   │    │  Configure  │    │ Container   │
-└─────────────┘    └─────────────┘    └─────────────┘    └─────────────┘
-                          │                   │                   │
-                          ▼                   ▼                   ▼
-┌─────────────┐    ┌─────────────┐    ┌─────────────┐    ┌─────────────┐
-│ Validation  │    │  Resource   │    │ Permission  │    │   Service   │
-│ & Checks    │    │ Allocation  │    │    Fix      │    │   Setup     │
-└─────────────┘    └─────────────┘    └─────────────┘    └─────────────┘
+┌─────────────────────────────────────────────────────────────────────────────────┐
+│                          Security Layer Architecture                           │
+├─────────────────────────────────────────────────────────────────────────────────┤
+│                                                                                 │
+│  ┌─ Network Layer ─────────────────────────────────────────────────────────┐   │
+│  │  • Firewall Rules  • VLAN Segmentation  • Network Isolation          │   │
+│  └────────────────────────────────────────────────────────────────────────┘   │
+│  ┌─ Access Layer ──────────────────────────────────────────────────────────┐   │
+│  │  • API Tokens     • SSH Keys           • Certificate Auth             │   │
+│  └────────────────────────────────────────────────────────────────────────┘   │
+│  ┌─ Container Layer ───────────────────────────────────────────────────────┐   │
+│  │  • Unprivileged   • User Namespaces    • Resource Limits              │   │
+│  └────────────────────────────────────────────────────────────────────────┘   │
+│  ┌─ Application Layer ─────────────────────────────────────────────────────┐   │
+│  │  • Service Users  • File Permissions   • Process Isolation            │   │
+│  └────────────────────────────────────────────────────────────────────────┘   │
+│  ┌─ Data Layer ────────────────────────────────────────────────────────────┐   │
+│  │  • Encrypted Storage • Backup Security • Config Protection            │   │
+│  └────────────────────────────────────────────────────────────────────────┘   │
+└─────────────────────────────────────────────────────────────────────────────────┘
 ```
-
-## 🔐 Security Architecture Deep Dive
 
 ### User Namespace Mapping (Idmap)
 
-```
-Host UID/GID Range    Container UID/GID Range    Security Benefit
-─────────────────────────────────────────────────────────────────
-0-999 (System)   →   (Unmapped)               System protection
-100000000-100065535 → 0-65535 (Container 100) Process isolation
-101000000-101065535 → 0-65535 (Container 101) Container separation
-102000000-102065535 → 0-65535 (Container 102) Resource boundaries
-
-┌─────────────────────────────────────────────────────────────────┐
-│                    Container Security Model                     │
-├─────────────────────────────────────────────────────────────────┤
-│                                                                 │
-│ Host Filesystem:                                               │
-│ ├── /var/lib/lxc/100/rootfs/ (owned by 100000000:100000000)   │
-│ ├── /var/lib/lxc/101/rootfs/ (owned by 101000000:101000000)   │
-│ └── /var/lib/lxc/102/rootfs/ (owned by 102000000:102000000)   │
-│                                                                 │
-│ Container View (ID 100):                                       │
-│ ├── / (appears as root:root, actually 100000000:100000000)    │
-│ ├── /home/user (appears as user:user, actually 100001000)     │
-│ └── /var/lib/app (appears as app:app, actually 100001001)     │
-└─────────────────────────────────────────────────────────────────┘
-```
-
-### Network Security Architecture
+The system implements sophisticated user namespace mapping for container security:
 
 ```
 ┌─────────────────────────────────────────────────────────────────────────────────┐
-│                              Network Isolation                                 │
+│                          User Namespace Architecture                           │
 ├─────────────────────────────────────────────────────────────────────────────────┤
 │                                                                                 │
-│  ┌──────────────┐    ┌──────────────┐    ┌──────────────┐                      │
-│  │   Internet   │    │   Gateway    │    │   Physical   │                      │
-│  │              │───▶│  Router      │───▶│   Host NIC   │                      │
-│  │   Access     │    │ (Firewall)   │    │              │                      │
-│  └──────────────┘    └──────────────┘    └──────────────┘                      │
-│                                                  │                             │
-│                                                  ▼                             │
-│  ┌─────────────────────────────────────────────────────────────────┐           │
-│  │                    Proxmox Host                                │           │
-│  │                                                                │           │
-│  │  ┌──────────────┐    ┌──────────────┐    ┌──────────────┐     │           │
-│  │  │    vmbr0     │───▶│   iptables   │───▶│   Containers │     │           │
-│  │  │   Bridge     │    │   Firewall   │    │   Network    │     │           │
-│  │  └──────────────┘    └──────────────┘    └──────────────┘     │           │
-│  └─────────────────────────────────────────────────────────────────┘           │
-│                                                  │                             │
-│                                                  ▼                             │
-│  ┌─────────────────────────────────────────────────────────────────┐           │
-│  │                Container Network                                │           │
-│  │                                                                │           │
-│  │  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐         │           │
-│  │  │ Container 100│  │ Container 101│  │ Container 102│         │           │
-│  │  │192.168.4.100 │  │192.168.4.101 │  │192.168.4.102 │         │           │
-│  │  │   (Plex)     │  │(qBittorrent) │  │  (Future)    │         │           │
-│  │  └──────────────┘  └──────────────┘  └──────────────┘         │           │
-│  └─────────────────────────────────────────────────────────────────┘           │
+│  Host UID/GID Space                  Container UID/GID Space                    │
+│  ┌─────────────┐                     ┌─────────────┐                           │
+│  │ 0           │ Root (Host)         │ 0           │ Root (Container)          │
+│  │ 100000      │ ◀─────────────────▶ │ 0           │ Mapped Root               │
+│  │ 100001      │ ◀─────────────────▶ │ 1           │ Mapped User 1             │
+│  │ 100034      │ ◀─────────────────▶ │ 34           │ Backup User               │
+│  │ ...         │                     │ ...         │                           │
+│  │ 165535      │ ◀─────────────────▶ │ 65535       │ Mapped Max User           │
+│  └─────────────┘                     └─────────────┘                           │
+│                                                                                 │
+│  Container ID: 111                   Container ID: 112                         │
+│  Offset: 111 * 65536 = 7,274,496    Offset: 112 * 65536 = 7,340,032          │
+│  Range: 7,274,496 - 7,340,031       Range: 7,340,032 - 7,405,567              │
 └─────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-## 🔄 Extensibility Architecture
-
-### Plugin/Extension Points
+### Authentication Flow
 
 ```
 ┌─────────────────────────────────────────────────────────────────────────────────┐
-│                            Extension Architecture                               │
+│                             Authentication Flow                                 │
 ├─────────────────────────────────────────────────────────────────────────────────┤
 │                                                                                 │
-│  ┌─────────────────┐    ┌─────────────────┐    ┌─────────────────┐             │
-│  │   Container     │    │   Service       │    │   Network       │             │
-│  │   Templates     │    │   Playbooks     │    │   Configuration │             │
-│  │                 │    │                 │    │                 │             │
-│  │ • New Apps      │───▶│ • Setup Scripts │───▶│ • Port Mapping  │             │
-│  │ • Resource      │    │ • Config Tasks  │    │ • Firewall      │             │
-│  │   Profiles      │    │ • Dependencies  │    │ • Load Balancer │             │
-│  │ • Custom Config │    │ • User Mgmt     │    │ • VPN Access    │             │
-│  └─────────────────┘    └─────────────────┘    └─────────────────┘             │
-│                                                                                 │
-│  ┌─────────────────┐    ┌─────────────────┐    ┌─────────────────┐             │
-│  │   Monitoring    │    │   Backup        │    │   CI/CD         │             │
-│  │   Integration   │    │   Strategy      │    │   Pipeline      │             │
-│  │                 │    │                 │    │                 │             │
-│  │ • Metrics       │    │ • Snapshots     │    │ • GitOps        │             │
-│  │ • Logging       │    │ • Replication   │    │ • Testing       │             │
-│  │ • Alerting      │    │ • Recovery      │    │ • Deployment    │             │
-│  │ • Dashboards    │    │ • Validation    │    │ • Rollback      │             │
-│  └─────────────────┘    └─────────────────┘    └─────────────────┘             │
+│  Workstation                    Proxmox Server                 Container       │
+│  ┌─────────┐                   ┌─────────┐                   ┌─────────┐       │
+│  │         │  API Token Auth   │         │  Container Auth   │         │       │
+│  │ Ansible │ ────────────────▶ │   API   │ ────────────────▶ │ Service │       │
+│  │         │                   │ Server  │                   │         │       │
+│  └─────────┘                   └─────────┘                   └─────────┘       │
+│       │                             │                             │           │
+│       │ SSH Key Auth                │ User Namespace              │ App Auth   │
+│       │                             │ Mapping                     │           │
+│  ┌─────────┐                   ┌─────────┐                   ┌─────────┐       │
+│  │         │ ────────────────▶ │  Host   │ ────────────────▶ │  User   │       │
+│  │ Scripts │                   │ System  │                   │ Context │       │
+│  │         │                   │         │                   │         │       │
+│  └─────────┘                   └─────────┘                   └─────────┘       │
 └─────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-### Container Type Extension Pattern
+## 📊 Service Architecture
+
+### Container Service Patterns
+
+Each service follows a consistent deployment and configuration pattern:
 
 ```
 ┌─────────────────────────────────────────────────────────────────────────────────┐
-│                         Adding New Container Types                              │
+│                           Service Architecture Pattern                         │
 ├─────────────────────────────────────────────────────────────────────────────────┤
 │                                                                                 │
-│ 1. Variables Definition                                                         │
+│  ┌─ Base Container Layer ──────────────────────────────────────────────────┐   │
+│  │                                                                         │   │
+│  │  ┌─────────────┐  ┌─────────────┐  ┌─────────────┐  ┌─────────────┐    │   │
+│  │  │ OS (Ubuntu) │  │ Base Users  │  │ SSH Server  │  │ Base Tools  │    │   │
+│  │  └─────────────┘  └─────────────┘  └─────────────┘  └─────────────┘    │   │
+│  └─────────────────────────────────────────────────────────────────────────┘   │
+│                                            ▲                                   │
+│  ┌─ Service Layer ─────────────────────────────────────────────────────────┐   │
+│  │                                                                         │   │
+│  │  ┌─────────────┐  ┌─────────────┐  ┌─────────────┐  ┌─────────────┐    │   │
+│  │  │Service User │  │ App Install │  │ Config Mgmt │  │ Systemd Svc │    │   │
+│  │  └─────────────┘  └─────────────┘  └─────────────┘  └─────────────┘    │   │
+│  └─────────────────────────────────────────────────────────────────────────┘   │
+│                                            ▲                                   │
+│  ┌─ Application Layer ─────────────────────────────────────────────────────┐   │
+│  │                                                                         │   │
+│  │  ┌─────────────┐  ┌─────────────┐  ┌─────────────┐  ┌─────────────┐    │   │
+│  │  │ Plex/qBit   │  │ Web UI      │  │ Data Dirs   │  │ Log Mgmt    │    │   │
+│  │  └─────────────┘  └─────────────┘  └─────────────┘  └─────────────┘    │   │
+│  └─────────────────────────────────────────────────────────────────────────┘   │
+└─────────────────────────────────────────────────────────────────────────────────┘
+```
+
+### Service Communication
+
+```
+┌─────────────────────────────────────────────────────────────────────────────────┐
+│                          Service Communication Model                           │
+├─────────────────────────────────────────────────────────────────────────────────┤
+│                                                                                 │
+│  External Network          Proxmox Bridge              Container Network       │
+│  ┌─────────────┐           ┌─────────────┐             ┌─────────────┐         │
+│  │             │  NAT/FW   │             │  veth       │             │         │
+│  │ Internet/   │ ◀───────▶ │    vmbr0    │ ◀─────────▶ │ Container   │         │
+│  │ LAN Clients │           │             │   pair      │ Service     │         │
+│  └─────────────┘           └─────────────┘             └─────────────┘         │
+│                                   │                                            │
+│                                   │ Bridge                                     │
+│                                   ▼                                            │
+│                            ┌─────────────┐                                     │
+│                            │  Host       │                                     │
+│                            │  Services   │                                     │
+│                            └─────────────┘                                     │
+│                                                                                 │
+│  Port Mapping Examples:                                                        │
+│  • Backup:      192.168.1.114:8007  ──▶ Container:8007                        │
+└─────────────────────────────────────────────────────────────────────────────────┘
+```
+
+## 💾 Storage Architecture
+
+### Storage Layers and Types
+
+```
+┌─────────────────────────────────────────────────────────────────────────────────┐
+│                            Storage Architecture                                 │
+├─────────────────────────────────────────────────────────────────────────────────┤
+│                                                                                 │
+│  ┌─ Proxmox Host Storage ──────────────────────────────────────────────────┐   │
+│  │                                                                         │   │
+│  │  ┌─────────────┐  ┌─────────────┐  ┌─────────────┐  ┌─────────────┐    │   │
+│  │  │    local    │  │ local-lvm   │  │    ZFS      │  │   Shared    │    │   │
+│  │  │ (templates) │  │(containers) │  │  (pools)    │  │  (network)  │    │   │
+│  │  └─────────────┘  └─────────────┘  └─────────────┘  └─────────────┘    │   │
+│  └─────────────────────────────────────────────────────────────────────────┘   │
+│                                            ▲                                   │
+│  ┌─ Container Storage ─────────────────────────────────────────────────────┐   │
+│  │                                                                         │   │
+│  │  ┌─────────────┐  ┌─────────────┐  ┌─────────────┐  ┌─────────────┐    │   │
+│  │  │ Root FS     │  │ Config      │  │ Data Mount  │  │ Temp/Cache  │    │   │
+│  │  │ (8-16GB)    │  │ (/etc)      │  │ (NAS/SMB)   │  │ (/tmp)      │    │   │
+│  │  └─────────────┘  └─────────────┘  └─────────────┘  └─────────────┘    │   │
+│  └─────────────────────────────────────────────────────────────────────────┘   │
+│                                            ▲                                   │
+│  ┌─ Application Storage ───────────────────────────────────────────────────┐   │
+│  │                                                                         │   │
+│  │  ┌─────────────┐  ┌─────────────┐  ┌─────────────┐  ┌─────────────┐    │   │
+│  │  │ Media Libs  │  │ App Data    │  │ Downloads   │  │ Backups     │    │   │
+│  │  │ (mounted)   │  │ (local)     │  │ (mounted)   │  │ (mounted)   │    │   │
+│  │  └─────────────┘  └─────────────┘  └─────────────┘  └─────────────┘    │   │
+│  └─────────────────────────────────────────────────────────────────────────┘   │
+└─────────────────────────────────────────────────────────────────────────────────┘
+```
+
+### Mount Point Strategy
+
+```
+Host Filesystem           Container Filesystem         Application View
+┌─────────────────┐       ┌─────────────────┐          ┌─────────────────┐
+│ /mnt/smb/plex   │ ────▶ │ /mnt/smb/plex   │ ───────▶ │ Media Library   │
+│ /mnt/smb/down   │ ────▶ │ /mnt/smb/down   │ ───────▶ │ Download Folder │
+│ /mnt/smb/backup │ ────▶ │ /mnt/smb/backup │ ───────▶ │ Backup Target   │
+└─────────────────┘       └─────────────────┘          └─────────────────┘
+```
+
+## 🔄 Operational Patterns
+
+### Deployment Patterns
+
+#### 1. Full Infrastructure Deployment
+```bash
+# Complete environment setup
+./configure-proxmox.sh
+```
+
+#### 2. Service-Specific Deployment
+```bash
+# Deploy only specific services
+ansible-playbook ansible/playbooks/containers/install-container.yml \
+  -e "@ansible/variables/containers/plex-variables.yml"
+```
+
+#### 3. Configuration-Only Updates
+```bash
+# Update service configuration without recreating container
+ansible-playbook ansible/playbooks/containers/plex-setup.yml \
+  -e "@ansible/variables/containers/plex-variables.yml"
+```
+
+### Scaling Patterns
+
+#### Horizontal Scaling
+- **Multiple container instances**: Deploy additional containers with different IDs
+- **Load balancing**: Use external load balancer for multiple instances
+- **Service separation**: Split services across multiple containers
+
+#### Vertical Scaling
+- **Resource adjustment**: Modify memory and CPU allocations
+- **Storage expansion**: Increase container disk sizes
+- **Performance tuning**: Optimize resource allocation per service
+
+### Update Patterns
+
+#### Rolling Updates
+```bash
+# Update strategy for minimal downtime
+for container in plex torrents openvpn; do
+  # Update container
+  ansible-playbook ansible/playbooks/containers/update-container.yml \
+    -e "container_type=$container"
+
+  # Verify health
+  curl -f http://192.168.1.${container_id}:${port}/health || exit 1
+done
+```
+
+#### Blue-Green Deployment
+```bash
+# Deploy to staging environment
+cp -r production-config staging-config
+# Modify staging container IDs
+# Deploy staging
+# Test staging
+# Switch traffic
+# Decommission old
+```
+
+## 🔍 Monitoring and Observability
+
+### Health Check Architecture
+
+```
+┌─────────────────────────────────────────────────────────────────────────────────┐
+│                          Monitoring Architecture                               │
+├─────────────────────────────────────────────────────────────────────────────────┤
+│                                                                                 │
+│  ┌─ Infrastructure Layer ─────────────────────────────────────────────────┐   │
+│  │  • Proxmox Metrics  • Host Resources  • Storage Usage               │   │
+│  └─────────────────────────────────────────────────────────────────────────┘   │
+│  ┌─ Container Layer ───────────────────────────────────────────────────────┐   │
+│  │  • Container State  • Resource Usage  • Network Stats               │   │
+│  └─────────────────────────────────────────────────────────────────────────┘   │
+│  ┌─ Application Layer ─────────────────────────────────────────────────────┐   │
+│  │  • Service Health   • Response Times  • Error Rates                 │   │
+│  └─────────────────────────────────────────────────────────────────────────┘   │
+│  ┌─ Log Aggregation ───────────────────────────────────────────────────────┐   │
+│  │  • System Logs     • Application Logs • Audit Trails               │   │
+│  └─────────────────────────────────────────────────────────────────────────┘   │
+└─────────────────────────────────────────────────────────────────────────────────┘
+```
+
+### Backup and Recovery Architecture
+
+```
+┌─────────────────────────────────────────────────────────────────────────────────┐
+│                         Backup and Recovery Strategy                           │
+├─────────────────────────────────────────────────────────────────────────────────┤
+│                                                                                 │
+│  ┌─ Configuration Backup ──────────────────────────────────────────────────┐   │
+│  │  • Git Repository      • Variable Files     • Generated Configs        │   │
+│  └─────────────────────────────────────────────────────────────────────────┘   │
+│  ┌─ Container Backup ──────────────────────────────────────────────────────┐   │
+│  │  • Proxmox Snapshots   • Container Dumps    • Application Data         │   │
+│  └─────────────────────────────────────────────────────────────────────────┘   │
+│  ┌─ Data Backup ───────────────────────────────────────────────────────────┐   │
+│  │  • Media Libraries     • User Data          • Databases                │   │
+│  └─────────────────────────────────────────────────────────────────────────┘   │
+│  ┌─ Recovery Procedures ───────────────────────────────────────────────────┐   │
+│  │  • Disaster Recovery  • Point-in-Time       • Service Restoration      │   │
+│  └─────────────────────────────────────────────────────────────────────────┘   │
+└─────────────────────────────────────────────────────────────────────────────────┘
+```
+
+## 🚀 Extensibility and Customization
+
+### Extension Points
+
+The architecture provides several extension points for customization:
+
+#### 1. New Service Integration
+```
+┌─────────────────────────────────────────────────────────────────────────────────┐
+│                         New Service Addition Pattern                           │
+├─────────────────────────────────────────────────────────────────────────────────┤
+│                                                                                 │
+│ 1. Variable Configuration                                                       │
 │    └── proxmox/ansible/variables/containers/newapp-variables.yml               │
 │                                                                                 │
 │ 2. Playbook Creation                                                           │
@@ -358,450 +485,40 @@ Host UID/GID Range    Container UID/GID Range    Security Benefit
 └─────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-## 📊 Resource Management Architecture
+#### 2. Custom Infrastructure Components
+- **New storage backends**: Add support for additional storage types
+- **Network configurations**: Implement VLAN or custom network setups
+- **Security enhancements**: Add additional authentication methods
+- **Monitoring integration**: Connect to existing monitoring systems
 
-### Resource Allocation Strategy
-
-```
-┌─────────────────────────────────────────────────────────────────────────────────┐
-│                          Resource Management Model                              │
-├─────────────────────────────────────────────────────────────────────────────────┤
-│                                                                                 │
-│ Host Resources (Example):                                                      │
-│ ├── CPU: 8 cores                                                              │
-│ ├── Memory: 32 GB                                                             │
-│ ├── Storage: 500 GB                                                           │
-│ └── Network: 1 Gbps                                                           │
-│                                                                                 │
-│ Container Allocation:                                                          │
-│ ┌─────────────────────────────────────────────────────────────┐               │
-│ │ Container 100 (Plex)     │ 4 cores │ 8 GB  │ 100 GB │       │               │
-│ │ Container 101 (Torrents) │ 2 cores │ 4 GB  │ 50 GB  │       │               │
-│ │ Container 102 (Future)   │ 2 cores │ 4 GB  │ 50 GB  │       │               │
-│ │ Host Reserved           │ 2 cores │ 16 GB │ 300 GB │       │               │
-│ └─────────────────────────────────────────────────────────────┘               │
-│                                                                                 │
-│ Resource Constraints:                                                          │
-│ • CPU: Soft limits (CPU shares)                                               │
-│ • Memory: Hard limits (OOM killer)                                            │
-│ • Storage: LVM quotas and limits                                              │
-│ • Network: Bridge bandwidth shaping                                           │
-└─────────────────────────────────────────────────────────────────────────────────┘
-```
-
-### Storage Architecture
-
-```
-┌─────────────────────────────────────────────────────────────────────────────────┐
-│                             Storage Architecture                                │
-├─────────────────────────────────────────────────────────────────────────────────┤
-│                                                                                 │
-│ Host Storage Layout:                                                           │
-│                                                                                 │
-│ ┌─────────────────────────────────────────────────────────────┐               │
-│ │                    Physical Disk                           │               │
-│ │                                                             │               │
-│ │  ┌─────────────┐  ┌─────────────┐  ┌─────────────┐         │               │
-│ │  │    Boot     │  │     LVM     │  │   Templates │         │               │
-│ │  │ Partition   │  │   Volume    │  │   Storage   │         │               │
-│ │  │   (ext4)    │  │   Group     │  │   (local)   │         │               │
-│ │  └─────────────┘  └─────────────┘  └─────────────┘         │               │
-│ └─────────────────────────────────────────────────────────────┘               │
-│                            │                                                   │
-│                            ▼                                                   │
-│ ┌─────────────────────────────────────────────────────────────┐               │
-│ │              LVM Logical Volumes                            │               │
-│ │                                                             │               │
-│ │  ┌─────────────┐  ┌─────────────┐  ┌─────────────┐         │               │
-│ │  │ Container   │  │ Container   │  │ Container   │         │               │
-│ │  │    100      │  │    101      │  │    102      │         │               │
-│ │  │   Root FS   │  │   Root FS   │  │   Root FS   │         │               │
-│ │  └─────────────┘  └─────────────┘  └─────────────┘         │               │
-│ └─────────────────────────────────────────────────────────────┘               │
-│                                                                                 │
-│ Mount Points in Containers:                                                   │
-│ • /           → Container root filesystem (LVM)                                │
-│ • /tmp        → tmpfs (memory)                                                 │
-│ • /var/log    → journald (host managed)                                       │
-│ • /media      → Optional host mount (for Plex)                                │
-└─────────────────────────────────────────────────────────────────────────────────┘
-```
-
-## 🔧 Operational Architecture
-
-### Monitoring and Observability
-
-```
-┌─────────────────────────────────────────────────────────────────────────────────┐
-│                          Operational Monitoring                                │
-├─────────────────────────────────────────────────────────────────────────────────┤
-│                                                                                 │
-│ System Level:                                                                  │
-│ ┌─────────────────────────────────────────────────────────────┐               │
-│ │ Proxmox Host                                               │               │
-│ │ ├── CPU/Memory/Disk utilization                            │               │
-│ │ ├── Network traffic and connections                        │               │
-│ │ ├── System logs (/var/log/pve/)                           │               │
-│ │ └── Container resource usage                               │               │
-│ └─────────────────────────────────────────────────────────────┘               │
-│                                                                                 │
-│ Container Level:                                                               │
-│ ┌─────────────────────────────────────────────────────────────┐               │
-│ │ Individual Containers                                       │               │
-│ │ ├── Service status and health                              │               │
-│ │ ├── Application logs (journald)                            │               │
-│ │ ├── Performance metrics                                    │               │
-│ │ └── Network connectivity                                   │               │
-│ └─────────────────────────────────────────────────────────────┘               │
-│                                                                                 │
-│ Application Level:                                                             │
-│ ┌─────────────────────────────────────────────────────────────┐               │
-│ │ Service-Specific Monitoring                                 │               │
-│ │ ├── Plex: Transcoding, library scans                      │               │
-│ │ ├── qBittorrent: Downloads, seeding status                │               │
-│ │ ├── Web interface availability                             │               │
-│ │ └── API endpoints responsiveness                           │               │
-│ └─────────────────────────────────────────────────────────────┘               │
-└─────────────────────────────────────────────────────────────────────────────────┘
-```
-
-### Backup and Recovery Strategy
-
-```
-┌─────────────────────────────────────────────────────────────────────────────────┐
-│                         Backup and Recovery Architecture                       │
-├─────────────────────────────────────────────────────────────────────────────────┤
-│                                                                                 │
-│ Configuration Backup:                                                         │
-│ ┌─────────────────────────────────────────────────────────────┐               │
-│ │ • Version Control (Git)                                     │               │
-│ │   ├── Infrastructure configuration                          │               │
-│ │   ├── Container variables                                   │               │
-│ │   ├── Playbooks and templates                              │               │
-│ │   └── Documentation                                         │               │
-│ └─────────────────────────────────────────────────────────────┘               │
-│                                                                                 │
-│ Infrastructure Backup:                                                        │
-│ ┌─────────────────────────────────────────────────────────────┐               │
-│ │ • Terraform State                                           │               │
-│ │   ├── Local state files                                     │               │
-│ │   ├── Remote state (optional)                              │               │
-│ │   └── Resource configuration                                │               │
-│ └─────────────────────────────────────────────────────────────┘               │
-│                                                                                 │
-│ Container Backup:                                                              │
-│ ┌─────────────────────────────────────────────────────────────┐               │
-│ │ • Proxmox Snapshots                                         │               │
-│ │   ├── Filesystem-level snapshots                           │               │
-│ │   ├── Application-consistent backups                       │               │
-│ │   └── Incremental backup support                           │               │
-│ └─────────────────────────────────────────────────────────────┘               │
-│                                                                                 │
-│ Data Backup:                                                                   │
-│ ┌─────────────────────────────────────────────────────────────┐               │
-│ │ • Application Data                                          │               │
-│ │   ├── Database exports                                      │               │
-│ │   ├── Configuration files                                  │               │
-│ │   ├── User data                                            │               │
-│ │   └── Media libraries (as needed)                          │               │
-│ └─────────────────────────────────────────────────────────────┘               │
-└─────────────────────────────────────────────────────────────────────────────────┘
-```
-
-## 🚀 Scalability Architecture
-
-### Horizontal Scaling Patterns
-
-```
-┌─────────────────────────────────────────────────────────────────────────────────┐
-│                           Scaling Architecture                                  │
-├─────────────────────────────────────────────────────────────────────────────────┤
-│                                                                                 │
-│ Single Node (Current):                                                        │
-│ ┌─────────────────────────────────────────────────────────────┐               │
-│ │ Proxmox Host                                               │               │
-│ │ ├── Container 100-110                                      │               │
-│ │ ├── Local Storage                                          │               │
-│ │ └── Local Network                                          │               │
-│ └─────────────────────────────────────────────────────────────┘               │
-│                                                                                 │
-│ Multi-Node (Future):                                                          │
-│ ┌─────────────────────────────────────────────────────────────┐               │
-│ │ Proxmox Cluster                                            │               │
-│ │ ├── Node 1: Containers 100-110                            │               │
-│ │ ├── Node 2: Containers 200-210                            │               │
-│ │ ├── Node 3: Containers 300-310                            │               │
-│ │ ├── Shared Storage (Ceph/GlusterFS)                       │               │
-│ │ └── Cluster Network                                        │               │
-│ └─────────────────────────────────────────────────────────────┘               │
-│                                                                                 │
-│ Service Distribution:                                                          │
-│ ┌─────────────────────────────────────────────────────────────┐               │
-│ │ Load Balancer                                              │               │
-│ │ ├── Web Services (HAProxy/Nginx)                          │               │
-│ │ ├── Database Clustering                                    │               │
-│ │ ├── Media Processing Distribution                          │               │
-│ │ └── Backup/Monitoring Services                             │               │
-│ └─────────────────────────────────────────────────────────────┘               │
-└─────────────────────────────────────────────────────────────────────────────────┘
-```
-
-## 🔍 Design Principles
-
-### 1. Infrastructure as Code (IaC)
-- **Declarative Configuration**: All infrastructure defined in version-controlled files
-- **Reproducible Deployments**: Identical environments from same configuration
-- **Change Management**: All changes tracked and auditable
-- **State Management**: Current state tracked and managed
-
-### 2. Security by Design
-- **Principle of Least Privilege**: Minimal permissions required
-- **Defense in Depth**: Multiple security layers
-- **Zero Trust Network**: No implicit trust relationships
-- **Container Isolation**: Strong process and filesystem separation
-
-### 3. Modularity and Extensibility
-- **Loosely Coupled Components**: Independent, replaceable modules
-- **Standard Interfaces**: Consistent patterns for extension
-- **Plugin Architecture**: Easy addition of new container types
-- **Configuration Driven**: Behavior controlled by configuration
-
-### 4. Operational Excellence
-- **Automation First**: Manual tasks minimized
-- **Self-Documenting**: Code and configuration explain themselves
-- **Monitoring Built-in**: Observability from the start
-- **Recovery Oriented**: Designed for failure scenarios
+#### 3. Advanced Automation
+- **CI/CD pipelines**: Integrate with GitLab CI, GitHub Actions, or Jenkins
+- **Infrastructure testing**: Implement infrastructure testing with Terratest
+- **Configuration validation**: Add comprehensive configuration validation
+- **Automated scaling**: Implement auto-scaling based on metrics
 
 ## 📈 Performance Considerations
 
-### Resource Optimization
-- **CPU Scheduling**: Fair share scheduling with limits
-- **Memory Management**: Proper memory limits and swap handling
-- **I/O Optimization**: Storage performance tuning
-- **Network Optimization**: Bandwidth allocation and QoS
+### Resource Optimization Strategies
 
-### Container Efficiency
-- **Lightweight Base Images**: Ubuntu minimal templates
-- **Shared Libraries**: Common dependencies shared
-- **Resource Monitoring**: Continuous performance tracking
-- **Right-sizing**: Appropriate resource allocation
+1. **Memory Management**:
+   - Right-size container memory allocation
+   - Use memory ballooning for dynamic allocation
+   - Monitor memory usage patterns
 
----
+2. **CPU Optimization**:
+   - Balance CPU allocation across containers
+   - Use CPU affinity for high-performance workloads
+   - Monitor CPU usage and adjust as needed
+
+3. **Storage Performance**:
+   - Use appropriate storage backends (LVM, ZFS)
+   - Implement storage tiering for performance
+   - Regular storage maintenance and optimization
+
+4. **Network Optimization**:
+   - Optimize network bridge configuration
+   - Use appropriate network drivers
+   - Monitor network bandwidth and latency
 
 This architecture provides a solid foundation for a scalable, secure, and maintainable HomeLab infrastructure that can grow with your needs while maintaining security and operational excellence.
-
-### Configuration Processing Flow
-
-```
-┌─────────────┐    ┌─────────────┐    ┌─────────────┐    ┌─────────────┐
-│   YAML      │    │   Jinja2    │    │  Terraform  │    │   Proxmox   │
-│ Variables   │───▶│ Templates   │───▶│  .tfvars    │───▶│    API      │
-│             │    │             │    │             │    │             │
-│• Infrastructure ││• .j2 Files  │    │• Generated  │    │• Container  │
-│• Containers │    │• Conditionals│    │• Validated  │    │  Creation   │
-│• Security   │    │• Loops      │    │• Versioned  │    │• Resource   │
-│• Paths      │    │• Filters    │    │• Tracked    │    │  Management │
-└─────────────┘    └─────────────┘    └─────────────┘    └─────────────┘
-```
-
-### Security Flow
-
-```
-┌─────────────┐    ┌─────────────┐    ┌─────────────┐    ┌─────────────┐
-│   Local     │    │   Generate  │    │   Deploy    │    │   Proxmox   │
-│  System     │───▶│Certificates │───▶│    SSL      │───▶│   Server    │
-│             │    │  & Keys     │    │  & Keys     │    │             │
-│• Helper     │    │• SSL Certs  │    │• HTTPS      │    │• Web UI     │
-│  Functions  │    │• SSH Keys   │    │• SSH Auth   │    │• API Access │
-│• Temp       │    │• CA Trust   │    │• Passwordless│    │• Secure     │
-│  Storage    │    │• Security   │    │• Automated  │    │  Automation │
-└─────────────┘    └─────────────┘    └─────────────┘    └─────────────┘
-```
-
-## 🌐 Network Architecture
-
-### Network Topology
-
-```
-┌─────────────────────────────────────────────────────────────────────────────────┐
-│                              Network Infrastructure                              │
-├─────────────────────────────────────────────────────────────────────────────────┤
-│                                                                                  │
-│  ┌─────────────────┐    ┌─────────────────┐    ┌─────────────────┐             │
-│  │   Gateway       │    │   Proxmox VE    │    │   Workstation   │             │
-│  │ 192.168.4.1     │    │ 192.168.4.99    │    │ 192.168.4.x     │             │
-│  │                 │    │                 │    │                 │             │
-│  │ • Router        │◀──▶│ • Host Server   │◀──▶│ • Control Node  │             │
-│  │ • DHCP Server   │    │ • Hypervisor    │    │ • Ansible       │             │
-│  │ • Internet      │    │ • Web UI:8006   │    │ • Terraform     │             │
-│  │   Gateway       │    │ • API Access    │    │ • SSH Client    │             │
-│  └─────────────────┘    └─────────────────┘    └─────────────────┘             │
-│                                                                                  │
-│  ┌─────────────────┐    ┌─────────────────┐    ┌─────────────────┐             │
-│  │   Container     │    │   Container     │    │   Container     │             │
-│  │ 192.168.4.100   │    │ 192.168.4.101   │    │ 192.168.4.102   │             │
-│  │                 │    │                 │    │                 │             │
-│  │ • Plex Media    │    │ • Future App    │    │ • Future App    │             │
-│  │ • Port 32400    │    │ • TBD           │    │ • TBD           │             │
-│  │ • LXC Bridge    │    │ • LXC Bridge    │    │ • LXC Bridge    │             │
-│  └─────────────────┘    └─────────────────┘    └─────────────────┘             │
-└─────────────────────────────────────────────────────────────────────────────────┘
-```
-
-### Network Configuration
-
-```yaml
-# Network Parameters
-network_subnet: "192.168.4"      # /24 subnet
-network_netmask: "24"             # Subnet mask
-network_gateway: "192.168.4.1"    # Default gateway
-
-# Container IP Assignment
-container_ip: "${network_subnet}.${container_id}"
-# Example: 192.168.4.100 for container_id: 100
-```
-
-## 🔐 Security Architecture
-
-### Authentication Flow
-
-```
-┌─────────────────────────────────────────────────────────────────────────────────┐
-│                             Authentication Architecture                          │
-├─────────────────────────────────────────────────────────────────────────────────┤
-│                                                                                  │
-│  ┌─────────────────┐    ┌─────────────────┐    ┌─────────────────┐             │
-│  │   Workstation   │    │   Proxmox VE    │    │   Containers    │             │
-│  │                 │    │                 │    │                 │             │
-│  │ ┌─────────────┐ │    │ ┌─────────────┐ │    │ ┌─────────────┐ │             │
-│  │ │ API Tokens  │ │───▶│ │ API Service │ │    │ │ SSH Access  │ │             │
-│  │ │ (Ansible)   │ │    │ │ (Port 8006) │ │    │ │ (Port 22)   │ │             │
-│  │ └─────────────┘ │    │ └─────────────┘ │    │ └─────────────┘ │             │
-│  │                 │    │                 │    │                 │             │
-│  │ ┌─────────────┐ │    │ ┌─────────────┐ │    │ ┌─────────────┐ │             │
-│  │ │ SSH Keys    │ │───▶│ │ SSH Service │ │───▶│ │ Container   │ │             │
-│  │ │ (Terraform) │ │    │ │ (Port 22)   │ │    │ │ Management  │ │             │
-│  │ └─────────────┘ │    │ └─────────────┘ │    │ └─────────────┘ │             │
-│  │                 │    │                 │    │                 │             │
-│  │ ┌─────────────┐ │    │ ┌─────────────┐ │    │ ┌─────────────┐ │             │
-│  │ │ SSL Certs   │ │───▶│ │ HTTPS/TLS   │ │    │ │ Service     │ │             │
-│  │ │ (Browser)   │ │    │ │ (Port 8006) │ │    │ │ Ports       │ │             │
-│  │ └─────────────┘ │    │ └─────────────┘ │    │ └─────────────┘ │             │
-│  └─────────────────┘    └─────────────────┘    └─────────────────┘             │
-└─────────────────────────────────────────────────────────────────────────────────┘
-```
-
-### Security Layers
-
-1. **Network Security**:
-   - Firewall rules on container interfaces
-   - Network segmentation via bridges
-   - IP-based access control
-
-2. **Authentication Security**:
-   - API token-based authentication
-   - SSH key-based access
-   - No password storage
-
-3. **Transport Security**:
-   - HTTPS for API communications
-   - SSH for system access
-   - Self-signed certificates for internal use
-
-4. **Container Security**:
-   - Unprivileged containers by default
-   - Resource limits (CPU, memory)
-   - Isolated filesystem namespaces
-
-## 🚀 Deployment Architecture
-
-### Deployment Pipeline
-
-```
-┌─────────────────────────────────────────────────────────────────────────────────┐
-│                              Deployment Pipeline                                │
-├─────────────────────────────────────────────────────────────────────────────────┤
-│                                                                                  │
-│  ┌─────────────────┐    ┌─────────────────┐    ┌─────────────────┐             │
-│  │   Initialize    │    │   Configure     │    │   Provision     │             │
-│  │                 │    │                 │    │                 │             │
-│  │ • System Update │───▶│ • SSL Setup     │───▶│ • Template Gen  │             │
-│  │ • Prereq Check  │    │ • SSH Keys      │    │ • Terraform     │             │
-│  │ • Ansible       │    │ • API Tokens    │    │ • Container     │             │
-│  │   Install       │    │ • Validation    │    │   Creation      │             │
-│  └─────────────────┘    └─────────────────┘    └─────────────────┘             │
-│                                                                                  │
-│  ┌─────────────────┐    ┌─────────────────┐    ┌─────────────────┐             │
-│  │   Configure     │    │   Validate      │    │   Monitor       │             │
-│  │                 │    │                 │    │                 │             │
-│  │ • App Install   │───▶│ • Health Check  │───▶│ • Status Check  │             │
-│  │ • Service Setup │    │ • Connectivity  │    │ • Log Analysis  │             │
-│  │ • Permissions   │    │ • Functionality │    │ • Performance   │             │
-│  │ • Startup       │    │ • Security      │    │ • Maintenance   │             │
-│  └─────────────────┘    └─────────────────┘    └─────────────────┘             │
-└─────────────────────────────────────────────────────────────────────────────────┘
-```
-
-## 📊 State Management Architecture
-
-### State Flow
-
-```
-┌─────────────────────────────────────────────────────────────────────────────────┐
-│                             State Management                                    │
-├─────────────────────────────────────────────────────────────────────────────────┤
-│                                                                                  │
-│  ┌─────────────────┐    ┌─────────────────┐    ┌─────────────────┐             │
-│  │   Ansible       │    │   Terraform     │    │   Proxmox       │             │
-│  │   State         │    │   State         │    │   State         │             │
-│  │                 │    │                 │    │                 │             │
-│  │ • Variables     │───▶│ • .tfstate      │───▶│ • Containers    │             │
-│  │ • Templates     │    │ • .tfstate.backup│    │ • Templates     │             │
-│  │ • Generated     │    │ • Resource      │    │ • Storage       │             │
-│  │   Config        │    │   Tracking      │    │ • Networks      │             │
-│  └─────────────────┘    └─────────────────┘    └─────────────────┘             │
-│                                                                                  │
-│  ┌─────────────────┐    ┌─────────────────┐    ┌─────────────────┐             │
-│  │   File System   │    │   Temporary     │    │   Backup/       │             │
-│  │   State         │    │   State         │    │   Recovery      │             │
-│  │                 │    │                 │    │                 │             │
-│  │ • Config Files  │    │ • SSH Keys      │    │ • Snapshots     │             │
-│  │ • Certificates  │    │ • SSL Certs     │    │ • Config        │             │
-│  │ • Logs          │    │ • Plans         │    │   Backups       │             │
-│  │ • Scripts       │    │ • Locks         │    │ • State Export  │             │
-│  └─────────────────┘    └─────────────────┘    └─────────────────┘             │
-└─────────────────────────────────────────────────────────────────────────────────┘
-```
-
-## 🔄 Extensibility Architecture
-
-### Plugin/Extension Points
-
-```
-┌─────────────────────────────────────────────────────────────────────────────────┐
-│                            Extension Architecture                               │
-├─────────────────────────────────────────────────────────────────────────────────┤
-│                                                                                  │
-│  ┌─────────────────┐    ┌─────────────────┐    ┌─────────────────┐             │
-│  │   Container     │    │   Service       │    │   Network       │             │
-│  │   Templates     │    │   Playbooks     │    │   Configuration │             │
-│  │                 │    │                 │    │                 │             │
-│  │ • New Apps      │───▶│ • Setup Scripts │───▶│ • Port Mapping  │             │
-│  │ • Resource      │    │ • Config Tasks  │    │ • Firewall      │             │
-│  │   Profiles      │    │ • Dependencies  │    │ • Load Balancer │             │
-│  │ • OS Templates  │    │ • Health Checks │    │ • DNS Config    │             │
-│  └─────────────────┘    └─────────────────┘    └─────────────────┘             │
-│                                                                                  │
-│  ┌─────────────────┐    ┌─────────────────┐    ┌─────────────────┐             │
-│  │   Monitoring    │    │   Backup        │    │   Integration   │             │
-│  │   & Alerting    │    │   & Recovery    │    │   & Webhooks    │             │
-│  │                 │    │                 │    │                 │             │
-│  │ • Metrics       │    │ • Snapshots     │    │ • CI/CD         │             │
-│  │ • Logs          │    │ • Schedules     │    │ • Notifications │             │
-│  │ • Dashboards    │    │ • Retention     │    │ • External      │             │
-│  │ • Notifications │    │ • Restoration   │    │   Systems       │             │
-│  └─────────────────┘    └─────────────────┘    └─────────────────┘             │
-└─────────────────────────────────────────────────────────────────────────────────┘
-```
-
-This architecture provides a scalable, maintainable, and secure foundation for managing Proxmox infrastructure with modern DevOps practices.
