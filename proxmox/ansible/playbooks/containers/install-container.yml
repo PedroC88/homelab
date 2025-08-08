@@ -64,9 +64,25 @@
       delegate_to: localhost
       register: terraform_result
 
-    - name: "Show Terraform apply result"
+    - name: "Show Terraform apply result summary"
       debug:
-        var: terraform_result
+        msg: |
+          Terraform Apply Summary:
+          ========================
+          Status: {{ 'SUCCESS' if terraform_result.rc == 0 else 'FAILED' }}
+          Duration: {{ terraform_result.delta }}
+          Return Code: {{ terraform_result.rc }}
+
+          Key Actions:
+          {% for line in terraform_result.stdout_lines %}
+          {% if 'Apply complete!' in line or 'Creation complete' in line or 'Destruction complete' in line %}
+          - {{ line | regex_replace('\x1b\[[0-9;]*[mGKH]', '') }}
+          {% endif %}
+          {% endfor %}
+
+          {% if terraform_result.stderr %}
+          Errors: {{ terraform_result.stderr }}
+          {% endif %}
 
 #------- SECURITY SETUP -------
     - name: "Add container user range to subuid"

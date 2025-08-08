@@ -154,8 +154,8 @@ install-self-signed-ssl-certificate() {
     echo "Backing up existing certificates on remote server..."
     ssh -i "$local_ssh_key_path" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "${user}@${server_ip}" "
             # Create backup of existing certificates
-            if [[ -f '${remote_path}.pem' ]]; then
-                cp '${remote_path}.pem' '${remote_path}/${server_name}.crt.backup_$(date +%Y%m%d_%H%M%S)'
+            if [[ -f '${remote_path}.crt' ]]; then
+                cp '${remote_path}.crt' '${remote_path}/${server_name}.crt.backup_$(date +%Y%m%d_%H%M%S)'
                 echo 'Backed up existing certificate'
             fi
 
@@ -165,8 +165,7 @@ install-self-signed-ssl-certificate() {
             fi
 
             # Create temporary files for validation
-            mkdir -p /tmp/ssl_validation
-    "
+            mkdir -p /tmp/ssl_validation"
 
     # Copy certificate files to remote server
     scp -i "$local_ssh_key_path" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "${cert_path}/${server_name}.crt" "${user}@${server_ip}:/tmp/ssl_validation/${server_name}.crt"

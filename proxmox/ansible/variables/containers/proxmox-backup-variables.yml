@@ -17,5 +17,6 @@ container_template: "debian-12-standard_12.7-1_amd64.tar.zst"
 
 # Container-Specific Configuration
 container_default_user_group: "proxmox-backup"
-container_default_user: "backup"
-container_default_user_home_path: "/var/lib/proxmox-backup"
+container_default_user: "pedro"
+container_default_user_home_path: "/home/pedro"
+container_nas_username: "pbs"

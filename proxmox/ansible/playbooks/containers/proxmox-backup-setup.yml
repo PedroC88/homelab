@@ -1,30 +1,65 @@
-# - name: Mount shares on container {{ container_id }}
-#   hosts: proxmox
-#   become: yes
+- name: Mount shares on container {{ container_id }}
+  hosts: proxmox
+  become: yes
+  vars:
+    smb_credentials_file: "/root/.smbcredentials-pbs"
 
-#   tasks:
-#     - name: Create the mount point directory inside the container
-#       ansible.builtin.command:
-#         cmd: pct exec {{ container_id }} -- bash -c 'mkdir -p "/mnt/smb/backups/proxmox"'
+  tasks:
+    - name: Create the SMB credentials file for PBS
+      ansible.builtin.copy:
+        content: |
+          username={{ container_nas_username }}
+          password=*insert your password here*
+        dest: "{{ smb_credentials_file }}"
+        owner: root
+        group: root
+        mode: '0600'
+        backup: no
+        force: no
 
-#     - name: Stop container if running
-#       ansible.builtin.command:
-#         cmd: pct stop {{ container_id }}
+    - name: Add PBS backup SMB mount to Proxmox host fstab
+      ansible.builtin.lineinfile:
+        path: /etc/fstab
+        regexp: '^//.*pbs-backup'
+        line: "//{{ nas_server_ip }}/backups/pbs-backups /mnt/smb/backups/pbs cifs uid={{ container_id }}00034,gid={{ container_id }}00034,rw,vers=3.0,credentials={{ smb_credentials_file }},file_mode=0666,dir_mode=0777,nofail,x-systemd.automount 0 0"
+        state: present
+        backup: yes
 
-#     - name: Set mount point for Plex container
-#       ansible.builtin.command:
-#         cmd: pct set {{ container_id }} -mp0 {{ proxmox_mount_point_plex_torrents }},mp=/mnt/smb/plex
+    - name: Reload fstab on Proxmox host
+      ansible.builtin.command:
+        cmd: systemctl daemon-reload
 
-#     - name: Start container
-#       ansible.builtin.command:
-#         cmd: pct start {{ container_id }}
+    - name: Ensure mount directory exists on Proxmox host
+      ansible.builtin.file:
+        path: /mnt/smb/backups/pbs
+        state: directory
+        owner: root
+        group: root
+        mode: '0777'
 
-#     - name: Wait for container to be ready
-#       ansible.builtin.wait_for:
-#         port: 22
-#         delay: 10
-#         timeout: 60
-#         state: started
+    - name: Mount the PBS backup share
+      ansible.builtin.command:
+        cmd: mount -a
+      failed_when: false
+
+    - name: Create the mount point directory inside the container
+      ansible.builtin.command:
+        cmd: pct exec {{ container_id }} -- bash -c 'mkdir -p "/mnt/smb/backups"'
+
+    - name: "Stop container if running"
+      ansible.builtin.shell: |
+        if pct status {{ container_id }} | grep -q "status: running"; then
+          pct stop {{ container_id }}
+        fi
+      changed_when: false
+
+    - name: Mount PBS backup SMB share
+      ansible.builtin.command:
+        cmd: pct set {{ container_id }} -mp0 /mnt/smb/backups/pbs,mp=/mnt/smb/backups
+
+    - name: Start container
+      ansible.builtin.command:
+        cmd: pct start {{ container_id }}
 
 - name: Configure container {{ container_id }} - {{ container_type }} for Proxmox Backup Server
   hosts: proxmox-backup
@@ -32,12 +67,6 @@
     ansible_user: root
 
   tasks:
-    - name: Upgrade System Packages
-      ansible.builtin.apt:
-        update_cache: yes
-        upgrade: dist
-      ignore_errors: yes  # Ignore errors from bad repositories initially
-
     - name: Remove any existing PBS enterprise repositories
       ansible.builtin.file:
         path: "{{ item }}"
@@ -57,7 +86,11 @@
       ansible.builtin.apt:
         update_cache: yes
         cache_valid_time: 0
-      ignore_errors: yes
+
+    - name: Upgrade System Packages
+      ansible.builtin.apt:
+        update_cache: yes
+        upgrade: dist
 
     - name: Install required packages
       ansible.builtin.apt:
@@ -71,7 +104,7 @@
       ansible.builtin.file:
         path: /etc/apt/keyrings
         state: directory
-        mode: '0755'
+        mode: '0775'
 
     - name: Remove any existing PBS GPG keys
       ansible.builtin.file:
@@ -104,17 +137,10 @@
         - "deb https://enterprise.proxmox.com/debian/pbs bookworm pbs-enterprise"
         - "deb [signed-by=/etc/apt/keyrings/proxmox-backup-server.gpg] https://enterprise.proxmox.com/debian/pbs bookworm pbs-enterprise"
         - "deb https://enterprise.proxmox.com/debian/pbs bookworm pbs-no-subscription"
-      ignore_errors: yes
-
-    - name: Update apt cache after repository changes
-      ansible.builtin.apt:
-        update_cache: yes
-        cache_valid_time: 0
 
     - name: Install Proxmox Backup Server
       ansible.builtin.apt:
-        name:
-          - proxmox-backup-server
+        name: proxmox-backup-server
         state: present
         update_cache: yes
 
@@ -132,37 +158,56 @@
         - proxmox-backup-banner
       failed_when: false
 
-    - name: Ensure backup user has proper supplementary groups
+    - name: Add root to the backup group
       ansible.builtin.user:
-        name: "{{ container_default_user }}"
-        groups: "{{ container_default_user_group }},tape"
+        name: root
+        groups: backup
         append: yes
-      failed_when: false
 
     - name: Create PBS data directories with correct permissions
       ansible.builtin.file:
-        path: "{{ item.path }}"
+        path: "/var/lib/proxmox-backup"
         state: directory
-        owner: "{{ item.owner }}"
-        group: "{{ item.group }}"
-        mode: "{{ item.mode }}"
-      loop:
-        - { path: "{{ container_default_user_home_path }}", owner: "{{ container_default_user }}", group: "{{ container_default_user_group }}", mode: "0755" }
-        - { path: "{{ container_default_user_home_path }}/stats", owner: "{{ container_default_user }}", group: "{{ container_default_user_group }}", mode: "0755" }
-        - { path: "{{ container_default_user_home_path }}/tape", owner: "{{ container_default_user }}", group: "{{ container_default_user_group }}", mode: "0755" }
-        - { path: "{{ container_default_user_home_path }}/tape/drive", owner: "{{ container_default_user }}", group: "{{ container_default_user_group }}", mode: "0755" }
-        - { path: "{{ container_default_user_home_path }}/logs", owner: "{{ container_default_user }}", group: "{{ container_default_user_group }}", mode: "0755" }
-        - { path: "/var/log/proxmox-backup", owner: "{{ container_default_user }}", group: "{{ container_default_user_group }}", mode: "0755" }
-        - { path: "/run/proxmox-backup", owner: "{{ container_default_user }}", group: "{{ container_default_user_group }}", mode: "0755" }
+        owner: "backup"
+        group: "backup"
+        mode: "0775"
 
-    - name: Create PBS configuration with correct ownership
+    - name: Create PBS configuration with additional ownership
       ansible.builtin.file:
         path: /etc/proxmox-backup
         state: directory
-        owner: "{{ container_default_user }}"
-        group: "{{ container_default_user_group }}"
-        mode: '0750'
+        owner: "backup"
+        group: "backup"
+        mode: '0770'
         recurse: yes
+
+    - name: Generate SSL PEM file
+      ansible.builtin.command:
+        cmd: openssl x509 -in {{ container_default_user_home_path }}/proxmox-backup.crt -out {{ container_default_user_home_path }}/proxmox-backup.pem -outform PEM
+      args:
+        creates: "{{ container_default_user_home_path }}/proxmox-backup.pem"
+
+    - name: Copy SSL Cert
+      ansible.builtin.copy:
+        src: "{{ container_default_user_home_path }}/proxmox-backup.pem"
+        dest: /etc/proxmox-backup/proxy.pem
+        owner: "backup"
+        group: "backup"
+        mode: '0640'
+        remote_src: yes
+        force: yes
+        backup: yes
+
+    - name: Copy SSL Cert
+      ansible.builtin.copy:
+        src: "{{ container_default_user_home_path }}/proxmox-backup.key"
+        dest: /etc/proxmox-backup/proxy.key
+        owner: "backup"
+        group: "backup"
+        mode: '0640'
+        remote_src: yes
+        force: yes
+        backup: yes
 
     - name: Create basic proxy configuration
       ansible.builtin.copy:
@@ -174,8 +219,8 @@
           listen-address = 0.0.0.0:8007
 
         dest: /etc/proxmox-backup/proxy.cfg
-        owner: "{{ container_default_user }}"
-        group: "{{ container_default_user_group }}"
+        owner: "backup"
+        group: "backup"
         mode: '0640'
 
     - name: Create basic server configuration
@@ -187,8 +232,21 @@
           [backup]
 
         dest: /etc/proxmox-backup/server.cfg
-        owner: "{{ container_default_user }}"
-        group: "{{ container_default_user_group }}"
+        owner: "backup"
+        group: "backup"
+        mode: '0640'
+
+    - name: Create Datastores configuration
+      ansible.builtin.copy:
+        content: |
+          datastore: backups
+          comment
+          gc-schedule daily
+          notification-mode notification-system
+          path /mnt/smb/backups
+        dest: /etc/proxmox-backup/datastore.cfg
+        owner: "backup"
+        group: "backup"
         mode: '0640'
 
     - name: Check which PBS service files exist
@@ -198,6 +256,15 @@
           - /etc/systemd/system
         patterns: "proxmox-backup*"
       register: pbs_service_files
+
+    - name: Create ownership for PBS configuration
+      ansible.builtin.file:
+        path: /etc/proxmox-backup
+        state: directory
+        owner: "backup"
+        group: "backup"
+        mode: '0700'
+        recurse: yes
 
     - name: Final systemd daemon reload before starting services
       ansible.builtin.systemd:
@@ -230,8 +297,9 @@
 
     - name: Display service status
       ansible.builtin.debug:
-        msg: "Service {{ item.item }} status: {{ item.stdout }}"
+        msg: "{{ item.item }}: {{ item.stdout }}"
       loop: "{{ service_status.results }}"
+      no_log: true
 
 - name: Start/Stop container {{ container_id }} - {{ container_type }} as per settings
   hosts: proxmox
