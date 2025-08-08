@@ -168,13 +168,6 @@ else
     echo -e "${YELLOW}Skipping mount points configuration.${NC}"
 fi
 
-# Deploy the Proxmox Backup Server container using Ansible
-if [[ ! -z $ifDeployProxmoxBackupServerContainer ]]; then
-    install-container "proxmox-backup"
-else
-    echo -e "${YELLOW}Skipping Proxmox Backup Server container deployment.${NC}"
-fi
-
 # Deploy the HASS Virtual Machine using Ansible
 if [[ ! -z $ifDeployHassVM ]]; then
     echo "Deploying HASS Virtual Machine using Ansible..."
@@ -202,9 +195,6 @@ if [[ ! -z $ifDeployOpenVpnContainer ]]; then
 else
     echo -e "${YELLOW}Skipping OpenVPN container deployment.${NC}"
 fi
-
-echo -e "$FINAL_MESSAGE_SUCCESS"
-
 
 # Deploy the Plex container using Ansible
 if [[ ! -z $ifDeployPlexContainer ]]; then
@@ -243,3 +233,13 @@ if [[ ! -z $ifDeployTorrentsContainer ]]; then
 else
     echo -e "${YELLOW}Skipping Torrents container deployment.${NC}"
 fi
+
+# It's recommended to deploy the Proxmox Backup Server container last, so that all other containers are included in the backup plan.
+# Deploy the Proxmox Backup Server container using Ansible
+if [[ ! -z $ifDeployProxmoxBackupServerContainer ]]; then
+    install-container "proxmox-backup"
+else
+    echo -e "${YELLOW}Skipping Proxmox Backup Server container deployment.${NC}"
+fi
+
+echo -e "$FINAL_MESSAGE_SUCCESS"
