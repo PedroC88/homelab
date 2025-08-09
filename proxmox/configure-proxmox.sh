@@ -10,11 +10,11 @@ ifInstallAnsible=$(grep -E '^installAnsible: yes' "$deploymentSettings")
 ifUpdateProxmoxDataCenterSettings=$(grep -E '^updateProxmoxDataCenterSettings: yes' "$deploymentSettings")
 ifDeployTrueNasVM=$(grep -E '^deployTrueNasVM: yes' "$deploymentSettings")
 ifConfigureMountPoints=$(grep -E '^configureMountPoints: yes' "$deploymentSettings")
-ifDeployProxmoxBackupServerContainer=$(grep -E '^deployProxmoxBackupServerContainer: yes' "$deploymentSettings")
 ifDeployHassVM=$(grep -E '^deployHassVM: yes' "$deploymentSettings")
 ifDeployPlexContainer=$(grep -E '^deployPlexContainer: yes' "$deploymentSettings")
 ifDeployTorrentsContainer=$(grep -E '^deployTorrentsContainer: yes' "$deploymentSettings")
 ifDeployOpenVpnContainer=$(grep -E '^deployOpenVpnContainer: yes' "$deploymentSettings")
+ifDeployProxmoxBackupServer=$(grep -E '^deployProxmoxBackupServer: yes' "$deploymentSettings")
 
 if [[ ! -z $ifUpdateSystem ]]; then
     if update-system -yes; then
@@ -236,10 +236,12 @@ fi
 
 # It's recommended to deploy the Proxmox Backup Server container last, so that all other containers are included in the backup plan.
 # Deploy the Proxmox Backup Server container using Ansible
-if [[ ! -z $ifDeployProxmoxBackupServerContainer ]]; then
-    install-container "proxmox-backup"
+if [[ ! -z $ifDeployProxmoxBackupServer ]]; then
+    install-container "pbs"
 else
     echo -e "${YELLOW}Skipping Proxmox Backup Server container deployment.${NC}"
 fi
 
+# -- No more code after this line --
+# ---------- FINAL MESSAGE ----------
 echo -e "$FINAL_MESSAGE_SUCCESS"

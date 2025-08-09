@@ -10,4 +10,4 @@ deployOpenVpnContainer: no
 deployPlexContainer: no
 deployTorrentsContainer: no
 #It's recommended to deploy the Proxmox Backup Server container last, so that all other containers are included in the backup plan.
-deployProxmoxBackupServerContainer: no
+deployProxmoxBackupServer: yes

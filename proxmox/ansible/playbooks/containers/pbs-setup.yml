@@ -3,13 +3,19 @@
   become: yes
   vars:
     smb_credentials_file: "/root/.smbcredentials-pbs"
+  vars_prompt:
+    - name: nas_password
+      prompt: "Enter the NAS password for user {{ container_nas_username }}"
+      private: true
+      confirm: true
+      salt_size: 8
 
   tasks:
     - name: Create the SMB credentials file for PBS
       ansible.builtin.copy:
         content: |
           username={{ container_nas_username }}
-          password=*insert your password here*
+          password={{ nas_password }}
         dest: "{{ smb_credentials_file }}"
         owner: root
         group: root
@@ -21,7 +27,7 @@
       ansible.builtin.lineinfile:
         path: /etc/fstab
         regexp: '^//.*pbs-backup'
-        line: "//{{ nas_server_ip }}/backups/pbs-backups /mnt/smb/backups/pbs cifs uid={{ container_id }}00034,gid={{ container_id }}00034,rw,vers=3.0,credentials={{ smb_credentials_file }},file_mode=0666,dir_mode=0777,nofail,x-systemd.automount 0 0"
+        line: "//{{ nas_server_ip }}/backups/pbs-backups /mnt/smb/backups/pbs cifs uid={{ container_id }}00034,gid={{ container_id }}00034,rw,vers=3.0,credentials={{ smb_credentials_file }},file_mode=0644,dir_mode=0755,nofail,x-systemd.automount 0 0"
         state: present
         backup: yes
 
@@ -42,6 +48,12 @@
         cmd: mount -a
       failed_when: false
 
+    - name: Start container {{ container_id }} if not running
+      ansible.builtin.shell: |
+        if pct status {{ container_id }} | grep -q "status: stopped"; then
+          pct start {{ container_id }}
+        fi
+
     - name: Create the mount point directory inside the container
       ansible.builtin.command:
         cmd: pct exec {{ container_id }} -- bash -c 'mkdir -p "/mnt/smb/backups"'
@@ -61,8 +73,15 @@
       ansible.builtin.command:
         cmd: pct start {{ container_id }}
 
+    - name: Wait for Proxmox Backup Server to be ready
+      ansible.builtin.wait_for:
+        port: 22
+        delay: 10
+        timeout: 30
+        msg: "Proxmox Backup Server container not ready after 30 seconds"
+
 - name: Configure container {{ container_id }} - {{ container_type }} for Proxmox Backup Server
-  hosts: proxmox-backup
+  hosts: pbs
   vars:
     ansible_user: root
 
@@ -166,30 +185,30 @@
 
     - name: Create PBS data directories with correct permissions
       ansible.builtin.file:
-        path: "/var/lib/proxmox-backup"
+        path: /var/lib/proxmox-backup
         state: directory
-        owner: "backup"
-        group: "backup"
+        owner: backup
+        group: backup
         mode: "0775"
 
     - name: Create PBS configuration with additional ownership
       ansible.builtin.file:
         path: /etc/proxmox-backup
         state: directory
-        owner: "backup"
-        group: "backup"
+        owner: backup
+        group: backup
         mode: '0770'
         recurse: yes
 
     - name: Generate SSL PEM file
       ansible.builtin.command:
-        cmd: openssl x509 -in {{ container_default_user_home_path }}/proxmox-backup.crt -out {{ container_default_user_home_path }}/proxmox-backup.pem -outform PEM
+        cmd: openssl x509 -in {{ container_default_user_home_path }}/{{ container_type }}.crt -out {{ container_default_user_home_path }}/{{ container_type }}.pem -outform PEM
       args:
-        creates: "{{ container_default_user_home_path }}/proxmox-backup.pem"
+        creates: "{{ container_default_user_home_path }}/{{ container_type }}.pem"
 
     - name: Copy SSL Cert
       ansible.builtin.copy:
-        src: "{{ container_default_user_home_path }}/proxmox-backup.pem"
+        src: "{{ container_default_user_home_path }}/{{ container_type }}.pem"
         dest: /etc/proxmox-backup/proxy.pem
         owner: "backup"
         group: "backup"
@@ -200,7 +219,7 @@
 
     - name: Copy SSL Cert
       ansible.builtin.copy:
-        src: "{{ container_default_user_home_path }}/proxmox-backup.key"
+        src: "{{ container_default_user_home_path }}/{{ container_type }}.key"
         dest: /etc/proxmox-backup/proxy.key
         owner: "backup"
         group: "backup"
@@ -232,19 +251,6 @@
           [backup]
 
         dest: /etc/proxmox-backup/server.cfg
-        owner: "backup"
-        group: "backup"
-        mode: '0640'
-
-    - name: Create Datastores configuration
-      ansible.builtin.copy:
-        content: |
-          datastore: backups
-          comment
-          gc-schedule daily
-          notification-mode notification-system
-          path /mnt/smb/backups
-        dest: /etc/proxmox-backup/datastore.cfg
         owner: "backup"
         group: "backup"
         mode: '0640'
@@ -301,6 +307,12 @@
       loop: "{{ service_status.results }}"
       no_log: true
 
+    - name: Initialize Datastore
+      ansible.builtin.command:
+        cmd: proxmox-backup-manager datastore create backups --path /mnt/smb/backups --comment "PBS Backup Datastore"
+      register: datastore_init
+      failed_when: datastore_init.rc != 0
+
 - name: Start/Stop container {{ container_id }} - {{ container_type }} as per settings
   hosts: proxmox
   become: yes
@@ -319,3 +331,86 @@
     - name: "Display container status"
       debug:
         msg: "Container {{ container_id }} status: {{ container_status.stdout }}"
+
+    - name: Get PBS server SSL fingerprint
+      ansible.builtin.shell:
+        cmd: proxmox-backup-manager cert info | grep Fingerprint | awk '{print $3}'
+      register: pbs_fingerprint_raw
+      failed_when: pbs_fingerprint_raw.rc != 0
+
+    - name: Clean and format fingerprint
+      ansible.builtin.set_fact:
+        pbs_fingerprint: "{{ pbs_fingerprint_raw.stdout | lower }}"
+
+- name: Configure Backup Storage in Proxmox Datacenter
+  hosts: proxmox
+  become: yes
+  vars_prompt:
+    - name: pbs_admin_password
+      prompt: "Enter the PBS root password for Proxmox Datacenter storage integration"
+      private: true
+      confirm: true
+      salt_size: 8
+
+  tasks:
+    - name: Add Data Storage to Proxmox Datacenter
+      ansible.builtin.command:
+        cmd: pvesh create /storage --storage pbs-backups --type pbs --content backup --server {{ proxmox_network_subnet }}.{{ container_id }} --username root@pam --password "{{ pbs_admin_password }}" --datastore backups --fingerprint "{{ hostvars[groups['pbs'][0]]['pbs_fingerprint'] }}"
+      register: storage_add
+      failed_when:
+        - storage_add.rc != 0
+        - "'already exists' not in storage_add.stderr"
+      changed_when: storage_add.rc == 0
+      no_log: true
+      when: container_backup_enabled is defined and container_backup_enabled | bool
+
+    - name: Verify PBS storage was added to Proxmox
+      ansible.builtin.command:
+        cmd: pvesh get /storage --output-format json
+      register: storage_list
+      failed_when: false
+      when: container_backup_enabled is defined and container_backup_enabled | bool
+
+    - name: Display storage configuration result
+      ansible.builtin.debug:
+        msg: |
+          Storage addition result: {{ 'Success' if storage_add.rc == 0 else 'Already exists or failed' }}
+          PBS storage available: {{ 'Yes' if 'pbs-backups' in storage_list.stdout else 'No' }}
+          {% if storage_add.rc != 0 and 'already exists' not in (storage_add.stderr | default('')) %}
+          Error occurred during storage addition. Check Proxmox logs for details.
+          {% endif %}
+      when: container_backup_enabled is defined and container_backup_enabled | bool
+
+    - name: Set variable with excluded container IDs for backup jobs
+      ansible.builtin.set_fact:
+        excluded_container_ids: "{{ container_excluded_ids_from_backups | join(',') }}"
+      when: container_backup_enabled is defined and container_backup_enabled | bool
+
+    - name: Configure backup for all VMs and containers Except {{ excluded_container_ids }}
+      ansible.builtin.shell:
+          pvesh create /cluster/backup \
+            --id "{{ container_backup_id }}" \
+            --all 1 \
+            --compress "{{ container_backup_compression }}" \
+            --comment "{{ container_backup_description }} except [{{ excluded_container_ids }}]" \
+            --enabled 1 \
+            --exclude "{{ excluded_container_ids }}" \
+            --mode "{{ container_backup_mode }}" \
+            --node "{{ ansible_hostname }}" \
+            --prune-backups "{{ container_backup_prune_method }}" \
+            --schedule "{{ container_backup_schedule }}" \
+            --storage "pbs-backups"
+      when: container_backup_enabled is defined and container_backup_enabled | bool
+
+    - name: Run an immediate backup for all VMs and containers
+      ansible.builtin.shell:
+          vzdump \
+            --all 1 \
+            --compress "{{ container_backup_compression }}" \
+            --exclude "{{ excluded_container_ids }}" \
+            --mode "{{ container_backup_mode }}" \
+            --node "{{ ansible_hostname }}" \
+            --storage "pbs-backups"
+      when:
+        - container_backup_enabled is defined and container_backup_enabled | bool
+        - container_backup_immediate is defined and container_backup_immediate | bool
