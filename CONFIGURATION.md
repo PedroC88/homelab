@@ -352,25 +352,46 @@ container_default_user_home_path: "/etc/openvpn"
 **Service port**: 1194/UDP
 **Management**: SSH into container for client certificate generation
 
-### Proxmox Backup Server
+### Proxmox Backup Server (PBS)
 
-**File**: `containers/proxmox-backup-variables.yml`
+**File**: `containers/pbs-variables.yml`
 
 ```yaml
-# Proxmox Backup Server settings
-container_id: 114
-container_type: "proxmox-backup"
-container_hostname: "backup.local"
-container_memory: 2048                # 2GB for backup operations
+# PBS Container Configuration
+container_id: 101                     # Core service, low ID preferred
+container_type: "pbs"                 # Proxmox Backup Server
+container_hostname: "pbs.local"
+container_memory: 4096                # 4GB for backup operations
 container_cores: 2                    # 2 cores for compression
-container_storage_size: 8             # 8GB for OS and app
+container_storage_size: 32            # 32GB for OS and PBS app
 
-# Backup server user configuration
-container_default_user_group: "backup"
-container_default_user_home_path: "/var/lib/proxmox-backup"
+# PBS user configuration
+container_default_user_group: "proxmox-backup"
+container_default_user_home_path: "/home/pedro"
+container_nas_username: "pbs"         # NAS user for backup storage
+
+# Backup Configuration (Optional)
+container_backup_enabled: true        # Enable backup storage integration
+container_backup_immediate: true      # Run immediate backup after setup
+container_backup_id: "all-weekly"     # Backup job identifier
+container_excluded_ids_from_backups:  # VMs/Containers to exclude
+  - "100"  # TrueNAS VM
+  - "101"  # PBS container itself
+container_backup_compression: "zstd"  # Compression algorithm
+container_backup_mode: "snapshot"     # snapshot | suspend | stop
+container_backup_schedule: "sun 02:00" # Weekly on Sundays at 2:00 AM
+container_backup_prune_method: "keep-last=4,keep-monthly=2"
 ```
 
-**Post-deployment access**: `https://192.168.1.114:8007`
+**Post-deployment access**: `https://192.168.1.101:8007`
+
+**Key Features**:
+- **Automatic SSL fingerprint detection** for secure Proxmox integration
+- **Secure password prompts** for authentication (no passwords in files)
+- **Conditional backup configuration** - only runs when `container_backup_enabled: true`
+- **Immediate backup option** - runs first backup when `container_backup_immediate: true`
+- **NAS integration** for backup storage (when configured)
+- **Automatic datastore creation** and initialization
 
 ## 🖥️ Virtual Machine Configuration
 

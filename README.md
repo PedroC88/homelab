@@ -125,14 +125,14 @@ The script will automatically:
 
 **SSH Access**:
 ```bash
-# SSH into containers (use your configured container_default_user or root)
-ssh <container_default_user>@192.168.1.114 -i tmp/ssh_keys/proxmox-backup_id_ed25519
+# SSH into PBS container (use your configured container_default_user or root)
+ssh <container_default_user>@192.168.1.101 -i tmp/ssh_keys/pbs_id_ed25519
 # OR use root for administrative access
-ssh root@192.168.1.114 -i tmp/ssh_keys/proxmox-backup_id_ed25519
+ssh root@192.168.1.101 -i tmp/ssh_keys/pbs_id_ed25519
 ```
 
 **Service URLs**:
-- **Proxmox Backup Server**: `https://192.168.1.114:8007`
+- **Proxmox Backup Server**: `https://192.168.1.101:8007`
 - **TrueNAS**: `http://192.168.1.200`
 - **Home Assistant**: `http://192.168.1.201:8123`
 
@@ -142,21 +142,22 @@ ssh root@192.168.1.114 -i tmp/ssh_keys/proxmox-backup_id_ed25519
 
 - **🔧 Hybrid Infrastructure Management**: Ansible + Terraform for robust deployment
 - **🔐 Advanced Security**: SSL certificates, SSH keys, user namespace mapping (idmap)
-- **🚀 Service Automation**: Automated Proxmox Backup Server and other service setup
+- **🚀 Service Automation**: Automated PBS setup with secure integration
 - **📊 Infrastructure as Code**: Version-controlled, reproducible deployments
 - **🛡️ Unprivileged Containers**: Enhanced security with proper permission management
 - **🔄 State Management**: Terraform state tracking with rollback capabilities
+- **🔒 Secure PBS Integration**: Automatic SSL fingerprint detection and password prompts
 
 ## 🎯 Supported Services
 
 | Service | Description | Port | VM/Container ID |
 |---------|-------------|------|-----------------|
 | **TrueNAS** | Storage Server | 80 | 100 |
-| **OpenVPN** | VPN Server | 1194 | 101 |
-| **Proxmox Backup** | Backup Solution | 8007 | 102 |
-| **Home Assistant** | Home Automation | 8123 | 110 |
-| **Plex** | Media Server | 32400 | 111 |
-| **qBittorrent** | Torrent Client | 8080 | 112 |
+| **PBS** | Backup Server | 8007 | 101 |
+| **OpenVPN** | VPN Server | 1194 | 102 |
+| **Torrents** | Media Acquisition | 8080 | 103 |
+| **Plex** | Media Server | 32400 | 104 |
+| **Home Assistant** | Home Automation | 8123 | 201 |
 
 ## 📁 Project Structure
 
