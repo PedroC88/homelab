@@ -26,7 +26,6 @@
       ansible.builtin.apt:
         update_cache: yes
         upgrade: dist
-      become: yes
 
     - name: Install required system packages
       ansible.builtin.apt:
@@ -43,7 +42,47 @@
           - gnupg
           - lsb-release
         state: present
-      become: yes
+
+    # SSL User Group Setup
+    - name: Create ssluser group
+      ansible.builtin.group:
+        name: ssluser
+        state: present
+
+    # SSL Certificate Setup
+    - name: Create SSL certificates directory
+      ansible.builtin.file:
+        path: /etc/ssl/certs/monitor
+        state: directory
+        owner: root
+        group: ssluser
+        mode: '0750'
+
+    - name: Create SSL private key directory
+      ansible.builtin.file:
+        path: /etc/ssl/private
+        state: directory
+        owner: root
+        group: ssluser
+        mode: '0750'
+
+    - name: Copy SSL certificate to container
+      ansible.builtin.copy:
+        src: "{{ container_default_user_home_path }}/monitor.crt"
+        dest: /etc/ssl/certs/monitor/monitor.crt
+        owner: root
+        group: ssluser
+        mode: '0640'
+        remote_src: yes
+
+    - name: Copy SSL private key to container
+      ansible.builtin.copy:
+        src: "{{ container_default_user_home_path }}/monitor.key"
+        dest: /etc/ssl/private/monitor.key
+        owner: root
+        group: ssluser
+        mode: '0640'
+        remote_src: yes
 
     # Prometheus Installation
     - name: Create prometheus system user
@@ -53,7 +92,6 @@
         shell: /bin/false
         home: /var/lib/prometheus
         create_home: no
-      become: yes
 
     - name: Create prometheus directories
       ansible.builtin.file:
@@ -67,7 +105,6 @@
         - "{{ prometheus_data_dir }}"
         - /var/lib/prometheus
         - /etc/prometheus/rules
-      become: yes
 
     - name: Download and extract Prometheus
       ansible.builtin.unarchive:
@@ -76,7 +113,6 @@
         remote_src: yes
         owner: prometheus
         group: prometheus
-      become: yes
 
     - name: Copy Prometheus binaries
       ansible.builtin.copy:
@@ -89,7 +125,6 @@
       loop:
         - prometheus
         - promtool
-      become: yes
 
     - name: Copy Prometheus console files
       ansible.builtin.copy:
@@ -102,7 +137,6 @@
       loop:
         - consoles
         - console_libraries
-      become: yes
 
     - name: Create Prometheus configuration file
       ansible.builtin.copy:
@@ -118,6 +152,11 @@
             - job_name: 'prometheus'
               static_configs:
                 - targets: ['localhost:{{ prometheus_port }}']
+              scheme: https
+              tls_config:
+                cert_file: /etc/ssl/certs/monitor/monitor.crt
+                key_file: /etc/ssl/private/monitor.key
+                insecure_skip_verify: true
 
             - job_name: 'proxmox-host'
               static_configs:
@@ -128,7 +167,17 @@
         owner: prometheus
         group: prometheus
         mode: '0644'
-      become: yes
+
+    - name: Create Prometheus web configuration for SSL
+      ansible.builtin.copy:
+        content: |
+          tls_server_config:
+            cert_file: /etc/ssl/certs/monitor/monitor.crt
+            key_file: /etc/ssl/private/monitor.key
+        dest: "{{ prometheus_config_dir }}/web.yml"
+        owner: prometheus
+        group: prometheus
+        mode: '0644'
 
     - name: Create Prometheus systemd service
       ansible.builtin.copy:
@@ -148,13 +197,13 @@
               --web.console.templates={{ prometheus_config_dir }}/consoles \
               --web.console.libraries={{ prometheus_config_dir }}/console_libraries \
               --web.listen-address=0.0.0.0:{{ prometheus_port }} \
-              --web.enable-lifecycle
+              --web.enable-lifecycle \
+              --web.config.file={{ prometheus_config_dir }}/web.yml
 
           [Install]
           WantedBy=multi-user.target
         dest: /etc/systemd/system/prometheus.service
         mode: '0644'
-      become: yes
 
     # Grafana Installation
     - name: Create keyrings directory
@@ -162,29 +211,24 @@
         path: /etc/apt/keyrings
         state: directory
         mode: '0755'
-      become: yes
 
     - name: Add Grafana GPG key
       ansible.builtin.get_url:
         url: https://apt.grafana.com/gpg.key
         dest: /etc/apt/keyrings/grafana.asc
         mode: '0644'
-        creates: /etc/apt/keyrings/grafana.asc
-      become: yes
 
     - name: Add Grafana repository
       ansible.builtin.apt_repository:
         repo: "deb [signed-by=/etc/apt/keyrings/grafana.asc] https://apt.grafana.com stable main"
         state: present
         filename: grafana
-      become: yes
 
     - name: Install Grafana
       ansible.builtin.apt:
         name: grafana
         state: present
         update_cache: yes
-      become: yes
 
     - name: Configure Grafana to listen on all interfaces
       ansible.builtin.lineinfile:
@@ -192,7 +236,6 @@
         regexp: '^;?http_addr'
         line: 'http_addr = 0.0.0.0'
         backup: yes
-      become: yes
 
     - name: Configure Grafana port
       ansible.builtin.lineinfile:
@@ -200,7 +243,6 @@
         regexp: '^;?http_port'
         line: 'http_port = {{ grafana_port }}'
         backup: yes
-      become: yes
 
     - name: Configure Grafana domain
       ansible.builtin.lineinfile:
@@ -208,12 +250,48 @@
         regexp: '^;?domain'
         line: 'domain = {{ container_hostname }}'
         backup: yes
-      become: yes
+
+    - name: Enable Grafana HTTPS protocol
+      ansible.builtin.lineinfile:
+        path: /etc/grafana/grafana.ini
+        regexp: '^;?protocol'
+        line: 'protocol = https'
+        insertafter: '^\[server\]'
+        firstmatch: true
+        backup: yes
+
+    - name: Configure Grafana SSL certificate
+      ansible.builtin.lineinfile:
+        path: /etc/grafana/grafana.ini
+        regexp: '^;?cert_file'
+        line: 'cert_file = /etc/ssl/certs/monitor/monitor.crt'
+        insertafter: '^\[server\]'
+        firstmatch: true
+        backup: yes
+
+    - name: Configure Grafana SSL private key
+      ansible.builtin.lineinfile:
+        path: /etc/grafana/grafana.ini
+        regexp: '^;?cert_key'
+        line: 'cert_key = /etc/ssl/private/monitor.key'
+        insertafter: '^\[server\]'
+        firstmatch: true
+        backup: yes
+
+    # Add all users to SSL group
+    - name: Add users to ssluser group
+      ansible.builtin.user:
+        name: "{{ item }}"
+        groups: ssluser
+        append: yes
+      loop:
+        - "{{ container_default_user }}"
+        - prometheus
+        - grafana
 
     - name: Reload systemd daemon
       ansible.builtin.systemd:
         daemon_reload: yes
-      become: yes
 
     - name: Enable and start Prometheus and Grafana services
       ansible.builtin.systemd:
@@ -223,7 +301,6 @@
       loop:
         - prometheus
         - grafana-server
-      become: yes
 
     - name: Wait for Prometheus to be ready
       ansible.builtin.wait_for:
@@ -261,13 +338,14 @@
 
           Access URLs:
           ============
-          Prometheus: http://{{ proxmox_network_subnet }}.{{ container_id }}:{{ prometheus_port }}
-          Grafana: http://{{ proxmox_network_subnet }}.{{ container_id }}:{{ grafana_port }} (admin/admin)
+          Prometheus: https://{{ proxmox_network_subnet }}.{{ container_id }}:{{ prometheus_port }}
+          Grafana: https://{{ proxmox_network_subnet }}.{{ container_id }}:{{ grafana_port }} (admin/admin)
 
     - name: Test Prometheus targets
       ansible.builtin.uri:
-        url: "http://localhost:{{ prometheus_port }}/api/v1/targets"
+        url: "https://localhost:{{ prometheus_port }}/api/v1/targets"
         method: GET
+        validate_certs: no
       register: prometheus_targets
       failed_when: false
 
@@ -304,8 +382,8 @@
           Status: {{ container_status.stdout }}
 
           Services Available:
-          - Prometheus: http://{{ proxmox_network_subnet }}.{{ container_id }}:9090
-          - Grafana: http://{{ proxmox_network_subnet }}.{{ container_id }}:3000
+          - Prometheus: https://{{ proxmox_network_subnet }}.{{ container_id }}:9090
+          - Grafana: https://{{ proxmox_network_subnet }}.{{ container_id }}:3000
 
           Default Grafana Login: admin/admin (change on first login)
 
@@ -315,6 +393,6 @@
 
           Next Steps:
           1. Access Grafana and change default password
-          2. Add Prometheus as a data source: http://localhost:9090
+          2. Add Prometheus as a data source: https://localhost:9090
           3. Import dashboards for Node Exporter metrics
           4. Configure alerting rules as needed
