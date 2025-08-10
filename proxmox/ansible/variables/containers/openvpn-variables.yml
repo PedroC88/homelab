@@ -1,5 +1,5 @@
-# Plex Container Configuration
-# This file contains the configuration for a Plex Media Server container in Proxmox.
+# OpenVPN Container Configuration for Proxmox
+# This file contains the configuration for an OpenVPN container in Proxmox.
 
 # LXC Container Details
 container_id: 106

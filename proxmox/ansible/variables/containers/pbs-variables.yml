@@ -1,5 +1,5 @@
-# Plex Container Configuration
-# This file contains the configuration for a Plex Media Server container in Proxmox.
+# Proxmox Backup Server Container Configuration for Proxmox
+# This file contains the configuration for a Proxmox Backup Server container in Proxmox.
 
 # LXC Container Details
 container_id: 101      # Although this container is deployed last, I prefer to keep the ID low as it's a core service
