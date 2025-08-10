@@ -1,0 +1,37 @@
+# Hardware Monitoring Configuration for Proxmox
+# This file contains the configuration for a Proxmox Hardware Monitoring container.
+
+# LXC Container Details
+container_id: 102
+container_type: "monitor"
+container_hostname: "monitor.local"
+container_description: "Proxmox Hardware Monitoring container"
+container_memory: 4096
+container_cores: 2
+container_unprivileged: true
+container_onboot: true
+container_start: true
+container_storage: "local-lvm"
+container_storage_size: 32
+container_template: "ubuntu-25.04-standard_25.04-1.1_amd64.tar.zst"
+
+# Container-Specific Configuration
+container_default_user_group: "proxmox-monitor"
+container_default_user: "pedro"
+container_default_user_home_path: "/home/pedro"
+
+# Monitoring Stack Configuration
+# Prometheus Configuration
+prometheus_version: "2.45.0"
+prometheus_port: 9090
+prometheus_config_dir: "/etc/prometheus"
+prometheus_data_dir: "/var/lib/prometheus"
+
+# Grafana Configuration
+grafana_version: "latest"
+grafana_port: 3000
+grafana_config_dir: "/etc/grafana"
+grafana_data_dir: "/var/lib/grafana"
+
+# Node Exporter Configuration
+node_exporter_port: 9100

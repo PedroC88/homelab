@@ -292,14 +292,13 @@ install-container() {
     fi
 
     container_description=$(grep -oP 'container_description: "\K[^"]*' "$ansible_vars_relative_path/containers/$containerName-variables.yml")
-
-    echo "Deploying $container_description using Ansible..."
-
     container_variables_path="$ansible_vars_relative_path/containers/$containerName-variables.yml"
     container_type=$(grep -oP 'container_type: "\K[^"]*' "$container_variables_path")
     mkdir -p "$terraform_instances_containers_relative_path/$container_type"
     cp $terraform_templates_containers_relative_path/*.tf $terraform_instances_containers_relative_path/$container_type/
     container_ssl_certs_path=$(grep -oP 'container_default_user_home_path: "\K[^"]*' "$container_variables_path")
+
+    echo "Deploying $container_description using Ansible..."
 
     # Deploy the container using Terraform
     if ! ansible-playbook \

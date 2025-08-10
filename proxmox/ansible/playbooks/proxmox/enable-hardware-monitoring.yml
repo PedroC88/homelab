@@ -1,0 +1,73 @@
+- name: Configure Proxmox Host for Hardware Monitoring
+  hosts: proxmox
+  become: true
+  tasks:
+
+    - name: Ensure APT cache is updated
+      ansible.builtin.apt:
+        update_cache: yes
+        cache_valid_time: 3600
+
+    - name: Install hardware monitoring packages
+      ansible.builtin.apt:
+        name:
+          - lm-sensors
+          - smartmontools
+          - nvme-cli
+        state: present
+
+    - name: Detect sensors (automated non-interactive mode)
+      ansible.builtin.shell: sensors-detect --auto
+      register: sensors_detect
+      changed_when: "'No sensors found' not in sensors_detect.stdout"
+
+    - name: Download Node Exporter binary
+      ansible.builtin.get_url:
+        url: https://github.com/prometheus/node_exporter/releases/download/v1.8.2/node_exporter-1.8.2.linux-amd64.tar.gz
+        dest: /tmp/node_exporter.tar.gz
+        mode: '0644'
+
+    - name: Extract Node Exporter
+      ansible.builtin.unarchive:
+        src: /tmp/node_exporter.tar.gz
+        dest: /usr/local/bin/
+        remote_src: yes
+        extra_opts: [--strip-components=1]
+      args:
+        creates: /usr/local/bin/node_exporter
+
+    - name: Create node_exporter user
+      ansible.builtin.user:
+        name: node_exporter
+        shell: /usr/sbin/nologin
+        system: yes
+        create_home: no
+
+    - name: Create systemd service for Node Exporter
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/node_exporter.service
+        content: |
+          [Unit]
+          Description=Prometheus Node Exporter
+          After=network.target
+
+          [Service]
+          User=node_exporter
+          ExecStart=/usr/local/bin/node_exporter
+          Restart=always
+
+          [Install]
+          WantedBy=multi-user.target
+      notify: Restart node_exporter
+
+    - name: Enable and start node_exporter
+      ansible.builtin.systemd:
+        name: node_exporter
+        enabled: yes
+        state: started
+
+  handlers:
+    - name: Restart node_exporter
+      ansible.builtin.systemd:
+        name: node_exporter
+        state: restarted

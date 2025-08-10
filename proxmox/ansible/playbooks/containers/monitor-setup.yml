@@ -1,0 +1,320 @@
+- name: Pre-configure container {{ container_id }} for monitoring stack
+  hosts: proxmox
+  become: yes
+
+  tasks:
+    - name: "Start container {{ container_id }} if not running"
+      ansible.builtin.shell: |
+        if pct status {{ container_id }} | grep -q "status: stopped"; then
+          pct start {{ container_id }}
+        fi
+
+    - name: Wait for container to be ready
+      ansible.builtin.wait_for:
+        port: 22
+        delay: 10
+        timeout: 60
+        state: started
+
+- name: Configure container {{ container_id }} - {{ container_type }} for Prometheus and Grafana
+  hosts: monitor
+  vars:
+    ansible_user: "root"
+
+  tasks:
+    - name: Update system packages
+      ansible.builtin.apt:
+        update_cache: yes
+        upgrade: dist
+      become: yes
+
+    - name: Install required system packages
+      ansible.builtin.apt:
+        name:
+          - wget
+          - curl
+          - tar
+          - adduser
+          - libfontconfig1
+          - musl
+          - software-properties-common
+          - apt-transport-https
+          - ca-certificates
+          - gnupg
+          - lsb-release
+        state: present
+      become: yes
+
+    # Prometheus Installation
+    - name: Create prometheus system user
+      ansible.builtin.user:
+        name: prometheus
+        system: yes
+        shell: /bin/false
+        home: /var/lib/prometheus
+        create_home: no
+      become: yes
+
+    - name: Create prometheus directories
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        owner: prometheus
+        group: prometheus
+        mode: '0755'
+      loop:
+        - "{{ prometheus_config_dir }}"
+        - "{{ prometheus_data_dir }}"
+        - /var/lib/prometheus
+        - /etc/prometheus/rules
+      become: yes
+
+    - name: Download and extract Prometheus
+      ansible.builtin.unarchive:
+        src: "https://github.com/prometheus/prometheus/releases/download/v{{ prometheus_version }}/prometheus-{{ prometheus_version }}.linux-amd64.tar.gz"
+        dest: /tmp
+        remote_src: yes
+        owner: prometheus
+        group: prometheus
+      become: yes
+
+    - name: Copy Prometheus binaries
+      ansible.builtin.copy:
+        src: "/tmp/prometheus-{{ prometheus_version }}.linux-amd64/{{ item }}"
+        dest: "/usr/local/bin/{{ item }}"
+        owner: prometheus
+        group: prometheus
+        mode: '0755'
+        remote_src: yes
+      loop:
+        - prometheus
+        - promtool
+      become: yes
+
+    - name: Copy Prometheus console files
+      ansible.builtin.copy:
+        src: "/tmp/prometheus-{{ prometheus_version }}.linux-amd64/{{ item }}"
+        dest: "{{ prometheus_config_dir }}/{{ item }}"
+        owner: prometheus
+        group: prometheus
+        mode: '0644'
+        remote_src: yes
+      loop:
+        - consoles
+        - console_libraries
+      become: yes
+
+    - name: Create Prometheus configuration file
+      ansible.builtin.copy:
+        content: |
+          global:
+            scrape_interval: 15s
+            evaluation_interval: 15s
+
+          rule_files:
+            - "rules/*.yml"
+
+          scrape_configs:
+            - job_name: 'prometheus'
+              static_configs:
+                - targets: ['localhost:{{ prometheus_port }}']
+
+            - job_name: 'proxmox-host'
+              static_configs:
+                - targets: ['{{ proxmox_server_ip }}:{{ node_exporter_port }}']
+              scrape_interval: 30s
+              metrics_path: /metrics
+        dest: "{{ prometheus_config_dir }}/prometheus.yml"
+        owner: prometheus
+        group: prometheus
+        mode: '0644'
+      become: yes
+
+    - name: Create Prometheus systemd service
+      ansible.builtin.copy:
+        content: |
+          [Unit]
+          Description=Prometheus
+          Wants=network-online.target
+          After=network-online.target
+
+          [Service]
+          User=prometheus
+          Group=prometheus
+          Type=simple
+          ExecStart=/usr/local/bin/prometheus \
+              --config.file={{ prometheus_config_dir }}/prometheus.yml \
+              --storage.tsdb.path={{ prometheus_data_dir }} \
+              --web.console.templates={{ prometheus_config_dir }}/consoles \
+              --web.console.libraries={{ prometheus_config_dir }}/console_libraries \
+              --web.listen-address=0.0.0.0:{{ prometheus_port }} \
+              --web.enable-lifecycle
+
+          [Install]
+          WantedBy=multi-user.target
+        dest: /etc/systemd/system/prometheus.service
+        mode: '0644'
+      become: yes
+
+    # Grafana Installation
+    - name: Create keyrings directory
+      ansible.builtin.file:
+        path: /etc/apt/keyrings
+        state: directory
+        mode: '0755'
+      become: yes
+
+    - name: Add Grafana GPG key
+      ansible.builtin.get_url:
+        url: https://apt.grafana.com/gpg.key
+        dest: /etc/apt/keyrings/grafana.asc
+        mode: '0644'
+        creates: /etc/apt/keyrings/grafana.asc
+      become: yes
+
+    - name: Add Grafana repository
+      ansible.builtin.apt_repository:
+        repo: "deb [signed-by=/etc/apt/keyrings/grafana.asc] https://apt.grafana.com stable main"
+        state: present
+        filename: grafana
+      become: yes
+
+    - name: Install Grafana
+      ansible.builtin.apt:
+        name: grafana
+        state: present
+        update_cache: yes
+      become: yes
+
+    - name: Configure Grafana to listen on all interfaces
+      ansible.builtin.lineinfile:
+        path: /etc/grafana/grafana.ini
+        regexp: '^;?http_addr'
+        line: 'http_addr = 0.0.0.0'
+        backup: yes
+      become: yes
+
+    - name: Configure Grafana port
+      ansible.builtin.lineinfile:
+        path: /etc/grafana/grafana.ini
+        regexp: '^;?http_port'
+        line: 'http_port = {{ grafana_port }}'
+        backup: yes
+      become: yes
+
+    - name: Configure Grafana domain
+      ansible.builtin.lineinfile:
+        path: /etc/grafana/grafana.ini
+        regexp: '^;?domain'
+        line: 'domain = {{ container_hostname }}'
+        backup: yes
+      become: yes
+
+    - name: Reload systemd daemon
+      ansible.builtin.systemd:
+        daemon_reload: yes
+      become: yes
+
+    - name: Enable and start Prometheus and Grafana services
+      ansible.builtin.systemd:
+        name: "{{ item }}"
+        enabled: yes
+        state: started
+      loop:
+        - prometheus
+        - grafana-server
+      become: yes
+
+    - name: Wait for Prometheus to be ready
+      ansible.builtin.wait_for:
+        port: "{{ prometheus_port }}"
+        delay: 10
+        timeout: 60
+        msg: "Prometheus not ready after 60 seconds"
+
+    - name: Wait for Grafana to be ready
+      ansible.builtin.wait_for:
+        port: "{{ grafana_port }}"
+        delay: 10
+        timeout: 60
+        msg: "Grafana not ready after 60 seconds"
+
+    - name: Check Prometheus service status
+      ansible.builtin.command:
+        cmd: systemctl is-active prometheus
+      register: prometheus_status
+      failed_when: false
+
+    - name: Check Grafana service status
+      ansible.builtin.command:
+        cmd: systemctl is-active grafana-server
+      register: grafana_status
+      failed_when: false
+
+    - name: Display services status
+      ansible.builtin.debug:
+        msg: |
+          Monitoring Stack Status:
+          ========================
+          Prometheus: {{ prometheus_status.stdout }}
+          Grafana: {{ grafana_status.stdout }}
+
+          Access URLs:
+          ============
+          Prometheus: http://{{ proxmox_network_subnet }}.{{ container_id }}:{{ prometheus_port }}
+          Grafana: http://{{ proxmox_network_subnet }}.{{ container_id }}:{{ grafana_port }} (admin/admin)
+
+    - name: Test Prometheus targets
+      ansible.builtin.uri:
+        url: "http://localhost:{{ prometheus_port }}/api/v1/targets"
+        method: GET
+      register: prometheus_targets
+      failed_when: false
+
+    - name: Display Prometheus targets status
+      ansible.builtin.debug:
+        msg: "Prometheus targets endpoint accessible: {{ 'Yes' if prometheus_targets.status == 200 else 'No' }}"
+
+- name: Start/Stop container {{ container_id }} - {{ container_type }} as per settings
+  hosts: proxmox
+  become: yes
+
+  tasks:
+    - name: "Stop container when requested"
+      ansible.builtin.shell:
+        cmd: pct stop {{ container_id }}
+      when: not (container_start | default(false))
+
+    - name: "Get container status"
+      ansible.builtin.command:
+        cmd: pct status {{ container_id }}
+      register: container_status
+
+    - name: "Display container status"
+      ansible.builtin.debug:
+        msg: "Container {{ container_id }} status: {{ container_status.stdout }}"
+
+    - name: Display final monitoring stack information
+      ansible.builtin.debug:
+        msg: |
+          Monitoring Stack Deployment Complete!
+          =====================================
+
+          Container: {{ container_id }} ({{ container_type }})
+          Status: {{ container_status.stdout }}
+
+          Services Available:
+          - Prometheus: http://{{ proxmox_network_subnet }}.{{ container_id }}:9090
+          - Grafana: http://{{ proxmox_network_subnet }}.{{ container_id }}:3000
+
+          Default Grafana Login: admin/admin (change on first login)
+
+          Prometheus Targets:
+          - Proxmox Host Node Exporter: {{ proxmox_server_ip }}:9100
+          - Prometheus Self: localhost:9090
+
+          Next Steps:
+          1. Access Grafana and change default password
+          2. Add Prometheus as a data source: http://localhost:9090
+          3. Import dashboards for Node Exporter metrics
+          4. Configure alerting rules as needed

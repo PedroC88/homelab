@@ -8,6 +8,7 @@ ifGenerateProxmoxSslCert=$(grep -E '^generateProxmoxSslCert: yes' "$deploymentSe
 ifGenerateProxmoxSshKey=$(grep -E '^generateProxmoxSshKey: yes' "$deploymentSettings")
 ifInstallAnsible=$(grep -E '^installAnsible: yes' "$deploymentSettings")
 ifUpdateProxmoxDataCenterSettings=$(grep -E '^updateProxmoxDataCenterSettings: yes' "$deploymentSettings")
+ifEnableProxmoxHardwareMonitoring=$(grep -E '^enableProxmoxHardwareMonitoring: yes' "$deploymentSettings")
 ifDeployTrueNasVM=$(grep -E '^deployTrueNasVM: yes' "$deploymentSettings")
 ifConfigureMountPoints=$(grep -E '^configureMountPoints: yes' "$deploymentSettings")
 ifDeployHassVM=$(grep -E '^deployHassVM: yes' "$deploymentSettings")
@@ -108,6 +109,21 @@ else
     echo -e "${YELLOW}Skipping Proxmox DataCenter configuration update.${NC}"
 fi
 
+# Enable Proxmox hardware monitoring if configured
+if [[ ! -z $ifEnableProxmoxHardwareMonitoring ]]; then
+    echo "Enabling Proxmox hardware monitoring..."
+    if ! ansible-playbook \
+            -i "./ansible/inventories/inventory-root.ini" \
+            -e "@./ansible/variables/source-code-variables.yml" \
+            -e "@./ansible/variables/proxmox-infrastructure.yml" \
+            ansible/playbooks/proxmox/enable-hardware-monitoring.yml; then
+        echo -e "$FINAL_MESSAGE_ERROR"
+        exit 1
+    fi
+else
+    echo -e "${YELLOW}Skipping Proxmox hardware monitoring configuration.${NC}"
+fi
+
 # Deploy the TrueNAS Virtual Machine using Ansible
 proxmox_network_subnet=$(grep -oP 'proxmox_network_subnet: \"\K[^"]*' $ansible_vars_relative_path/proxmox-infrastructure.yml)
 trueNAS_id=$(grep -oP 'vm_id: \K\d+' $ansible_vars_relative_path/vms/trueNAS-variables.yml)
@@ -143,12 +159,21 @@ TrueNAS Virtual Machine deployment completed successfully.
 Before continuing, please ensure to complete the following steps:
 1. Manually install the TrueNAS ISO on the VM.
 2. Configure your storage as desired
-3. Create a SMB share called plex
+3. Create a SMB share called plex (if deploying the Plex or torrents containers)
 4. Create a User called plex with rwx access to the plex share (make note of the user password, you will be prompted for it later)
 5. Make sure the trueNAS web interface is accessible on the following IP: $proxmox_network_subnet.$trueNAS_id
+6. Optionally configure the TrueNAS VM to use an SSL certificate for secure access.
+7. Optionally configure alerts for the TrueNAS VM to notify you of any issues.
 ****************************************************************************${NC}"
 else
     echo -e "${YELLOW}Skipping TrueNAS Virtual Machine deployment.${NC}"
+fi
+
+# Deploy the monitor container using Ansible
+if [[ ! -z $ifEnableProxmoxHardwareMonitoring ]]; then
+    install-container "monitor"
+else
+    echo -e "${YELLOW}Skipping Monitor container deployment.${NC}"
 fi
 
 # Configure mount points for containers using Ansible
