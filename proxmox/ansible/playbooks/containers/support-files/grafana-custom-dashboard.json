@@ -533,11 +533,11 @@
               },
               {
                 "color": "rgba(237, 129, 40, 0.89)",
-                "value": 0.6
+                "value": 0.75
               },
               {
                 "color": "#d44a3a",
-                "value": 0.8
+                "value": 0.85
               }
             ]
           },
@@ -611,11 +611,11 @@
               },
               {
                 "color": "orange",
-                "value": 60
+                "value": 75
               },
               {
                 "color": "red",
-                "value": 80
+                "value": 85
               }
             ]
           },
@@ -2002,7 +2002,6 @@
                 "value": [
                   {
                     "options": {
-                      "from": 0,
                       "result": {
                         "color": "green",
                         "index": 0
@@ -2028,8 +2027,7 @@
                       "result": {
                         "color": "red",
                         "index": 2
-                      },
-                      "to": 2
+                      }
                     },
                     "type": "range"
                   },
@@ -2415,7 +2413,7 @@
             "h": 10,
             "w": 12,
             "x": 0,
-            "y": 118
+            "y": 73
           },
           "id": 29,
           "options": {
@@ -2520,7 +2518,7 @@
             "h": 10,
             "w": 12,
             "x": 12,
-            "y": 118
+            "y": 73
           },
           "id": 24,
           "options": {
@@ -2652,7 +2650,7 @@
             "h": 9,
             "w": 24,
             "x": 0,
-            "y": 162
+            "y": 131
           },
           "id": 2,
           "options": {
@@ -2762,7 +2760,7 @@
             "h": 10,
             "w": 24,
             "x": 0,
-            "y": 171
+            "y": 140
           },
           "id": 5,
           "options": {
@@ -2874,7 +2872,7 @@
             "h": 8,
             "w": 24,
             "x": 0,
-            "y": 181
+            "y": 150
           },
           "id": 9,
           "options": {
@@ -2994,7 +2992,7 @@
             "h": 12,
             "w": 24,
             "x": 0,
-            "y": 189
+            "y": 158
           },
           "id": 13,
           "options": {
@@ -3115,7 +3113,7 @@
             "h": 10,
             "w": 24,
             "x": 0,
-            "y": 201
+            "y": 170
           },
           "id": 12,
           "options": {
@@ -3238,10 +3236,10 @@
             "overrides": []
           },
           "gridPos": {
-            "h": 16,
-            "w": 12,
+            "h": 14,
+            "w": 24,
             "x": 0,
-            "y": 119
+            "y": 74
           },
           "id": 43,
           "options": {
@@ -3276,6 +3274,133 @@
             }
           ],
           "title": "CPU Temperature",
+          "type": "timeseries"
+        }
+      ],
+      "title": "Power and Thermals",
+      "type": "row"
+    },
+    {
+      "collapsed": true,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 26
+      },
+      "id": 45,
+      "panels": [
+        {
+          "datasource": {
+            "uid": "PBFA97CFB590B2093"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "fixedColor": "green",
+                "mode": "shades"
+              },
+              "custom": {
+                "axisBorderShow": false,
+                "axisCenteredZero": false,
+                "axisColorMode": "text",
+                "axisLabel": "",
+                "axisPlacement": "auto",
+                "barAlignment": 0,
+                "barWidthFactor": 0.6,
+                "drawStyle": "line",
+                "fillOpacity": 0,
+                "gradientMode": "none",
+                "hideFrom": {
+                  "legend": false,
+                  "tooltip": false,
+                  "viz": false
+                },
+                "insertNulls": false,
+                "lineInterpolation": "linear",
+                "lineWidth": 1,
+                "pointSize": 5,
+                "scaleDistribution": {
+                  "type": "linear"
+                },
+                "showPoints": "auto",
+                "spanNulls": false,
+                "stacking": {
+                  "group": "A",
+                  "mode": "none"
+                },
+                "thresholdsStyle": {
+                  "mode": "dashed+area"
+                }
+              },
+              "mappings": [],
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": 0
+                  },
+                  {
+                    "color": "yellow",
+                    "value": 65
+                  },
+                  {
+                    "color": "orange",
+                    "value": 75
+                  },
+                  {
+                    "color": "red",
+                    "value": 85
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 0,
+            "y": 75
+          },
+          "id": 44,
+          "options": {
+            "legend": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": false
+            },
+            "tooltip": {
+              "hideZeros": false,
+              "mode": "single",
+              "sort": "none"
+            }
+          },
+          "pluginVersion": "12.1.0",
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "PBFA97CFB590B2093"
+              },
+              "disableTextWrap": false,
+              "editorMode": "builder",
+              "expr": "node_pressure_io_waiting_seconds_total",
+              "fullMetaSearch": false,
+              "hide": false,
+              "includeNullMetadata": true,
+              "instant": false,
+              "legendFormat": "__auto",
+              "range": true,
+              "refId": "A",
+              "useBackend": false
+            }
+          ],
+          "title": "IO",
           "type": "timeseries"
         },
         {
@@ -3342,18 +3467,17 @@
                     "value": 85
                   }
                 ]
-              },
-              "unit": "celsius"
+              }
             },
             "overrides": []
           },
           "gridPos": {
-            "h": 16,
-            "w": 12,
-            "x": 12,
-            "y": 119
+            "h": 8,
+            "w": 8,
+            "x": 8,
+            "y": 75
           },
-          "id": 44,
+          "id": 46,
           "options": {
             "legend": {
               "calcs": [
@@ -3361,7 +3485,7 @@
               ],
               "displayMode": "list",
               "placement": "bottom",
-              "showLegend": true
+              "showLegend": false
             },
             "tooltip": {
               "hideZeros": false,
@@ -3378,17 +3502,112 @@
               },
               "disableTextWrap": false,
               "editorMode": "builder",
-              "exemplar": false,
-              "expr": "node_hwmon_sensor_label",
+              "expr": "node_pressure_cpu_waiting_seconds_total",
               "fullMetaSearch": false,
-              "hide": true,
+              "hide": false,
               "includeNullMetadata": true,
-              "instant": true,
+              "instant": false,
               "legendFormat": "__auto",
-              "range": false,
-              "refId": "sensors",
+              "range": true,
+              "refId": "A",
               "useBackend": false
+            }
+          ],
+          "title": "CPU",
+          "type": "timeseries"
+        },
+        {
+          "datasource": {
+            "uid": "PBFA97CFB590B2093"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "fixedColor": "green",
+                "mode": "shades"
+              },
+              "custom": {
+                "axisBorderShow": false,
+                "axisCenteredZero": false,
+                "axisColorMode": "text",
+                "axisLabel": "",
+                "axisPlacement": "auto",
+                "barAlignment": 0,
+                "barWidthFactor": 0.6,
+                "drawStyle": "line",
+                "fillOpacity": 0,
+                "gradientMode": "none",
+                "hideFrom": {
+                  "legend": false,
+                  "tooltip": false,
+                  "viz": false
+                },
+                "insertNulls": false,
+                "lineInterpolation": "linear",
+                "lineWidth": 1,
+                "pointSize": 5,
+                "scaleDistribution": {
+                  "type": "linear"
+                },
+                "showPoints": "auto",
+                "spanNulls": false,
+                "stacking": {
+                  "group": "A",
+                  "mode": "none"
+                },
+                "thresholdsStyle": {
+                  "mode": "dashed+area"
+                }
+              },
+              "mappings": [],
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": 0
+                  },
+                  {
+                    "color": "yellow",
+                    "value": 65
+                  },
+                  {
+                    "color": "orange",
+                    "value": 75
+                  },
+                  {
+                    "color": "red",
+                    "value": 85
+                  }
+                ]
+              }
             },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 16,
+            "y": 75
+          },
+          "id": 47,
+          "options": {
+            "legend": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": false
+            },
+            "tooltip": {
+              "hideZeros": false,
+              "mode": "single",
+              "sort": "none"
+            }
+          },
+          "pluginVersion": "12.1.0",
+          "targets": [
             {
               "datasource": {
                 "type": "prometheus",
@@ -3396,44 +3615,22 @@
               },
               "disableTextWrap": false,
               "editorMode": "builder",
-              "expr": "node_hwmon_temp_celsius",
+              "expr": "node_pressure_memory_waiting_seconds_total",
               "fullMetaSearch": false,
-              "hide": true,
+              "hide": false,
               "includeNullMetadata": true,
               "instant": false,
               "legendFormat": "__auto",
               "range": true,
-              "refId": "temperatures",
+              "refId": "A",
               "useBackend": false
-            },
-            {
-              "datasource": {
-                "type": "prometheus",
-                "uid": "PBFA97CFB590B2093"
-              },
-              "editorMode": "code",
-              "expr": "node_hwmon_temp_celsius\r\n  * on(chip, sensor, instance, job)\r\n    group_left(label)\r\n    node_hwmon_sensor_label",
-              "hide": false,
-              "instant": false,
-              "legendFormat": "{{label}}",
-              "range": true,
-              "refId": "test"
             }
           ],
-          "title": "New panel",
-          "transformations": [
-            {
-              "id": "joinByField",
-              "options": {
-                "byField": "Time",
-                "mode": "outer"
-              }
-            }
-          ],
+          "title": "Memory",
           "type": "timeseries"
         }
       ],
-      "title": "Power and Thermals",
+      "title": "Bottlenecks",
       "type": "row"
     }
   ],
@@ -3468,13 +3665,13 @@
     ]
   },
   "time": {
-    "from": "now-1h",
+    "from": "now-24h",
     "to": "now"
   },
   "timepicker": {},
   "timezone": "browser",
   "title": "Proxmox - Prometheus - Custom",
   "uid": "cdmi1vzpx7p4w1",
-  "version": 1,
+  "version": 7,
   "weekStart": "monday"
 }
