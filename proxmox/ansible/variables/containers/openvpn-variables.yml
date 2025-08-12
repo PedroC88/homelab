@@ -6,7 +6,7 @@ container_id: 106
 container_type: "openvpn"
 container_hostname: "openvpn.local"
 container_description: "OpenVPN container"
-container_memory: 4096
+container_memory: 1024
 container_cores: 2
 container_unprivileged: true
 container_onboot: true

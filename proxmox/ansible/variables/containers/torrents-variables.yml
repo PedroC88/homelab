@@ -6,7 +6,7 @@ container_id: 112
 container_type: "torrents"
 container_hostname: "torrents.local"
 container_description: "Torrents container"
-container_memory: 4096
+container_memory: 1024
 container_cores: 2
 container_unprivileged: true
 container_onboot: true
