@@ -6,7 +6,7 @@ container_type: "plex"
 container_hostname: "plex.local"
 container_description: "Plex Media Server container"
 container_memory: 4096
-container_cores: 2
+container_cores: 6
 container_unprivileged: true
 container_onboot: true
 container_start: true
