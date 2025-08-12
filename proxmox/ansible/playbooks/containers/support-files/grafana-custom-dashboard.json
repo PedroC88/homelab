@@ -2413,7 +2413,7 @@
             "h": 10,
             "w": 12,
             "x": 0,
-            "y": 73
+            "y": 81
           },
           "id": 29,
           "options": {
@@ -2518,7 +2518,7 @@
             "h": 10,
             "w": 12,
             "x": 12,
-            "y": 73
+            "y": 81
           },
           "id": 24,
           "options": {
@@ -2650,7 +2650,7 @@
             "h": 9,
             "w": 24,
             "x": 0,
-            "y": 131
+            "y": 139
           },
           "id": 2,
           "options": {
@@ -2760,7 +2760,7 @@
             "h": 10,
             "w": 24,
             "x": 0,
-            "y": 140
+            "y": 148
           },
           "id": 5,
           "options": {
@@ -2872,7 +2872,7 @@
             "h": 8,
             "w": 24,
             "x": 0,
-            "y": 150
+            "y": 158
           },
           "id": 9,
           "options": {
@@ -2992,7 +2992,7 @@
             "h": 12,
             "w": 24,
             "x": 0,
-            "y": 158
+            "y": 166
           },
           "id": 13,
           "options": {
@@ -3113,7 +3113,7 @@
             "h": 10,
             "w": 24,
             "x": 0,
-            "y": 170
+            "y": 178
           },
           "id": 12,
           "options": {
@@ -3239,7 +3239,7 @@
             "h": 14,
             "w": 24,
             "x": 0,
-            "y": 74
+            "y": 82
           },
           "id": 43,
           "options": {
@@ -3297,8 +3297,7 @@
           "fieldConfig": {
             "defaults": {
               "color": {
-                "fixedColor": "green",
-                "mode": "shades"
+                "mode": "palette-classic"
               },
               "custom": {
                 "axisBorderShow": false,
@@ -3342,16 +3341,8 @@
                     "value": 0
                   },
                   {
-                    "color": "yellow",
-                    "value": 65
-                  },
-                  {
-                    "color": "orange",
-                    "value": 75
-                  },
-                  {
                     "color": "red",
-                    "value": 85
+                    "value": 80
                   }
                 ]
               }
@@ -3362,7 +3353,7 @@
             "h": 8,
             "w": 8,
             "x": 0,
-            "y": 75
+            "y": 27
           },
           "id": 44,
           "options": {
@@ -3388,8 +3379,8 @@
                 "uid": "PBFA97CFB590B2093"
               },
               "disableTextWrap": false,
-              "editorMode": "builder",
-              "expr": "node_pressure_io_waiting_seconds_total",
+              "editorMode": "code",
+              "expr": "rate(node_pressure_io_waiting_seconds_total[$__rate_interval])",
               "fullMetaSearch": false,
               "hide": false,
               "includeNullMetadata": true,
@@ -3475,7 +3466,7 @@
             "h": 8,
             "w": 8,
             "x": 8,
-            "y": 75
+            "y": 27
           },
           "id": 46,
           "options": {
@@ -3501,8 +3492,8 @@
                 "uid": "PBFA97CFB590B2093"
               },
               "disableTextWrap": false,
-              "editorMode": "builder",
-              "expr": "node_pressure_cpu_waiting_seconds_total",
+              "editorMode": "code",
+              "expr": "rate(node_pressure_cpu_waiting_seconds_total[$__rate_interval])",
               "fullMetaSearch": false,
               "hide": false,
               "includeNullMetadata": true,
@@ -3588,7 +3579,7 @@
             "h": 8,
             "w": 8,
             "x": 16,
-            "y": 75
+            "y": 27
           },
           "id": 47,
           "options": {
@@ -3614,8 +3605,8 @@
                 "uid": "PBFA97CFB590B2093"
               },
               "disableTextWrap": false,
-              "editorMode": "builder",
-              "expr": "node_pressure_memory_waiting_seconds_total",
+              "editorMode": "code",
+              "expr": "rate(node_pressure_memory_waiting_seconds_total[$__rate_interval])",
               "fullMetaSearch": false,
               "hide": false,
               "includeNullMetadata": true,
@@ -3672,6 +3663,6 @@
   "timezone": "browser",
   "title": "Proxmox - Prometheus - Custom",
   "uid": "cdmi1vzpx7p4w1",
-  "version": 7,
+  "version": 8,
   "weekStart": "monday"
 }
