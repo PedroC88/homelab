@@ -1,8 +1,14 @@
-- name: Configure Proxmox Host for Hardware Monitoring
+- name: Configure Proxmox Host for Hardware Monitoring with PVE Exporter
   hosts: proxmox
   become: true
-  tasks:
 
+  vars_prompt:
+    - name: pve_monitoring_password
+      prompt: "Enter password for the Proxmox monitoring user (prometheus@pve)"
+      private: yes
+      confirm: yes
+
+  tasks:
     - name: Ensure APT cache is updated
       ansible.builtin.apt:
         update_cache: yes
@@ -21,53 +27,157 @@
       register: sensors_detect
       changed_when: "'No sensors found' not in sensors_detect.stdout"
 
-    - name: Download Node Exporter binary
-      ansible.builtin.get_url:
-        url: https://github.com/prometheus/node_exporter/releases/download/v1.8.2/node_exporter-1.8.2.linux-amd64.tar.gz
-        dest: /tmp/node_exporter.tar.gz
-        mode: '0644'
+    - name: Create dedicated monitoring user in Proxmox
+      ansible.builtin.shell: |
+        pveum user add prometheus@pve --password "{{ pve_monitoring_password }}" --comment "Dedicated user for Prometheus PVE Exporter monitoring"
+      register: create_user_result
+      failed_when:
+        - create_user_result.rc != 0
+        - "'already exists' not in create_user_result.stderr"
+      changed_when: "'already exists' not in create_user_result.stderr"
 
-    - name: Extract Node Exporter
-      ansible.builtin.unarchive:
-        src: /tmp/node_exporter.tar.gz
-        dest: /usr/local/bin/
-        remote_src: yes
-        extra_opts: [--strip-components=1]
-      args:
-        creates: /usr/local/bin/node_exporter
+    - name: Assign PVEAuditor role to monitoring user
+      ansible.builtin.shell: |
+        pveum aclmod / -user prometheus@pve -role PVEAuditor
+      register: assign_role_result
+      changed_when: assign_role_result.rc == 0
 
-    - name: Create node_exporter user
+    - name: Display user creation results
+      ansible.builtin.debug:
+        msg: |
+          Monitoring user setup completed:
+          User creation: {{ 'Created new user' if create_user_result.changed else 'User already exists' }}
+          Role assignment: {{ 'Role assigned successfully' if assign_role_result.changed else 'Role assignment completed' }}
+
+    - name: Install Python3 and pip
+      ansible.builtin.apt:
+        name:
+          - python3
+          - python3-pip
+          - python3-venv
+        state: present
+
+    - name: Create pve_exporter user
       ansible.builtin.user:
-        name: node_exporter
+        name: pve_exporter
         shell: /usr/sbin/nologin
         system: yes
         create_home: no
 
-    - name: Create systemd service for Node Exporter
+    - name: Create PVE Exporter directories
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        owner: pve_exporter
+        group: pve_exporter
+        mode: '0755'
+      loop:
+        - /opt/pve_exporter
+        - /etc/prometheus
+
+    - name: Create Python virtual environment for PVE Exporter
+      ansible.builtin.command:
+        cmd: python3 -m venv /opt/pve_exporter/venv
+        creates: /opt/pve_exporter/venv
+
+    - name: Install PVE Exporter via pip
+      ansible.builtin.pip:
+        name: prometheus-pve-exporter
+        virtualenv: /opt/pve_exporter/venv
+        state: present
+
+    - name: Create PVE Exporter configuration file
       ansible.builtin.copy:
-        dest: /etc/systemd/system/node_exporter.service
+        dest: /etc/prometheus/pve.yml
+        content: |
+          default:
+            user: prometheus@pve
+            password: "{{ pve_monitoring_password }}"
+            verify_ssl: false  # Set to true in production with proper SSL certificates
+        owner: pve_exporter
+        group: pve_exporter
+        mode: '0600'
+
+    - name: Create systemd service for PVE Exporter
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/pve_exporter.service
         content: |
           [Unit]
-          Description=Prometheus Node Exporter
+          Description=Prometheus PVE Exporter
           After=network.target
+          Wants=network.target
 
           [Service]
-          User=node_exporter
-          ExecStart=/usr/local/bin/node_exporter
+          Type=simple
+          User=pve_exporter
+          Group=pve_exporter
+          ExecStart=/opt/pve_exporter/venv/bin/pve_exporter --config.file=/etc/prometheus/pve.yml --web.listen-address=0.0.0.0:9221
           Restart=always
+          RestartSec=10
+
+          # Security settings
+          NoNewPrivileges=true
+          ProtectSystem=strict
+          ProtectHome=true
+          ReadWritePaths=/tmp
 
           [Install]
           WantedBy=multi-user.target
-      notify: Restart node_exporter
+      notify: Restart pve_exporter
 
-    - name: Enable and start node_exporter
+    - name: Set ownership for PVE Exporter files
+      ansible.builtin.file:
+        path: /opt/pve_exporter
+        owner: pve_exporter
+        group: pve_exporter
+        recurse: yes
+
+    - name: Enable and start pve_exporter
       ansible.builtin.systemd:
-        name: node_exporter
+        name: pve_exporter
         enabled: yes
         state: started
+        daemon_reload: yes
+
+    - name: Wait for PVE Exporter to be ready
+      ansible.builtin.wait_for:
+        port: 9221
+        delay: 5
+        timeout: 30
+        msg: "PVE Exporter not ready after 30 seconds"
+
+    - name: Verify PVE Exporter is responding
+      ansible.builtin.uri:
+        url: "http://localhost:9221/pve?target=localhost&cluster=1&node=1"
+        method: GET
+        status_code: 200
+      register: pve_exporter_check
+      retries: 3
+      delay: 5
+
+    - name: Display PVE Exporter setup completion
+      ansible.builtin.debug:
+        msg: |
+          PVE Exporter setup completed successfully!
+
+          Configuration details:
+          - Monitoring user 'prometheus@pve' created with PVEAuditor role
+          - PVE Exporter service running on port 9221
+          - Configuration file: /etc/prometheus/pve.yml
+          - Service status: {{ 'Healthy - responding to requests' if pve_exporter_check.status == 200 else 'Warning - service may need troubleshooting' }}
+
+          Test the exporter:
+          curl "http://{{ proxmox_server_ip }}:9221/pve?target=localhost&cluster=1&node=1"
+
+          The exporter is now ready for Prometheus scraping with:
+          - Job name: proxmox-host
+          - Target: {{ proxmox_server_ip }}:9221
+          - Metrics path: /pve
+          - Parameters: module=default, cluster=1, node=1
 
   handlers:
-    - name: Restart node_exporter
+    - name: Restart pve_exporter
       ansible.builtin.systemd:
-        name: node_exporter
+        name: pve_exporter
         state: restarted
+        daemon_reload: yes

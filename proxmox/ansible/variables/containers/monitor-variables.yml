@@ -22,7 +22,7 @@ container_default_user_home_path: "/home/pedro"
 
 # Monitoring Stack Configuration
 # Prometheus Configuration
-prometheus_version: "2.45.0"
+prometheus_version: "3.5.0"
 prometheus_port: 9090
 prometheus_config_dir: "/etc/prometheus"
 prometheus_data_dir: "/var/lib/prometheus"
@@ -33,5 +33,5 @@ grafana_port: 3000
 grafana_config_dir: "/etc/grafana"
 grafana_data_dir: "/var/lib/grafana"
 
-# Node Exporter Configuration
-node_exporter_port: 9100
+# PVE Exporter Configuration
+pve_exporter_port: 9221

@@ -126,18 +126,6 @@
         - prometheus
         - promtool
 
-    - name: Copy Prometheus console files
-      ansible.builtin.copy:
-        src: "/tmp/prometheus-{{ prometheus_version }}.linux-amd64/{{ item }}"
-        dest: "{{ prometheus_config_dir }}/{{ item }}"
-        owner: prometheus
-        group: prometheus
-        mode: '0644'
-        remote_src: yes
-      loop:
-        - consoles
-        - console_libraries
-
     - name: Create Prometheus configuration file
       ansible.builtin.copy:
         content: |
@@ -160,9 +148,13 @@
 
             - job_name: 'proxmox-host'
               static_configs:
-                - targets: ['{{ proxmox_server_ip }}:{{ node_exporter_port }}']
+                - targets: ['{{ proxmox_server_ip }}:{{ pve_exporter_port }}']
               scrape_interval: 30s
-              metrics_path: /metrics
+              metrics_path: /pve
+              params:
+                module: [default]
+                cluster: ['1']
+                node: ['1']
         dest: "{{ prometheus_config_dir }}/prometheus.yml"
         owner: prometheus
         group: prometheus
@@ -194,8 +186,6 @@
           ExecStart=/usr/local/bin/prometheus \
               --config.file={{ prometheus_config_dir }}/prometheus.yml \
               --storage.tsdb.path={{ prometheus_data_dir }} \
-              --web.console.templates={{ prometheus_config_dir }}/consoles \
-              --web.console.libraries={{ prometheus_config_dir }}/console_libraries \
               --web.listen-address=0.0.0.0:{{ prometheus_port }} \
               --web.enable-lifecycle \
               --web.config.file={{ prometheus_config_dir }}/web.yml
@@ -278,6 +268,40 @@
         firstmatch: true
         backup: yes
 
+    # Configure Prometheus Datasource
+    - name: Create Grafana provisioning directories
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        owner: grafana
+        group: grafana
+        mode: '0755'
+      loop:
+        - /etc/grafana/provisioning
+        - /etc/grafana/provisioning/datasources
+        - /etc/grafana/provisioning/dashboards
+
+    - name: Configure Prometheus datasource for Grafana
+      ansible.builtin.copy:
+        content: |
+          apiVersion: 1
+
+          datasources:
+            - name: Prometheus
+              type: prometheus
+              access: proxy
+              url: https://{{ proxmox_network_subnet }}.{{ container_id }}:{{ prometheus_port }}
+              isDefault: true
+              editable: true
+              jsonData:
+                tlsSkipVerify: true
+                httpMethod: GET
+              secureJsonData: {}
+        dest: /etc/grafana/provisioning/datasources/prometheus.yml
+        owner: grafana
+        group: grafana
+        mode: '0644'
+
     # Add all users to SSL group
     - name: Add users to ssluser group
       ansible.builtin.user:
@@ -285,6 +309,7 @@
         groups: ssluser
         append: yes
       loop:
+        - root
         - "{{ container_default_user }}"
         - prometheus
         - grafana
@@ -341,6 +366,24 @@
           Prometheus: https://{{ proxmox_network_subnet }}.{{ container_id }}:{{ prometheus_port }}
           Grafana: https://{{ proxmox_network_subnet }}.{{ container_id }}:{{ grafana_port }} (admin/admin)
 
+    - name: Test Prometheus version and build info
+      ansible.builtin.uri:
+        url: "https://localhost:{{ prometheus_port }}/api/v1/status/buildinfo"
+        method: GET
+        validate_certs: no
+      register: prometheus_buildinfo
+      failed_when: false
+
+    - name: Display Prometheus version information
+      ansible.builtin.debug:
+        msg: |
+          Prometheus Build Info:
+          ======================
+          Version: {{ prometheus_buildinfo.json.data.version | default('Unknown') }}
+          Revision: {{ prometheus_buildinfo.json.data.revision | default('Unknown') }}
+          Go Version: {{ prometheus_buildinfo.json.data.goVersion | default('Unknown') }}
+      when: prometheus_buildinfo.status == 200
+
     - name: Test Prometheus targets
       ansible.builtin.uri:
         url: "https://localhost:{{ prometheus_port }}/api/v1/targets"
@@ -382,17 +425,18 @@
           Status: {{ container_status.stdout }}
 
           Services Available:
-          - Prometheus: https://{{ proxmox_network_subnet }}.{{ container_id }}:9090
-          - Grafana: https://{{ proxmox_network_subnet }}.{{ container_id }}:3000
+          - Prometheus: https://{{ proxmox_network_subnet }}.{{ container_id }}:{{ prometheus_port }}
+          - Grafana: https://{{ proxmox_network_subnet }}.{{ container_id }}:{{ grafana_port }}
 
           Default Grafana Login: admin/admin (change on first login)
 
           Prometheus Targets:
-          - Proxmox Host Node Exporter: {{ proxmox_server_ip }}:9100
-          - Prometheus Self: localhost:9090
+          - Proxmox Host PVE Exporter: {{ proxmox_server_ip }}:{{ pve_exporter_port }}
+          - Prometheus Self: localhost:{{ prometheus_port }}
 
           Next Steps:
           1. Access Grafana and change default password
-          2. Add Prometheus as a data source: https://localhost:9090
-          3. Import dashboards for Node Exporter metrics
+          2. Prometheus data source is pre-configured
+          3. Import dashboards for Proxmox VE metrics (Dashboard ID: 10347)
           4. Configure alerting rules as needed
+          5. Ensure PVE Exporter is running on Proxmox host (port {{ pve_exporter_port }})

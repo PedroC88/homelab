@@ -109,21 +109,6 @@ else
     echo -e "${YELLOW}Skipping Proxmox DataCenter configuration update.${NC}"
 fi
 
-# Enable Proxmox hardware monitoring if configured
-if [[ ! -z $ifEnableProxmoxHardwareMonitoring ]]; then
-    echo "Enabling Proxmox hardware monitoring..."
-    if ! ansible-playbook \
-            -i "./ansible/inventories/inventory-root.ini" \
-            -e "@./ansible/variables/source-code-variables.yml" \
-            -e "@./ansible/variables/proxmox-infrastructure.yml" \
-            ansible/playbooks/proxmox/enable-hardware-monitoring.yml; then
-        echo -e "$FINAL_MESSAGE_ERROR"
-        exit 1
-    fi
-else
-    echo -e "${YELLOW}Skipping Proxmox hardware monitoring configuration.${NC}"
-fi
-
 # Deploy the TrueNAS Virtual Machine using Ansible
 proxmox_network_subnet=$(grep -oP 'proxmox_network_subnet: \"\K[^"]*' $ansible_vars_relative_path/proxmox-infrastructure.yml)
 trueNAS_id=$(grep -oP 'vm_id: \K\d+' $ansible_vars_relative_path/vms/trueNAS-variables.yml)
@@ -171,6 +156,16 @@ fi
 
 # Deploy the monitor container using Ansible
 if [[ ! -z $ifEnableProxmoxHardwareMonitoring ]]; then
+    echo "Enabling Proxmox hardware monitoring..."
+    if ! ansible-playbook \
+            -i "./ansible/inventories/inventory-root.ini" \
+            -e "@./ansible/variables/source-code-variables.yml" \
+            -e "@./ansible/variables/proxmox-infrastructure.yml" \
+            ansible/playbooks/proxmox/enable-hardware-monitoring.yml; then
+        echo -e "$FINAL_MESSAGE_ERROR"
+        exit 1
+    fi
+
     install-container "monitor"
 else
     echo -e "${YELLOW}Skipping Monitor container deployment.${NC}"
