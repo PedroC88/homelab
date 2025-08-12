@@ -149,12 +149,18 @@
             - job_name: 'proxmox-host'
               static_configs:
                 - targets: ['{{ proxmox_server_ip }}:{{ pve_exporter_port }}']
-              scrape_interval: 30s
+              scrape_interval: 15s
               metrics_path: /pve
               params:
                 module: [default]
                 cluster: ['1']
                 node: ['1']
+
+            - job_name: 'proxmox-node-exporter'
+              static_configs:
+                - targets: ['{{ proxmox_server_ip }}:9100']
+              scrape_interval: 15s
+              metrics_path: /metrics
         dest: "{{ prometheus_config_dir }}/prometheus.yml"
         owner: prometheus
         group: prometheus
@@ -302,6 +308,70 @@
         group: grafana
         mode: '0644'
 
+    - name: Configure dashboard provisioning
+      ansible.builtin.copy:
+        content: |
+          apiVersion: 1
+
+          providers:
+            - name: 'default'
+              orgId: 1
+              folder: ''
+              type: file
+              disableDeletion: false
+              updateIntervalSeconds: 10
+              allowUiUpdates: true
+              options:
+                path: /etc/grafana/provisioning/dashboards
+        dest: /etc/grafana/provisioning/dashboards/dashboard.yml
+        owner: grafana
+        group: grafana
+        mode: '0644'
+
+    - name: Download Grafana dashboards from grafana.com
+      ansible.builtin.get_url:
+        url: "https://grafana.com/api/dashboards/{{ item.id }}/revisions/{{ item.revision }}/download"
+        dest: "/etc/grafana/provisioning/dashboards/{{ item.name }}.json"
+        owner: grafana
+        group: grafana
+        mode: '0644'
+        timeout: 30
+      loop: "{{ grafana_dashboards }}"
+      loop_control:
+        label: "{{ item.name }} (ID: {{ item.id }}, Rev: {{ item.revision }})"
+      when: item.id != "custom"
+
+    - name: Update datasource references in downloaded dashboards
+      ansible.builtin.replace:
+        path: "/etc/grafana/provisioning/dashboards/{{ item.name }}.json"
+        regexp: '"datasource":\s*"[^"]*"'
+        replace: '"datasource": "Prometheus"'
+      loop: "{{ grafana_dashboards }}"
+      loop_control:
+        label: "{{ item.name }} (Updating datasource)"
+      when: item.id != "custom"
+
+    - name: Update datasource uid references in downloaded dashboards
+      ansible.builtin.replace:
+        path: "/etc/grafana/provisioning/dashboards/{{ item.name }}.json"
+        regexp: '"datasource":\s*{\s*"type":\s*"[^"]*",\s*"uid":\s*"[^"]*"\s*}'
+        replace: '"datasource": "Prometheus"'
+      loop: "{{ grafana_dashboards }}"
+      loop_control:
+        label: "{{ item.name }} (Updating datasource uid)"
+      when: item.id != "custom"
+
+    - name: Copy custom Grafana dashboards
+      ansible.builtin.copy:
+        src: "{{ ansible_playbooks_dir }}/containers/support-files/{{ item.source_file }}"
+        dest: "/etc/grafana/provisioning/dashboards/{{ item.name }}.json"
+        owner: grafana
+        group: grafana
+        mode: '0644'
+      loop: "{{ grafana_dashboards | selectattr('id', 'equalto', 'custom') | list }}"
+      loop_control:
+        label: "{{ item.name }} (Custom: {{ item.source_file }})"
+
     # Add all users to SSL group
     - name: Add users to ssluser group
       ansible.builtin.user:
@@ -432,11 +502,23 @@
 
           Prometheus Targets:
           - Proxmox Host PVE Exporter: {{ proxmox_server_ip }}:{{ pve_exporter_port }}
+          - Proxmox Host Node Exporter: {{ proxmox_server_ip }}:9100
           - Prometheus Self: localhost:{{ prometheus_port }}
 
           Next Steps:
           1. Access Grafana and change default password
           2. Prometheus data source is pre-configured
-          3. Import dashboards for Proxmox VE metrics (Dashboard ID: 10347)
+          3. Pre-configured dashboards are automatically imported:
+             {% for dashboard in grafana_dashboards %}
+             - {{ dashboard.description }} (ID: {{ dashboard.id }})
+             {% endfor %}
           4. Configure alerting rules as needed
-          5. Ensure PVE Exporter is running on Proxmox host (port {{ pve_exporter_port }})
+          5. Ensure both exporters are running on Proxmox host:
+             - PVE Exporter (port {{ pve_exporter_port }})
+             - Node Exporter (port 9100)
+
+          Additional Dashboards:
+          - You can import more dashboards from https://grafana.com/grafana/dashboards/
+          - Popular Proxmox dashboards: 10347, 21118, 4279
+          - Popular Node Exporter dashboards: 1860, 11074, 405
+          - Add more dashboards to grafana_dashboards variable in monitor-variables.yml

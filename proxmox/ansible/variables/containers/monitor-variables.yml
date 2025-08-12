@@ -35,3 +35,15 @@ grafana_data_dir: "/var/lib/grafana"
 
 # PVE Exporter Configuration
 pve_exporter_port: 9221
+
+# Grafana Dashboard Configuration
+grafana_dashboards:
+  - id: 21118
+    revision: 1
+    name: "proxmox-ve-dashboard"
+    description: "Proxmox VE Dashboard"
+  - id: "custom"
+    revision: null
+    name: "prometheus-proxmox-with-thermal"
+    description: "Prometheus Proxmox With Thermal"
+    source_file: "grafana-custom-dashboard.json"

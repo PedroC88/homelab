@@ -166,7 +166,7 @@ if [[ ! -z $ifEnableProxmoxHardwareMonitoring ]]; then
         exit 1
     fi
 
-    install-container "monitor"
+    install-container "monitor" || exit 1
 else
     echo -e "${YELLOW}Skipping Monitor container deployment.${NC}"
 fi
@@ -211,7 +211,7 @@ fi
 
 #Deploy the OpenVPN container
 if [[ ! -z $ifDeployOpenVpnContainer ]]; then
-    install-container "openvpn"
+    install-container "openvpn" || exit 1
 else
     echo -e "${YELLOW}Skipping OpenVPN container deployment.${NC}"
 fi
@@ -249,7 +249,7 @@ fi
 
 # Deploy the Torrents container using Ansible
 if [[ ! -z $ifDeployTorrentsContainer ]]; then
-    install-container "torrents"
+    install-container "torrents" || exit 1
 else
     echo -e "${YELLOW}Skipping Torrents container deployment.${NC}"
 fi
@@ -257,7 +257,7 @@ fi
 # It's recommended to deploy the Proxmox Backup Server container last, so that all other containers are included in the backup plan.
 # Deploy the Proxmox Backup Server container using Ansible
 if [[ ! -z $ifDeployProxmoxBackupServer ]]; then
-    install-container "pbs"
+    install-container "pbs" || exit 1
 else
     echo -e "${YELLOW}Skipping Proxmox Backup Server container deployment.${NC}"
 fi
