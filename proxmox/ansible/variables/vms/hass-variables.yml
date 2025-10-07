@@ -10,7 +10,7 @@ vm_memory: 4096
 vm_cores: 2
 vm_onboot: true
 vm_start: true
-vm_startup_order: 100
+vm_startup_order: 10
 vm_startup_delay: 0
 
 # Storage Configuration

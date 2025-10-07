@@ -150,14 +150,17 @@ ssh root@192.168.1.101 -i tmp/ssh_keys/pbs_id_ed25519
 
 ## 🎯 Supported Services
 
-| Service | Description | Port | VM/Container ID |
-|---------|-------------|------|-----------------|
-| **TrueNAS** | Storage Server | 80 | 100 |
-| **PBS** | Backup Server | 8007 | 101 |
-| **OpenVPN** | VPN Server | 1194 | 102 |
-| **Torrents** | Media Acquisition | 8080 | 103 |
-| **Plex** | Media Server | 32400 | 104 |
-| **Home Assistant** | Home Automation | 8123 | 201 |
+| Service | Type | Description | Port | VM/Container ID | Startup Order | Startup Delay |
+|---------|------|-------------|------|----------------|----------------|---------------|
+| **TrueNAS** | Virtual Machine | Storage Server | 80 | 100 | 25 | 60s |
+| **PBS** | Container | Backup Server | 8007 | 101 | -> 50 | - |
+| **Monitor** | Container | Hardware Monitoring | 3000/9090 | 102 | -> 10 | - |
+| **OpenVPN** | Virtual Machine | VPN Server | 1194 | 106 | 25 | 30s |
+| **Plex** | Container | Media Server | 32400 | 111 | -> 50 | - |
+| **Torrents** | Container | Media Acquisition | 8080 | 112 | -> 50 | - |
+| **Home Assistant** | Virtual Machine | Home Automation | 8123 | 110 | 10 | 0s |
+
+**\*Boot Order**: Containers use Proxmox's boot order (`container_onboot: true`) rather than explicit startup sequencing. All containers are configured to start automatically on host boot.
 
 ## 📁 Project Structure
 

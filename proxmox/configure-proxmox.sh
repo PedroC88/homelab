@@ -2,6 +2,11 @@
 
 source ./load-helper-functions.sh
 
+if [[ "$(basename "$(pwd)")" != "proxmox" ]]; then
+    echo -e "${RED}Error: Script must be run from the root of the 'proxmox' project directory.${NC}"
+    exit 1
+fi
+
 deploymentSettings=./configure-proxmox.yml
 ifUpdateSystem=$(grep -E '^updateSystem: yes' "$deploymentSettings")
 ifGenerateProxmoxSslCert=$(grep -E '^generateProxmoxSslCert: yes' "$deploymentSettings")
@@ -14,7 +19,7 @@ ifConfigureMountPoints=$(grep -E '^configureMountPoints: yes' "$deploymentSettin
 ifDeployHassVM=$(grep -E '^deployHassVM: yes' "$deploymentSettings")
 ifDeployPlexContainer=$(grep -E '^deployPlexContainer: yes' "$deploymentSettings")
 ifDeployTorrentsContainer=$(grep -E '^deployTorrentsContainer: yes' "$deploymentSettings")
-ifDeployOpenVpnContainer=$(grep -E '^deployOpenVpnContainer: yes' "$deploymentSettings")
+ifDeployOpenVpnVM=$(grep -E '^deployOpenVpnVM: yes' "$deploymentSettings")
 ifDeployProxmoxBackupServer=$(grep -E '^deployProxmoxBackupServer: yes' "$deploymentSettings")
 
 if [[ ! -z $ifUpdateSystem ]]; then
@@ -210,8 +215,8 @@ else
 fi
 
 #Deploy the OpenVPN container
-if [[ ! -z $ifDeployOpenVpnContainer ]]; then
-    install-container "openvpn" || exit 1
+if [[ ! -z $ifDeployOpenVpnVM ]]; then
+    install-vm "openVPN" || exit 1
 else
     echo -e "${YELLOW}Skipping OpenVPN container deployment.${NC}"
 fi

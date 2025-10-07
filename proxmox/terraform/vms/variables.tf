@@ -34,6 +34,12 @@ variable "network_netmask" {
 variable "network_gateway" {
   description = "Network gateway for containers"
   type        = string
+  default     = null
+}
+
+variable "network_default_gateway" {
+  description = "Default network gateway for containers if no specific gateway is provided"
+  type        = string
 }
 
 variable "vm_hostname" {
@@ -54,6 +60,12 @@ variable "vm_description" {
 variable "vm_cores" {
   description = "Number of CPU cores allocated to the Virtual Machine"
   type        = number
+}
+
+variable "vm_memory_minimum" {
+  description = "Minimum memory required for the Virtual Machine in MB"
+  type        = number
+  default     = 1024
 }
 
 variable "vm_memory" {
@@ -102,13 +114,13 @@ variable "vm_start" {
   type        = bool
 }
 
-variable "startup_order" {
+variable "vm_startup_order" {
   description = "Startup order for the Virtual Machine"
   type        = number
   default     = 100
 }
 
-variable "startup_delay" {
+variable "vm_startup_delay" {
   description = "Startup delay for the Virtual Machine in seconds"
   type        = number
   default     = 0

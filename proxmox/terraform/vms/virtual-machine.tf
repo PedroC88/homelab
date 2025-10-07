@@ -26,8 +26,8 @@ resource "proxmox_virtual_environment_vm" "vm" {
     cores        = var.vm_cores
   }
   memory {
-    dedicated    = 1024
-    floating     = var.vm_memory
+    dedicated    = var.vm_memory
+    floating     = var.vm_memory_minimum
   }
   network_device {
     bridge       = "vmbr0"
@@ -39,7 +39,7 @@ resource "proxmox_virtual_environment_vm" "vm" {
     ip_config {
       ipv4 {
         address  = "${var.network_subnet}.${var.vm_id}/${var.network_netmask}"
-        gateway  = var.network_gateway
+        gateway  = var.network_gateway != null ? var.network_gateway : var.network_default_gateway
       }
     }
   }
@@ -68,8 +68,8 @@ resource "proxmox_virtual_environment_vm" "vm" {
   on_boot        = var.vm_onboot
   started        = var.vm_start
   startup {
-    order = var.startup_order
-    up_delay = var.startup_delay
+    order = var.vm_startup_order
+    up_delay = var.vm_startup_delay
     down_delay = 120 # Time it takes before reporting a shutdown failuter (in seconds)
   }
 }

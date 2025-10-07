@@ -284,6 +284,39 @@ validate-paths() {
     fi
 }
 
+install-vm() {
+    vmName=$1
+    if [[ -z "$vmName" ]]; then
+        echo -e "${RED}VM name is required.${NC}"
+        exit 1
+    fi
+
+    vm_variables_path="$ansible_vars_relative_path/vms/$vmName-variables.yml"
+    if [[ ! -f "$vm_variables_path" ]]; then
+        echo -e "${RED}VM variables file not found at: $vm_variables_path${NC}"
+        exit 1
+    fi
+
+    vm_description=$(grep -oP 'vm_description: "\K[^"]*' "$vm_variables_path")
+    vm_type=$(grep -oP 'vm_type: "\K[^"]*' "$vm_variables_path")
+    mkdir -p "$terraform_instances_vms_relative_path/$vm_type"
+    cp $terraform_templates_vms_relative_path/*.tf $terraform_instances_vms_relative_path/$vm_type/
+    vm_ssl_certs_path=$(grep -oP 'vm_default_user_home_path: "\K[^"]*' "$vm_variables_path")
+
+    echo "Deploying $vm_description using Ansible..."
+
+    # Deploy the VM using Terraform
+    if ! ansible-playbook \
+            -i "./ansible/inventories/inventory-root.ini" \
+            -e "@./ansible/variables/source-code-variables.yml" \
+            -e "@./ansible/variables/proxmox-infrastructure.yml" \
+            -e "@./ansible/variables/vms/$vmName-variables.yml" \
+            ansible/playbooks/vms/install-virtual-machine.yml; then
+        echo -e "$FINAL_MESSAGE_ERROR"
+        exit 1
+    fi
+}
+
 install-container() {
     containerName=$1
     if [[ -z "$containerName" ]]; then
@@ -291,8 +324,13 @@ install-container() {
         exit 1
     fi
 
-    container_description=$(grep -oP 'container_description: "\K[^"]*' "$ansible_vars_relative_path/containers/$containerName-variables.yml")
     container_variables_path="$ansible_vars_relative_path/containers/$containerName-variables.yml"
+    if [[ ! -f "$container_variables_path" ]]; then
+        echo -e "${RED}Container variables file not found at: $container_variables_path${NC}"
+        exit 1
+    fi
+
+    container_description=$(grep -oP 'container_description: "\K[^"]*' "$container_variables_path")
     container_type=$(grep -oP 'container_type: "\K[^"]*' "$container_variables_path")
     mkdir -p "$terraform_instances_containers_relative_path/$container_type"
     cp $terraform_templates_containers_relative_path/*.tf $terraform_instances_containers_relative_path/$container_type/

@@ -24,3 +24,9 @@ vm_disk_0_interface      = "{{ vm_disk_0_interface | lower }}"
 vm_disk_0_img_path       = "{{ vm_disk_0_img_path }}"
 vm_disk_0_mount_as_cdrom = {{ vm_disk_0_mount_as_cdrom | lower}}
 vm_disk_0_content_type   = "{{ vm_disk_0_content_type | lower }}"
+
+{% if network_gateway is defined %}
+# VM Networking
+network_gateway = "{{ network_gateway }}"
+
+{% endif %}
