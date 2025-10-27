@@ -37,9 +37,11 @@
         update_cache: yes
         upgrade: dist
 
-    - name: Updating LXC container and installing qbittorrent-nox
+    - name: Updating LXC container and installing qbittorrent-nox and unzip
       ansible.builtin.apt:
-        name: qbittorrent-nox
+        name:
+          - qbittorrent-nox
+          - unzip
         state: latest
         update_cache: yes
         cache_valid_time: 3600
@@ -59,6 +61,47 @@
       ansible.builtin.shell: |
         cd {{ container_default_user_home_path }}
         timeout 10 qbittorrent-nox --confirm-legal-notice > /dev/null 2>&1 || true
+      become: true
+      become_user: "{{ container_default_user }}"
+
+    - name: Copy VueTorrent theme to qBittorrent
+      ansible.builtin.copy:
+        src: "{{ ansible_playbooks_dir }}/containers/support-files/{{ container_default_webui_theme }}"
+        dest: "{{ container_default_user_home_path }}/{{ container_default_webui_theme }}"
+        owner: "{{ container_default_user }}"
+        group: "{{ container_default_user_group }}"
+        mode: '0755'
+      become: true
+      become_user: "{{ container_default_user }}"
+
+    - name: Extract and apply VueTorrent theme
+      ansible.builtin.shell: |
+        cd {{ container_default_user_home_path }}
+        unzip -o {{ container_default_webui_theme }} -d ./qbittorrent-webui/
+      become: true
+      become_user: "{{ container_default_user }}"
+
+    - name: Enable alternative WebUI
+      ansible.builtin.ini_file:
+        path: "{{ container_default_user_home_path }}/.config/qBittorrent/qBittorrent.conf"
+        section: "Preferences"
+        option: "WebUI\\AlternativeUIEnabled"
+        value: "true"
+        owner: "{{ container_default_user }}"
+        group: "{{ container_default_user_group }}"
+        mode: '0644'
+      become: true
+      become_user: "{{ container_default_user }}"
+
+    - name: Set WebUI root folder path
+      ansible.builtin.ini_file:
+        path: "{{ container_default_user_home_path }}/.config/qBittorrent/qBittorrent.conf"
+        section: "Preferences"
+        option: "WebUI\\RootFolder"
+        value: "{{ container_default_user_home_path }}/qbittorrent-webui/{{ container_default_webui_theme | regex_replace('.zip','') }}"
+        owner: "{{ container_default_user }}"
+        group: "{{ container_default_user_group }}"
+        mode: '0644'
       become: true
       become_user: "{{ container_default_user }}"
 
