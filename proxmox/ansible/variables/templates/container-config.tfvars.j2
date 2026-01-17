@@ -10,13 +10,14 @@ container_template    = "{{ container_template }}"
 
 # Container Configuration
 container_unprivileged = {{ container_unprivileged | lower }}
-container_onboot      = {{ container_onboot | lower }}
-container_start       = {{ container_start | lower }}
+container_nesting      = {{ container_nesting | lower }}
+container_onboot       = {{ container_onboot | lower }}
+container_start        = {{ container_start | lower }}
 
 # Container hardware
-container_memory = {{ container_memory }}
-container_cores  = {{ container_cores }}
-container_storage     = "{{ container_storage }}"
+container_memory       = {{ container_memory }}
+container_cores        = {{ container_cores }}
+container_storage      = "{{ container_storage }}"
 container_storage_size = "{{ container_storage_size }}"
 
 {% if container_network_gateway is defined %}

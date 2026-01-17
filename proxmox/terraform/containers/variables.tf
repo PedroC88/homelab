@@ -101,6 +101,12 @@ variable "container_unprivileged" {
   default     = true
 }
 
+variable "container_nesting" {
+  description = "Whether container has nesting feature enabled"
+  type        = bool
+  default     = false
+}
+
 variable "container_onboot" {
   description = "Whether container starts on boot"
   type        = bool

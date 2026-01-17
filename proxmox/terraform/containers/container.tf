@@ -9,6 +9,8 @@ resource "proxmox_virtual_environment_download_file" "container_template" {
   url          = "http://download.proxmox.com/images/system/${var.container_template}"
   file_name    = var.container_template
   overwrite    = false
+  # If the file is still always redownloaded, this may be a provider limitation.
+  # Ensure your provider is up to date and check for open issues regarding this resource.
 }
 
 resource "proxmox_virtual_environment_container" "container" {
@@ -49,7 +51,7 @@ resource "proxmox_virtual_environment_container" "container" {
     }
   }
   features {
-    nesting = true
+    nesting = var.container_nesting
   }
   start_on_boot = var.container_onboot
   started = false

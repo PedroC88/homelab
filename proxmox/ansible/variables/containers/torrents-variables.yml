@@ -9,6 +9,7 @@ container_description: "Torrents container"
 container_memory: 1024
 container_cores: 2
 container_unprivileged: true
+container_nesting: true
 container_onboot: true
 container_start: true
 container_storage: "local-lvm"

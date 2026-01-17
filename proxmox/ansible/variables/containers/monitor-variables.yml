@@ -9,6 +9,7 @@ container_description: "Proxmox Hardware Monitoring container"
 container_memory: 4096
 container_cores: 2
 container_unprivileged: true
+container_nesting: true
 container_onboot: true
 container_start: true
 container_storage: "local-lvm"
