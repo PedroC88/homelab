@@ -20,6 +20,8 @@ ifDeployHassVM=$(grep -E '^deployHassVM: yes' "$deploymentSettings")
 ifDeployPlexContainer=$(grep -E '^deployPlexContainer: yes' "$deploymentSettings")
 ifDeployTorrentsContainer=$(grep -E '^deployTorrentsContainer: yes' "$deploymentSettings")
 ifDeployOpenVpnVM=$(grep -E '^deployOpenVpnVM: yes' "$deploymentSettings")
+ifDeployDockerServer=$(grep -E '^deployDockerServer: yes' "$deploymentSettings")
+ifDeployDockerN8NContainer=$(grep -E '^deployDockerN8NContainer: yes' "$deploymentSettings")
 ifDeployProxmoxBackupServer=$(grep -E '^deployProxmoxBackupServer: yes' "$deploymentSettings")
 
 if [[ ! -z $ifUpdateSystem ]]; then
@@ -257,6 +259,30 @@ if [[ ! -z $ifDeployTorrentsContainer ]]; then
     install-container "torrents" || exit 1
 else
     echo -e "${YELLOW}Skipping Torrents container deployment.${NC}"
+fi
+
+# Deploy the Docker Server container using Ansible
+if [[ ! -z $ifDeployDockerServer ]]; then
+    install-container "docker" || exit 1
+else
+    echo -e "${YELLOW}Skipping Docker Server container deployment.${NC}"
+fi
+
+# Deploy the Docker n8n Container using Ansible
+if [[ ! -z $ifDeployDockerN8NContainer ]]; then
+    containerName="docker"
+
+    if ! ansible-playbook \
+            -i "./ansible/inventories/inventory-root.ini" \
+            -i "./ansible/inventories/containers/$containerName-inventory.ini" \
+            -e "@./ansible/variables/source-code-variables.yml" \
+            -e "@./ansible/variables/proxmox-infrastructure.yml" \
+            ansible/playbooks/containers/docker-containers/n8n.yml; then
+        echo -e "$FINAL_MESSAGE_ERROR"
+        exit 1
+    fi
+else
+    echo -e "${YELLOW}Skipping Docker n8n container deployment.${NC}"
 fi
 
 # It's recommended to deploy the Proxmox Backup Server container last, so that all other containers are included in the backup plan.

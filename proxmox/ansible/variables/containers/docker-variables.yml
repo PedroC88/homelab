@@ -1,0 +1,21 @@
+# Torrents Container Configuration for Proxmox
+# This file contains the configuration for a Torrents container in Proxmox.
+
+# LXC Container Details
+container_id: 113
+container_type: "docker"
+container_hostname: "docker.local"
+container_description: "Docker container"
+container_memory: 8192
+container_cores: 4
+container_unprivileged: true
+container_onboot: true
+container_start: true
+container_storage: "local-lvm"
+container_storage_size: 8
+container_template: "ubuntu-25.04-standard_25.04-1.1_amd64.tar.zst"
+
+# Container-Specific Configuration
+container_default_user_group: "docker"
+container_default_user: "pedro"
+container_default_user_home_path: "/var/lib/docker"

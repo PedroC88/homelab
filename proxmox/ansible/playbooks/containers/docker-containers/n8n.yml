@@ -1,0 +1,48 @@
+- name: Configure container {{ container_id }} - {{ container_type }} for Docker Server
+  hosts: docker
+  vars:
+    ansible_user: root
+
+  tasks:
+    - name: Create n8n data directory
+      file:
+        path: /opt/n8n/data
+        state: directory
+        # owner: "{{ n8n_user_id | default('1000') }}"
+        # group: "{{ n8n_group_id | default('1000') }}"
+        # mode: '0755'
+
+    - name: Install Python packages via system package manager
+      ansible.builtin.apt:
+        name:
+          - python3-pip
+          - python3-dev
+          - python3-setuptools
+          - python3-requests
+          - python3-docker
+          - python3-packaging
+        state: present
+        update_cache: yes
+
+    - name: Deploy n8n container
+      docker_container:
+        name: n8n
+        image: n8nio/n8n:latest
+        state: started
+        restart_policy: unless-stopped
+        ports:
+          - 5678:5678
+        volumes:
+          - /opt/n8n/data:/home/node/.n8n
+        env:
+          N8N_BASIC_AUTH_ACTIVE: 'true'
+          # N8N_BASIC_AUTH_USER: "{{ n8n_auth_user | default('admin') }}"
+          # N8N_BASIC_AUTH_PASSWORD: "{{ n8n_auth_password }}"
+          N8N_HOST: '0.0.0.0'
+          N8N_PORT: '5678'
+          N8N_PROTOCOL: http
+          # WEBHOOK_URL: "{{ n8n_webhook_url | default('') }}"
+          # GENERIC_TIMEZONE: "{{ n8n_timezone | default('UTC') }}"
+        # user: "{{ n8n_user_id | default('1000') }}:{{ n8n_group_id | default('1000') }}"
+        networks:
+          - name: bridge

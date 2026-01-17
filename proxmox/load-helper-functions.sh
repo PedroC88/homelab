@@ -378,6 +378,7 @@ install-container() {
         echo -e "${YELLOW}Skipping SSL certificate generation and installation for $containerName.${NC}"
     fi
 
+    # Run the container-specific playbook to configure it
     if ! ansible-playbook \
             -i "./ansible/inventories/inventory-root.ini" \
             -i "./ansible/inventories/containers/$containerName-inventory.ini" \
