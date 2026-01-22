@@ -77,8 +77,8 @@ generate-self-signed-root-ssl-certificate() {
     fi
     openssl genrsa -out "$1/rootCA.key" 4096
 
-    # Create Root CA certificate (valid for 10 years)
-    openssl req -x509 -new -nodes -key "$1/rootCA.key" -sha256 -days 3650 -out "$1/rootCA.pem" -subj "/C=DO/ST=Distrito Nacional/L=Santo Domingo/O=Home/OU=CA/CN=Home Root CA"
+    # Create Root CA certificate (valid for 1 year)
+    openssl req -x509 -new -nodes -key "$1/rootCA.key" -sha256 -days 365 -out "$1/rootCA.pem" -subj "/C=DO/ST=Distrito Nacional/L=Santo Domingo/O=Home/OU=CA/CN=Home Root CA"
     cp "$1/rootCA.pem" "$1/rootCA.crt"
     chmod u=rw,go= $1/*
 
@@ -89,7 +89,7 @@ generate-self-signed-root-ssl-certificate() {
 
 generate-self-signed-ssl-certificate() {
     # Generate private key for remote server
-    echo "Generating private key for remote server..."
+    echo "Generating SSL private key for remote server..."
     openssl genrsa -out "$1/$2.key" 2048
 
     # Create extension file with proper Subject Alternative Names
@@ -108,15 +108,15 @@ DNS.2 = $2
 DNS.3 = $2.local
 EOF
 
-    echo "Creating certificate signing request (CSR) for $2 server..."
+    echo "Generating SSL certificate signing request (CSR) for $2 server..."
     openssl req -new -key "$1/$2.key" -out "$1/$2.csr" -subj "/C=DO/ST=Distrito Nacional/L=Santo Domingo/O=Home/OU=$2/CN=$3"
 
-    echo "Signing certificate with Root CA..."
-    openssl x509 -req -in "$1/$2.csr" -CA "$1/rootCA.pem" -CAkey "$1/rootCA.key" -CAcreateserial -out "$1/$2.crt" -days 3650 -sha256 -extfile "$1/$2.ext"
+    echo "Generating SSL certificate with Root CA..."
+    openssl x509 -req -in "$1/$2.csr" -CA "$1/rootCA.pem" -CAkey "$1/rootCA.key" -CAcreateserial -out "$1/$2.crt" -days 365 -sha256 -extfile "$1/$2.ext"
     # cp "$1/$2.pem" "$1/$2.crt"
     chmod -R u=rw,go= $1/*
 
-    echo -e "${GREEN}Successfully created $2 keys:"
+    echo -e "${GREEN}Successfully created $2 SSL certificates:"
     find $1/*$2*
     echo -e "${NC}"
 }
@@ -148,19 +148,21 @@ install-self-signed-ssl-certificate() {
         return 1
     fi
 
-    # echo "$Creating full chain PEM file..."
-    # cat "${cert_path}/${server_name}.crt" "${cert_path}/rootCA.crt" > "${cert_path}/${server_name}.fullchain.pem"
-
-    echo "Backing up existing certificates on remote server..."
+    echo 'Backing up existing certificates on remote server...'
     ssh -i "$local_ssh_key_path" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "${user}@${server_ip}" "
             # Create backup of existing certificates
-            if [[ -f '${remote_path}.crt' ]]; then
-                cp '${remote_path}.crt' '${remote_path}/${server_name}.crt.backup_$(date +%Y%m%d_%H%M%S)'
+            if [[ -f '${remote_path}/${server_name}.crt' ]]; then
+                cp "${remote_path}/${server_name}.crt" "${remote_path}/${server_name}.crt.backup_$(date +%Y%m%d_%H%M%S)"
                 echo 'Backed up existing certificate'
             fi
 
-            if [[ -f '${remote_path}.key' ]]; then
-                cp '${remote_path}.key' '${remote_path}/${server_name}.key.backup_$(date +%Y%m%d_%H%M%S)'
+            if [[ -f '${remote_path}/${server_name}.pem' ]]; then
+                cp "${remote_path}/${server_name}.pem" "${remote_path}/${server_name}.pem.backup_$(date +%Y%m%d_%H%M%S)"
+                echo 'Backed up existing PEM certificate'
+            fi
+
+            if [[ -f '${remote_path}/${server_name}.key' ]]; then
+                cp "${remote_path}/${server_name}.key" "${remote_path}/${server_name}.key.backup_$(date +%Y%m%d_%H%M%S)"
                 echo 'Backed up existing private key'
             fi
 
@@ -168,12 +170,14 @@ install-self-signed-ssl-certificate() {
             mkdir -p /tmp/ssl_validation"
 
     # Copy certificate files to remote server
+    echo 'Copying certificate files to tmp location in remote server...'
     scp -i "$local_ssh_key_path" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "${cert_path}/${server_name}.crt" "${user}@${server_ip}:/tmp/ssl_validation/${server_name}.crt"
     scp -i "$local_ssh_key_path" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "${cert_path}/${server_name}.key" "${user}@${server_ip}:/tmp/ssl_validation/${server_name}.key"
 
     # Install SSL certificate on remote server
     ssh -i "$local_ssh_key_path" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "${user}@${server_ip}" "
     # Test certificate and key match
+    echo 'Validating that certificate and private key match...'
     cert_hash=\$(openssl x509 -noout -modulus -in '/tmp/ssl_validation/${server_name}.crt' | openssl md5)
     key_hash=\$(openssl rsa -noout -modulus -in '/tmp/ssl_validation/${server_name}.key' | openssl md5)
 
@@ -183,17 +187,27 @@ install-self-signed-ssl-certificate() {
         exit 1
     fi
 
+    # Generate PEM certificate from CRT
+    echo 'Generating PEM certificate from CRT...'
+    openssl x509 -in /tmp/ssl_validation/${server_name}.crt -out /tmp/ssl_validation/${server_name}.pem -outform PEM
+
     # Move validated files to final location
+    echo 'Installing new certificate and key to final location...'
     cp '/tmp/ssl_validation/${server_name}.crt' '${remote_path}/${server_name}.crt'
+    cp '/tmp/ssl_validation/${server_name}.pem' '${remote_path}/${server_name}.pem'
     cp '/tmp/ssl_validation/${server_name}.key' '${remote_path}/${server_name}.key'
 
     # Set proper permissions
+    echo 'Setting proper permissions on installed certificate and key...'
     chmod 640 '${remote_path}/${server_name}.crt'
+    chmod 640 '${remote_path}/${server_name}.pem'
     chmod 640 '${remote_path}/${server_name}.key'
     chown root:www-data '${remote_path}/${server_name}.crt'
+    chown root:www-data '${remote_path}/${server_name}.pem'
     chown root:www-data '${remote_path}/${server_name}.key'
 
     # Clean up temporary files
+    echo 'Cleaning up temporary files...'
     rm -rf /tmp/ssl_validation
     "
 }
@@ -201,21 +215,24 @@ install-self-signed-ssl-certificate() {
 # Generate SSH key for Ansible to connect to Proxmox
 generate-ssh-key() {
     echo "Generating SSH key for $1$2 at $3..."
-    if [[ -f "$3/$4" && -f "$3/$4.pub" ]]; then
-        echo -e "${YELLOW}SSH key file $3/$4 already exists. Existing keys will be used instead of generating new ones.${NC}"
+
+    suffix="_id_ed25519"
+    keyName="$3/$4$suffix"
+    if [[ -f "$keyName" && -f "$keyName.pub" ]]; then
+        echo -e "${YELLOW}SSH key file $keyName already exists. Existing keys will be used instead of generating new ones.${NC}"
     else
-        ssh-keygen -t ed25519 -C "$1$2" -f "$3/$4" -q -N ""
-        chmod -R u=rw,go= "$3/$4"
-        chmod -R u=rw,go=r "$3/$4.pub"
-        chown $(whoami):$(whoami) "$3/$4"
-        chown $(whoami):$(whoami) "$3/$4.pub"
+        ssh-keygen -t ed25519 -C "$1$2" -f "$keyName" -q -N ""
+        chmod -R u=rw,go= "$keyName"
+        chmod -R u=rw,go=r "$keyName.pub"
+        chown $(whoami):$(whoami) "$keyName"
+        chown $(whoami):$(whoami) "$keyName.pub"
 
         echo -e "${GREEN}Successfully created SSH keys for $4 at $3:"
         find $3/$4*
         echo -e "${NC}"
     fi
 
-    [[ "$6" =~ $YES_REGEX ]] && ssh-copy-id -o StrictHostKeyChecking=no -i "$3/$4.pub" "$1@$5"
+    [[ "$6" =~ $YES_REGEX ]] && ssh-copy-id -o StrictHostKeyChecking=no -i "$keyName.pub" "$1@$5"
 }
 
 # Install Ansible via apt and install required Ansible collections
@@ -301,9 +318,8 @@ install-vm() {
     vm_type=$(grep -oP 'vm_type: "\K[^"]*' "$vm_variables_path")
     mkdir -p "$terraform_instances_vms_relative_path/$vm_type"
     cp $terraform_templates_vms_relative_path/*.tf $terraform_instances_vms_relative_path/$vm_type/
-    vm_ssl_certs_path=$(grep -oP 'vm_default_user_home_path: "\K[^"]*' "$vm_variables_path")
 
-    echo "Deploying $vm_description using Ansible..."
+    echo "Deploying $vmName Virtual Machine using Ansible..."
 
     # Deploy the VM using Terraform
     if ! ansible-playbook \
@@ -312,6 +328,46 @@ install-vm() {
             -e "@./ansible/variables/proxmox-infrastructure.yml" \
             -e "@./ansible/variables/vms/$vmName-variables.yml" \
             ansible/playbooks/vms/install-virtual-machine.yml; then
+        echo -e "$FINAL_MESSAGE_ERROR"
+        exit 1
+    fi
+}
+
+configure-vm() {
+    # Validate arguments
+    vmName=$1
+    if [[ -z "$vmName" ]]; then
+        echo -e "${RED}VM name is required.${NC}"
+        exit 1
+    fi
+
+    vm_variables_path="$ansible_vars_relative_path/vms/$vmName-variables.yml"
+    if [[ ! -f "$vm_variables_path" ]]; then
+        echo -e "${RED}VM variables file not found at: $vm_variables_path${NC}"
+        exit 1
+    fi
+
+    echo "Configuring VM $vmName..."
+
+    # Set required variables from the VM variables file
+    vm_id=$(grep -oP 'vm_id: \K\d+' "$vm_variables_path")
+    vm_default_user=$(grep -oP 'vm_default_user: "\K[^"]*' "$vm_variables_path")
+
+    # Generate and install SSH key for the VM
+    generate-ssh-key "$vm_default_user" "" "${SSH_KEYS_PATH}" "$vmName" "${PROXMOX_NETWORK_SUBNET}.$vm_id" -no
+    ssh-copy-id -i "${SSH_KEYS_PATH}/${vmName}_id_ed25519.pub" -o StrictHostKeyChecking=no "$vm_default_user@${PROXMOX_NETWORK_SUBNET}.$vm_id"
+
+    #Generate a self-signed SSL certificate for the VM
+    generate-self-signed-ssl-certificate "$SSL_CERTIFICATES_PATH" "$vmName" "$PROXMOX_NETWORK_SUBNET.$vm_id"
+
+    # Run the VM setup Ansible playbook
+    if ! ansible-playbook \
+            -i "./ansible/inventories/inventory-root.ini" \
+            -i "./ansible/inventories/vms/$vmName-inventory.ini" \
+            -e "@./ansible/variables/source-code-variables.yml" \
+            -e "@./ansible/variables/proxmox-infrastructure.yml" \
+            -e "@./ansible/variables/vms/$vmName-variables.yml" \
+            ansible/playbooks/vms/${vmName}-setup.yml; then
         echo -e "$FINAL_MESSAGE_ERROR"
         exit 1
     fi
@@ -363,11 +419,11 @@ install-container() {
     # Generate and deploy a self-signed SSL certificate to the container
     if [[ -n "$container_ssl_certs_path" ]]; then
         container_id=$(grep -oP 'container_id: \K\d+' "$container_variables_path")
-        generate-self-signed-ssl-certificate "$SSL_CERTIFICATES_PATH" "$container_type" "$proxmox_network_subnet.$container_id"
+        generate-self-signed-ssl-certificate "$SSL_CERTIFICATES_PATH" "$container_type" "${PROXMOX_NETWORK_SUBNET}.$container_id"
         if install-self-signed-ssl-certificate "$SSL_CERTIFICATES_PATH" \
                                             "$container_type" \
                                             "root" \
-                                            "$proxmox_network_subnet.$container_id" \
+                                            "${PROXMOX_NETWORK_SUBNET}.$container_id" \
                                             "$container_ssl_certs_path" \
                                             "$SSH_KEYS_PATH/${container_type}_id_ed25519"; then
             echo -e "${GREEN}SSL certificate installation completed successfully${NC}"

@@ -1,3 +1,4 @@
+skipSilently: yes
 updateSystem: no
 generateProxmoxSslCert: no
 generateProxmoxSshKey: no

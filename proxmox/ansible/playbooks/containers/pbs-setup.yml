@@ -200,12 +200,6 @@
         mode: '0770'
         recurse: yes
 
-    - name: Generate SSL PEM file
-      ansible.builtin.command:
-        cmd: openssl x509 -in {{ container_default_user_home_path }}/{{ container_type }}.crt -out {{ container_default_user_home_path }}/{{ container_type }}.pem -outform PEM
-      args:
-        creates: "{{ container_default_user_home_path }}/{{ container_type }}.pem"
-
     - name: Copy SSL Cert
       ansible.builtin.copy:
         src: "{{ container_default_user_home_path }}/{{ container_type }}.pem"

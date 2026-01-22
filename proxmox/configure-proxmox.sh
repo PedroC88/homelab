@@ -8,6 +8,7 @@ if [[ "$(basename "$(pwd)")" != "proxmox" ]]; then
 fi
 
 deploymentSettings=./configure-proxmox.yml
+ifSkipSilently=$(grep -E '^skipSilently: yes' "$deploymentSettings")
 ifUpdateSystem=$(grep -E '^updateSystem: yes' "$deploymentSettings")
 ifGenerateProxmoxSslCert=$(grep -E '^generateProxmoxSslCert: yes' "$deploymentSettings")
 ifGenerateProxmoxSshKey=$(grep -E '^generateProxmoxSshKey: yes' "$deploymentSettings")
@@ -15,6 +16,7 @@ ifInstallAnsible=$(grep -E '^installAnsible: yes' "$deploymentSettings")
 ifUpdateProxmoxDataCenterSettings=$(grep -E '^updateProxmoxDataCenterSettings: yes' "$deploymentSettings")
 ifEnableProxmoxHardwareMonitoring=$(grep -E '^enableProxmoxHardwareMonitoring: yes' "$deploymentSettings")
 ifDeployTrueNasVM=$(grep -E '^deployTrueNasVM: yes' "$deploymentSettings")
+ifConfigureTrueNasVm=$(grep -E '^configureTrueNasVm: yes' "$deploymentSettings")
 ifConfigureMountPoints=$(grep -E '^configureMountPoints: yes' "$deploymentSettings")
 ifDeployHassVM=$(grep -E '^deployHassVM: yes' "$deploymentSettings")
 ifDeployPlexContainer=$(grep -E '^deployPlexContainer: yes' "$deploymentSettings")
@@ -29,7 +31,7 @@ if [[ ! -z $ifUpdateSystem ]]; then
         echo -e "${RED}System update failed.${NC}"
         exit 1
     fi
-else
+elif [[ ! $ifSkipSilently ]]; then
     echo -e "${YELLOW}Skipping system update.${NC}"
 fi
 
@@ -39,12 +41,15 @@ if [[ ! -z $ifGenerateProxmoxSslCert ]]; then
     generate-self-signed-ssl-certificate "$SSL_CERTIFICATES_PATH" "proxmox" "$PROXMOX_SERVER_IP"
 
     if install-self-signed-ssl-certificate "$SSL_CERTIFICATES_PATH" "proxmox" "$PROXMOX_USER_ROOT" "$PROXMOX_SERVER_IP" "/etc/pve/local/pveproxy-ssl"; then
+        ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -i "$SSH_KEYS_PATH/proxmox_id_ed25519" "${PROXMOX_USER_ROOT}@${PROXMOX_SERVER_IP}" "
+            systemctl restart pveproxy
+        "
         echo -e "${GREEN}SSL certificate installation completed successfully${NC}"
         echo -e "${GREEN}Web UI should be accessible at: https://${PROXMOX_SERVER_IP}:${PROXMOX_SERVER_PORT}${NC}"
     else
         echo -e "${RED}SSL certificate installation failed. Web UI should still be accessible with the previous certificate.${NC}"
     fi
-else
+elif [[ ! $ifSkipSilently ]]; then
     echo -e "${YELLOW}Skipping SSL certificate generation.${NC}"
 fi
 
@@ -55,7 +60,7 @@ if [[ ! -z $ifGenerateProxmoxSshKey ]]; then
     else
         echo -e "${RED}SSH key generation failed.${NC}"
     fi
-else
+elif [[ ! $ifSkipSilently ]]; then
     echo -e "${YELLOW}Skipping SSH key generation.${NC}"
 fi
 
@@ -73,7 +78,7 @@ if [[ ! -z $ifInstallAnsible ]]; then
         echo -e "${RED}Ansible installation failed.${NC}"
         exit 1
     fi
-else
+elif [[ ! $ifSkipSilently ]]; then
     echo -e "${YELLOW}Skipping Ansible installation.${NC}"
 fi
 
@@ -85,7 +90,7 @@ sed -i -E "s#temp_dir:.*#temp_dir: $scriptRootPath/$TEMP_DIR#" ansible/variables
 sed -i -E "s#ansible_dir:.*#ansible_dir: $scriptRootPath/$ansible_relative_path#" ansible/variables/source-code-variables.yml
 sed -i -E "s#variable_templates_dir:.*#variable_templates_dir: $scriptRootPath/$variables_templates_relative_path#" ansible/variables/source-code-variables.yml
 sed -i -E "s#ansible_inventories_dir:.*#ansible_inventories_dir: $scriptRootPath/$ansible_inventories_relative_path#" ansible/variables/source-code-variables.yml
-sed -i -E "s#ansible_ssh_private_key_file=.*#ansible_ssh_private_key_file=$SSH_KEYS_PATH/proxmox#" ansible/inventories/inventory-root.ini
+sed -i -E "s#ansible_ssh_private_key_file=.*#ansible_ssh_private_key_file=$SSH_KEYS_PATH/proxmox_id_ed25519#" ansible/inventories/inventory-root.ini
 sed -i -E "s#terraform_dir:.*#terraform_dir: $scriptRootPath/$terraform_relative_path#" ansible/variables/source-code-variables.yml
 sed -i -E "s#terraform_temp_dir:.*#terraform_temp_dir: $scriptRootPath/$terraform_temp_relative_path#" ansible/variables/source-code-variables.yml
 sed -i -E "s#terraform_templates_containers_dir:.*#terraform_templates_containers_dir: $scriptRootPath/$terraform_instances_containers_relative_path#" ansible/variables/source-code-variables.yml
@@ -110,29 +115,13 @@ if [[ ! -z $ifUpdateProxmoxDataCenterSettings ]]; then
         echo -e "$FINAL_MESSAGE_ERROR"
         exit 1
     fi
-else
+elif [[ ! $ifSkipSilently ]]; then
     echo -e "${YELLOW}Skipping Proxmox DataCenter configuration update.${NC}"
 fi
 
 # Deploy the TrueNAS Virtual Machine using Ansible
-proxmox_network_subnet=$(grep -oP 'proxmox_network_subnet: \"\K[^"]*' $ansible_vars_relative_path/proxmox-infrastructure.yml)
-trueNAS_id=$(grep -oP 'vm_id: \K\d+' $ansible_vars_relative_path/vms/trueNAS-variables.yml)
 if [[ ! -z $ifDeployTrueNasVM ]]; then
-    echo "Deploying TrueNAS Virtual Machine using Ansible..."
-
-    vmName=$(grep -oP 'vm_type: "\K[^"]*' "$ansible_vars_relative_path/vms/trueNAS-variables.yml")
-    mkdir -p "$terraform_instances_vms_relative_path/$vmName"
-    cp $terraform_templates_vms_relative_path/*.tf $terraform_instances_vms_relative_path/$vmName/
-
-    if ! ansible-playbook \
-            -i "./ansible/inventories/inventory-root.ini" \
-            -e "@./ansible/variables/source-code-variables.yml" \
-            -e "@./ansible/variables/proxmox-infrastructure.yml" \
-            -e "@./ansible/variables/vms/trueNAS-variables.yml" \
-            ansible/playbooks/vms/install-virtual-machine.yml; then
-        echo -e "$FINAL_MESSAGE_ERROR"
-        exit 1
-    fi
+    install-vm "trueNAS" || exit 1
 
     if ! ansible-playbook \
             -i "./ansible/inventories/inventory-root.ini" \
@@ -144,18 +133,23 @@ if [[ ! -z $ifDeployTrueNasVM ]]; then
         exit 1
     fi
 
+    vm_id=$(grep -oP 'vm_id: \K\d+' $ansible_vars_relative_path/vms/trueNAS-variables.yml)
+
     echo -e "${YELLOW}****************************************************************************
 TrueNAS Virtual Machine deployment completed successfully.
-Before continuing, please ensure to complete the following steps:
-1. Manually install the TrueNAS ISO on the VM.
+Before continuing, ensure to complete the following steps:
+1. Manually install TrueNAS on the VM
+  1.a The ISO should already be mounted to the VM's CD/DVD drive
+  1.b Follow the official installation guide: https://www.truenas.com/docs/scale/25.04/gettingstarted/install/
 2. Configure your storage as desired
 3. Create a SMB share called plex (if deploying the Plex or torrents containers)
 4. Create a User called plex with rwx access to the plex share (make note of the user password, you will be prompted for it later)
-5. Make sure the trueNAS web interface is accessible on the following IP: $proxmox_network_subnet.$trueNAS_id
-6. Optionally configure the TrueNAS VM to use an SSL certificate for secure access.
+5. Make sure the trueNAS web interface is accessible on the following IP: ${PROXMOX_NETWORK_SUBNET}.$vm_id
+6. Optionally configure the TrueNAS VM to use an SSL certificate for secure access (via the web UI)
+   6.a A self-signed certificate is already generated at ${SSL_CERTIFICATES_PATH}
 7. Optionally configure alerts for the TrueNAS VM to notify you of any issues.
 ****************************************************************************${NC}"
-else
+elif [[ ! $ifSkipSilently ]]; then
     echo -e "${YELLOW}Skipping TrueNAS Virtual Machine deployment.${NC}"
 fi
 
@@ -172,7 +166,7 @@ if [[ ! -z $ifEnableProxmoxHardwareMonitoring ]]; then
     fi
 
     install-container "monitor" || exit 1
-else
+elif [[ ! $ifSkipSilently ]]; then
     echo -e "${YELLOW}Skipping Monitor container deployment.${NC}"
 fi
 
@@ -189,7 +183,7 @@ if [[ ! -z $ifConfigureMountPoints ]]; then
         echo -e "$FINAL_MESSAGE_ERROR"
         exit 1
     fi
-else
+elif [[ ! $ifSkipSilently ]]; then
     echo -e "${YELLOW}Skipping mount points configuration.${NC}"
 fi
 
@@ -210,15 +204,15 @@ if [[ ! -z $ifDeployHassVM ]]; then
         echo -e "$FINAL_MESSAGE_ERROR"
         exit 1
     fi
-else
+elif [[ ! $ifSkipSilently ]]; then
     echo -e "${YELLOW}Skipping HASS Virtual Machine deployment.${NC}"
 fi
 
-#Deploy the OpenVPN container
+#Deploy the OpenVPN VM using Ansible
 if [[ ! -z $ifDeployOpenVpnVM ]]; then
     install-vm "openVPN" || exit 1
-else
-    echo -e "${YELLOW}Skipping OpenVPN container deployment.${NC}"
+elif [[ ! $ifSkipSilently ]]; then
+    echo -e "${YELLOW}Skipping OpenVPN Virtual Machine deployment.${NC}"
 fi
 
 # Deploy the Plex container using Ansible
@@ -248,14 +242,14 @@ if [[ ! -z $ifDeployPlexContainer ]]; then
         echo -e "$FINAL_MESSAGE_ERROR"
         exit 1
     fi
-else
+elif [[ ! $ifSkipSilently ]]; then
     echo -e "${YELLOW}Skipping Plex container deployment.${NC}"
 fi
 
 # Deploy the Torrents container using Ansible
 if [[ ! -z $ifDeployTorrentsContainer ]]; then
     install-container "torrents" || exit 1
-else
+elif [[ ! $ifSkipSilently ]]; then
     echo -e "${YELLOW}Skipping Torrents container deployment.${NC}"
 fi
 
@@ -263,7 +257,7 @@ fi
 # Deploy the Proxmox Backup Server container using Ansible
 if [[ ! -z $ifDeployProxmoxBackupServer ]]; then
     install-container "pbs" || exit 1
-else
+elif [[ ! $ifSkipSilently ]]; then
     echo -e "${YELLOW}Skipping Proxmox Backup Server container deployment.${NC}"
 fi
 
