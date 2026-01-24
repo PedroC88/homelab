@@ -6,9 +6,10 @@ installAnsible: no
 updateProxmoxDataCenterSettings: no
 deployTrueNasVM: no
 enableProxmoxHardwareMonitoring: no
-configureMountPoints: no
-deployHassVM: no
 deployOpenVpnVM: no
+deployGetHomepageContainer: no
+deployHassVM: no
+configureMountPoints: no
 deployPlexContainer: no
 deployTorrentsContainer: no
 #It's recommended to deploy the Proxmox Backup Server container last, so that all other containers are included in the backup plan.

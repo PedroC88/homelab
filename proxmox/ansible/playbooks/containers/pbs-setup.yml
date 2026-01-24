@@ -80,7 +80,7 @@
         timeout: 30
         msg: "Proxmox Backup Server container not ready after 30 seconds"
 
-- name: Configure container {{ container_id }} - {{ container_type }} for Proxmox Backup Server
+- name: Configure container {{ container_id }} - {{ container_name }} for Proxmox Backup Server
   hosts: pbs
   vars:
     ansible_user: root
@@ -202,7 +202,7 @@
 
     - name: Copy SSL Cert
       ansible.builtin.copy:
-        src: "{{ container_default_user_home_path }}/{{ container_type }}.pem"
+        src: "{{ container_default_user_home_path }}/{{ container_name }}.pem"
         dest: /etc/proxmox-backup/proxy.pem
         owner: "backup"
         group: "backup"
@@ -213,7 +213,7 @@
 
     - name: Copy SSL Cert
       ansible.builtin.copy:
-        src: "{{ container_default_user_home_path }}/{{ container_type }}.key"
+        src: "{{ container_default_user_home_path }}/{{ container_name }}.key"
         dest: /etc/proxmox-backup/proxy.key
         owner: "backup"
         group: "backup"
@@ -307,7 +307,7 @@
       register: datastore_init
       failed_when: datastore_init.rc != 0
 
-- name: Start/Stop container {{ container_id }} - {{ container_type }} as per settings
+- name: Start/Stop container {{ container_id }} - {{ container_name }} as per settings
   hosts: proxmox
   become: yes
 

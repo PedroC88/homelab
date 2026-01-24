@@ -1,0 +1,43 @@
+- Personal Services:
+    - Home Assistant:
+        href: http://homeassistant.local:8123
+        icon: home-assistant
+        description: http://192.168.4.110:8123
+        siteMonitor: http://192.168.4.110:8123
+
+    - Plex Media Server:
+        href: http://192.168.4.111:32400/web
+        icon: plex
+        description: http://192.168.4.111:32400/web
+        siteMonitor: http://192.168.4.111:32400/web
+
+    - Torrent Client:
+        href: https://192.168.4.112:8443
+        icon: vuetorrent
+        description: https://192.168.4.112:8443
+        siteMonitor: https://192.168.4.112:8443
+
+- Support Services:
+    - Proxmox:
+        href: https://192.168.4.99:8006
+        icon: proxmox
+        description: https://192.168.4.99:8006
+        siteMonitor: https://192.168.4.99:8006
+
+    - Proxmox Backup Server:
+        href: https://192.168.4.101:8007
+        icon: proxmox-light
+        description: https://192.168.4.101:8007
+        siteMonitor: https://192.168.4.101:8007
+
+    - TrueNAS:
+        href: https://192.168.4.100
+        icon: truenas
+        description: https://192.168.4.100
+        siteMonitor: https://192.168.4.100
+
+    - Grafana:
+        href: https://192.168.4.102:3000
+        icon: grafana
+        description: https://192.168.4.102:3000
+        siteMonitor: https://192.168.4.102:3000

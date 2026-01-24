@@ -128,3 +128,9 @@ variable "container_storage_size" {
   description = "Storage size for container"
   type        = string
 }
+
+variable "container_environment_variables" {
+  description = "Environment variables to set in the container"
+  type        = map(string)
+  default     = {}
+}

@@ -2,8 +2,9 @@
 # This file contains the configuration for a Torrents container in Proxmox.
 
 # LXC Container Details
+container_type: "lxc"
 container_id: 112
-container_type: "torrents"
+container_name: "torrents"
 container_hostname: "torrents.local"
 container_description: "Torrents container"
 container_memory: 1024

@@ -8,8 +8,6 @@ ssl_certs_dir: /home/pedro/HomeLab/proxmox/./tmp/ssl_certs
 
 # Terraform directories with absolute paths
 terraform_dir: /home/pedro/HomeLab/proxmox/./terraform
-terraform_temp_dir: /home/pedro/HomeLab/proxmox/./terraform/tmp
-terraform_templates_containers_dir: /home/pedro/HomeLab/proxmox/./terraform/containers/instances
 terraform_templates_vms_dir: /home/pedro/HomeLab/proxmox/./terraform/vms/instances
 
 # Ansible directories with absolute paths

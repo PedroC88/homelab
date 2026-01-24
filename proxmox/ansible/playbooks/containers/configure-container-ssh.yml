@@ -7,7 +7,7 @@
 
     - name: Generate SSH key pair
       ansible.builtin.openssh_keypair:
-        path: "{{ ssh_keys_dir }}/{{ container_type }}_id_ed25519"
+        path: "{{ ssh_keys_dir }}/{{ container_name }}_id_ed25519"
         type: ed25519
         comment: "{{ container_default_user }}@{{ container_hostname }}"
         force: true
@@ -16,7 +16,7 @@
     - name: "Generate container inventory file"
       template:
         src: "{{ variable_templates_dir }}/container-inventory.ini.j2"
-        dest: "{{ ansible_inventories_dir }}/containers/{{ container_type }}-inventory.ini"
+        dest: "{{ ansible_inventories_dir }}/containers/{{ container_name }}-inventory.ini"
         backup: no
 
 - name: Install and configure SSH for container {{ container_id }}
@@ -31,12 +31,45 @@
         fi
       changed_when: false
 
+    - name: Determine OS Type of container {{ container_id }}
+      ansible.builtin.shell: |
+        pct config {{ container_id }} | grep -oP "(?<=ostype: ).*"
+      register: container_os_type
+      changed_when: false
+
+    - name: Output OS Type of container {{ container_id }}
+      ansible.builtin.debug:
+        msg: "Container {{ container_id }} is running OS type: {{ container_os_type.stdout }}"
+
+    - name: Generate Update Command for container {{ container_id }}
+      ansible.builtin.set_fact:
+        update_command: >
+          {% if container_os_type.stdout == 'debian' or container_os_type.stdout == 'ubuntu' %}
+            apt update -y && apt full-upgrade -y
+          {% elif container_os_type.stdout == 'alpine' %}
+            apk update && apk upgrade
+          {% else %}
+            echo "Unsupported OS type: {{ container_os_type.stdout }}" && exit 1
+          {% endif %}
+
+    - name: Update container {{ container_id }}
+      ansible.builtin.shell: |
+        pct exec {{ container_id }} -- bash -c '{{ update_command }}'
+
+    - name: Generate Install SSH Command for container {{ container_id }}
+      ansible.builtin.set_fact:
+        install_ssh_command: >
+          {% if container_os_type.stdout == 'debian' or container_os_type.stdout == 'ubuntu' %}
+            apt install openssh-server -y
+          {% elif container_os_type.stdout == 'alpine' %}
+            apk add openssh
+          {% else %}
+            echo "Unsupported OS type: {{ container_os_type.stdout }}" && exit 1
+          {% endif %}
+
     - name: Install/update openssh-server
       ansible.builtin.shell: |
-        pct exec {{ container_id }} -- bash -c "
-        apt update -y &&
-        apt full-upgrade -y &&
-        apt install openssh-server -y"
+        pct exec {{ container_id }} -- bash -c '{{ install_ssh_command }}'
 
     - name: Create default user and group for container
       ansible.builtin.shell: |
@@ -58,6 +91,7 @@
         #  echo "{{ container_default_user }} ALL=(ALL:ALL) NOPASSWD: /usr/bin/apt, /usr/bin/apt-get, /usr/bin/aptitude" >> /etc/sudoers.d/{{ container_default_user }}-sudo-apt
         # fi
         '
+      when: container_type == "lxc"
 
     - name: Create Temp directory for SSH keys
       ansible.builtin.file:
@@ -67,8 +101,8 @@
 
     - name: Copy SSH Key to Proxmox temp directory
       ansible.builtin.copy:
-        src: "{{ ssh_keys_dir }}/{{ container_type }}_id_ed25519.pub"
-        dest: "/tmp/ssh-keys/{{ container_type }}_id_ed25519.pub"
+        src: "{{ ssh_keys_dir }}/{{ container_name }}_id_ed25519.pub"
+        dest: "/tmp/ssh-keys/{{ container_name }}_id_ed25519.pub"
         mode: '0700'
         force: true
 
@@ -76,8 +110,8 @@
       ansible.builtin.shell: |
         pct exec {{ container_id }} -- bash -c 'mkdir -p /tmp'
         pct push {{ container_id }} \
-        /tmp/ssh-keys/{{ container_type }}_id_ed25519.pub \
-        /tmp/{{ container_type }}_id_ed25519.pub
+        /tmp/ssh-keys/{{ container_name }}_id_ed25519.pub \
+        /tmp/{{ container_name }}_id_ed25519.pub
 
     - name: Install SSH keys on container and (re)start SSH service
       ansible.builtin.shell: |
@@ -87,7 +121,7 @@
           mkdir -p {{ container_default_user_home_path }}/.ssh
 
           # Create the authorized_keys file with correct ownership
-          cat /tmp/{{ container_type }}_id_ed25519.pub > {{ container_default_user_home_path }}/.ssh/authorized_keys
+          cat /tmp/{{ container_name }}_id_ed25519.pub > {{ container_default_user_home_path }}/.ssh/authorized_keys
 
           # Set proper ownership and permissions
           chown -R {{ container_default_user }}:{{ container_default_user_group }} {{ container_default_user_home_path }}/.ssh

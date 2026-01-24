@@ -1,0 +1,24 @@
+# GetHomepage Container Configuration for Proxmox
+# This file contains the configuration for a GetHomepage container in Proxmox.
+
+# LXC Container Details
+container_type: "lxc"
+container_id: 109
+container_name: "gethomepage"
+container_hostname: "gethomepage.local"
+container_description: "GetHomepage container"
+container_memory: 2048 # Consider lowering this amount after the service is built and running, it doesn't need much RAM.
+container_cores: 2
+container_unprivileged: true
+container_nesting: true
+container_onboot: true
+container_start: true
+container_storage: "local-lvm"
+container_storage_size: 8
+container_template: "debian-13-standard_13.1-2_amd64.tar.zst"
+
+# Container-Specific Configuration
+container_default_user_group: "gethomepage"
+container_default_user: "pedro"
+container_default_user_home_path: "/var/lib/gethomepage"
+container_default_gethomepage_git_repo: "https://github.com/gethomepage/homepage.git"

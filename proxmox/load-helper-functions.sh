@@ -13,13 +13,13 @@ variables_templates_relative_path="$ansible_vars_relative_path/templates"
 ansible_inventories_relative_path="$ansible_relative_path/inventories"
 
 terraform_relative_path="./terraform"
-terraform_temp_relative_path="$terraform_relative_path/tmp"
-terraform_templates_containers_relative_path="$terraform_relative_path/containers"
-terraform_instances_containers_relative_path="$terraform_relative_path/containers/instances"
+terraform_templates_containers_lxc_relative_path="$terraform_relative_path/lxc"
+terraform_instances_containers_lxc_relative_path="$terraform_relative_path/lxc/instances"
+terraform_templates_containers_oci_relative_path="$terraform_relative_path/oci"
+terraform_instances_containers_oci_relative_path="$terraform_relative_path/oci/instances"
 terraform_templates_vms_relative_path="$terraform_relative_path/vms"
 terraform_instances_vms_relative_path="$terraform_relative_path/vms/instances"
 export ANSIBLE_CONFIG="$ansible_relative_path/ansible.cfg"
-mkdir -p "$terraform_temp_relative_path"
 
 PROXMOX_NETWORK_SUBNET=$(grep -oP 'proxmox_network_subnet: "\K[^"]*' ./ansible/variables/proxmox-infrastructure.yml) #"192.168.4"
 PROXMOX_SERVER_IP=$(grep -oP 'proxmox_server_ip: "\K[^"]*' ./ansible/variables/proxmox-infrastructure.yml) #"${PROXMOX_NETWORK_SUBNET}.99"
@@ -273,13 +273,13 @@ validate-paths() {
         exit 1
     fi
 
-    if [[ ! -d "$scriptRootPath/$terraform_temp_relative_path" ]]; then
-        echo -e "${RED}Terraform temporary directory not found at: $scriptRootPath/$terraform_temp_relative_path${NC}"
+    if [[ ! -d "$scriptRootPath/$terraform_templates_containers_lxc_relative_path" ]]; then
+        echo -e "${RED}Terraform templates containers directory not found at: $scriptRootPath/$terraform_templates_containers_lxc_relative_path${NC}"
         exit 1
     fi
 
-    if [[ ! -d "$scriptRootPath/$terraform_templates_containers_relative_path" ]]; then
-        echo -e "${RED}Terraform templates containers directory not found at: $scriptRootPath/$terraform_templates_containers_relative_path${NC}"
+    if [[ ! -d "$scriptRootPath/$terraform_templates_containers_oci_relative_path" ]]; then
+        echo -e "${RED}Terraform templates containers directory not found at: $scriptRootPath/$terraform_templates_containers_oci_relative_path${NC}"
         exit 1
     fi
 
@@ -386,61 +386,63 @@ install-container() {
         exit 1
     fi
 
-    container_description=$(grep -oP 'container_description: "\K[^"]*' "$container_variables_path")
+    # Extract container variables
     container_type=$(grep -oP 'container_type: "\K[^"]*' "$container_variables_path")
-    mkdir -p "$terraform_instances_containers_relative_path/$container_type"
-    cp $terraform_templates_containers_relative_path/*.tf $terraform_instances_containers_relative_path/$container_type/
+    container_description=$(grep -oP 'container_description: "\K[^"]*' "$container_variables_path")
+    container_name=$(grep -oP 'container_name: "\K[^"]*' "$container_variables_path")
     container_ssl_certs_path=$(grep -oP 'container_default_user_home_path: "\K[^"]*' "$container_variables_path")
 
-    echo "Deploying $container_description using Ansible..."
-
     # Deploy the container using Terraform
+    echo "Deploying $container_type $container_description using Ansible..."
     if ! ansible-playbook \
             -i "./ansible/inventories/inventory-root.ini" \
             -e "@./ansible/variables/source-code-variables.yml" \
             -e "@./ansible/variables/proxmox-infrastructure.yml" \
-            -e "@./ansible/variables/containers/$containerName-variables.yml" \
+            -e "@./ansible/variables/containers/$container_name-variables.yml" \
             ansible/playbooks/containers/install-container.yml; then
         echo -e "$FINAL_MESSAGE_ERROR"
         exit 1
     fi
 
     # Deploy an SSH key for the container
+    echo "Configuring SSH access for $container_type container $container_description..."
     if ! ansible-playbook \
             -i "./ansible/inventories/inventory-root.ini" \
             -e "@./ansible/variables/source-code-variables.yml" \
             -e "@./ansible/variables/proxmox-infrastructure.yml" \
-            -e "@./ansible/variables/containers/$containerName-variables.yml" \
+            -e "@./ansible/variables/containers/$container_name-variables.yml" \
             ansible/playbooks/containers/configure-container-ssh.yml; then
         echo -e "$FINAL_MESSAGE_ERROR"
         exit 1
     fi
 
-    # Generate and deploy a self-signed SSL certificate to the container
+    Generate and deploy a self-signed SSL certificate to the container
     if [[ -n "$container_ssl_certs_path" ]]; then
         container_id=$(grep -oP 'container_id: \K\d+' "$container_variables_path")
-        generate-self-signed-ssl-certificate "$SSL_CERTIFICATES_PATH" "$container_type" "${PROXMOX_NETWORK_SUBNET}.$container_id"
+        generate-self-signed-ssl-certificate "$SSL_CERTIFICATES_PATH" "$container_name" "${PROXMOX_NETWORK_SUBNET}.$container_id"
         if install-self-signed-ssl-certificate "$SSL_CERTIFICATES_PATH" \
-                                            "$container_type" \
+                                            "$container_name" \
                                             "root" \
                                             "${PROXMOX_NETWORK_SUBNET}.$container_id" \
                                             "$container_ssl_certs_path" \
-                                            "$SSH_KEYS_PATH/${container_type}_id_ed25519"; then
+                                            "$SSH_KEYS_PATH/${container_name}_id_ed25519"; then
             echo -e "${GREEN}SSL certificate installation completed successfully${NC}"
         else
             echo -e "${RED}SSL certificate installation failed.${NC}"
         fi
     else
-        echo -e "${YELLOW}Skipping SSL certificate generation and installation for $containerName.${NC}"
+        echo -e "${YELLOW}Skipping SSL certificate generation and installation for $container_name.${NC}"
     fi
 
+    # Run the container setup Ansible playbook
+    echo "Configuring $container_type container $container_description using Ansible..."
     if ! ansible-playbook \
             -i "./ansible/inventories/inventory-root.ini" \
-            -i "./ansible/inventories/containers/$containerName-inventory.ini" \
+            -i "./ansible/inventories/containers/$container_name-inventory.ini" \
             -e "@./ansible/variables/source-code-variables.yml" \
             -e "@./ansible/variables/proxmox-infrastructure.yml" \
-            -e "@./ansible/variables/containers/$containerName-variables.yml" \
-            ansible/playbooks/containers/${containerName}-setup.yml; then
+            -e "@./ansible/variables/containers/$container_name-variables.yml" \
+            ansible/playbooks/containers/${container_name}-setup.yml; then
         echo -e "$FINAL_MESSAGE_ERROR"
         exit 1
     fi

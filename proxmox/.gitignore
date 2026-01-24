@@ -1,8 +1,10 @@
 *.retry
 tmp/
 ansible/inventories/containers
-terraform/containers/variables
-terraform/containers/instances
+terraform/lxc/variables
+terraform/lxc/instances
+terraform/oci/variables
+terraform/oci/instances
 terraform/vms/variables
 terraform/vms/instances/
 

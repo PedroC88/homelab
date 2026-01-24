@@ -2,8 +2,9 @@
 # This file contains the configuration for a Proxmox Hardware Monitoring container.
 
 # LXC Container Details
+container_type: "lxc"
 container_id: 102
-container_type: "monitor"
+container_name: "monitor"
 container_hostname: "monitor.local"
 container_description: "Proxmox Hardware Monitoring container"
 container_memory: 4096

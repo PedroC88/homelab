@@ -2,8 +2,9 @@
 # This file contains the configuration for a Plex Media Server container in Proxmox.
 
 # Plex Container Details
+container_type: "lxc"
 container_id: 111
-container_type: "plex"
+container_name: "plex"
 container_hostname: "plex.local"
 container_description: "Plex Media Server container"
 container_memory: 4096

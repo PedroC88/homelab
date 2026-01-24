@@ -14,14 +14,14 @@ ifGenerateProxmoxSslCert=$(grep -E '^generateProxmoxSslCert: yes' "$deploymentSe
 ifGenerateProxmoxSshKey=$(grep -E '^generateProxmoxSshKey: yes' "$deploymentSettings")
 ifInstallAnsible=$(grep -E '^installAnsible: yes' "$deploymentSettings")
 ifUpdateProxmoxDataCenterSettings=$(grep -E '^updateProxmoxDataCenterSettings: yes' "$deploymentSettings")
-ifEnableProxmoxHardwareMonitoring=$(grep -E '^enableProxmoxHardwareMonitoring: yes' "$deploymentSettings")
 ifDeployTrueNasVM=$(grep -E '^deployTrueNasVM: yes' "$deploymentSettings")
-ifConfigureTrueNasVm=$(grep -E '^configureTrueNasVm: yes' "$deploymentSettings")
-ifConfigureMountPoints=$(grep -E '^configureMountPoints: yes' "$deploymentSettings")
+ifEnableProxmoxHardwareMonitoring=$(grep -E '^enableProxmoxHardwareMonitoring: yes' "$deploymentSettings")
+ifDeployOpenVpnVM=$(grep -E '^deployOpenVpnVM: yes' "$deploymentSettings")
+ifDeployGetHomepageContainer=$(grep -E '^deployGetHomepageContainer: yes' "$deploymentSettings")
 ifDeployHassVM=$(grep -E '^deployHassVM: yes' "$deploymentSettings")
+ifConfigureMountPoints=$(grep -E '^configureMountPoints: yes' "$deploymentSettings")
 ifDeployPlexContainer=$(grep -E '^deployPlexContainer: yes' "$deploymentSettings")
 ifDeployTorrentsContainer=$(grep -E '^deployTorrentsContainer: yes' "$deploymentSettings")
-ifDeployOpenVpnVM=$(grep -E '^deployOpenVpnVM: yes' "$deploymentSettings")
 ifDeployProxmoxBackupServer=$(grep -E '^deployProxmoxBackupServer: yes' "$deploymentSettings")
 
 if [[ ! -z $ifUpdateSystem ]]; then
@@ -92,8 +92,6 @@ sed -i -E "s#variable_templates_dir:.*#variable_templates_dir: $scriptRootPath/$
 sed -i -E "s#ansible_inventories_dir:.*#ansible_inventories_dir: $scriptRootPath/$ansible_inventories_relative_path#" ansible/variables/source-code-variables.yml
 sed -i -E "s#ansible_ssh_private_key_file=.*#ansible_ssh_private_key_file=$SSH_KEYS_PATH/proxmox_id_ed25519#" ansible/inventories/inventory-root.ini
 sed -i -E "s#terraform_dir:.*#terraform_dir: $scriptRootPath/$terraform_relative_path#" ansible/variables/source-code-variables.yml
-sed -i -E "s#terraform_temp_dir:.*#terraform_temp_dir: $scriptRootPath/$terraform_temp_relative_path#" ansible/variables/source-code-variables.yml
-sed -i -E "s#terraform_templates_containers_dir:.*#terraform_templates_containers_dir: $scriptRootPath/$terraform_instances_containers_relative_path#" ansible/variables/source-code-variables.yml
 sed -i -E "s#terraform_templates_vms_dir:.*#terraform_templates_vms_dir: $scriptRootPath/$terraform_instances_vms_relative_path#" ansible/variables/source-code-variables.yml
 
 if [[ ! -z $ifUpdateProxmoxDataCenterSettings ]]; then
@@ -170,21 +168,18 @@ elif [[ ! $ifSkipSilently ]]; then
     echo -e "${YELLOW}Skipping Monitor container deployment.${NC}"
 fi
 
-# Configure mount points for containers using Ansible
-if [[ ! -z $ifConfigureMountPoints ]]; then
-    echo "Configuring mount points for containers..."
-
-    if ! ansible-playbook \
-            -i "./ansible/inventories/inventory-root.ini" \
-            -e "@./ansible/variables/source-code-variables.yml" \
-            -e "@./ansible/variables/proxmox-infrastructure.yml" \
-            -e "truenas_server_ip=$proxmox_network_subnet.$trueNAS_id" \
-            ansible/playbooks/proxmox/configure-mount-points.yml; then
-        echo -e "$FINAL_MESSAGE_ERROR"
-        exit 1
-    fi
+#Deploy the OpenVPN VM using Ansible
+if [[ ! -z $ifDeployOpenVpnVM ]]; then
+    install-vm "openVPN" || exit 1
 elif [[ ! $ifSkipSilently ]]; then
-    echo -e "${YELLOW}Skipping mount points configuration.${NC}"
+    echo -e "${YELLOW}Skipping OpenVPN Virtual Machine deployment.${NC}"
+fi
+
+# Deploy the GetHomepage container using Ansible
+if [[ ! -z $ifDeployGetHomepageContainer ]]; then
+    install-container "gethomepage" || exit 1
+elif [[ ! $ifSkipSilently ]]; then
+    echo -e "${YELLOW}Skipping GetHomepage container deployment.${NC}"
 fi
 
 # Deploy the HASS Virtual Machine using Ansible
@@ -208,40 +203,52 @@ elif [[ ! $ifSkipSilently ]]; then
     echo -e "${YELLOW}Skipping HASS Virtual Machine deployment.${NC}"
 fi
 
-#Deploy the OpenVPN VM using Ansible
-if [[ ! -z $ifDeployOpenVpnVM ]]; then
-    install-vm "openVPN" || exit 1
+# Configure mount points for containers using Ansible
+if [[ ! -z $ifConfigureMountPoints ]]; then
+    echo "Configuring mount points for containers..."
+
+    if ! ansible-playbook \
+            -i "./ansible/inventories/inventory-root.ini" \
+            -e "@./ansible/variables/source-code-variables.yml" \
+            -e "@./ansible/variables/proxmox-infrastructure.yml" \
+            -e "truenas_server_ip=$proxmox_network_subnet.$trueNAS_id" \
+            ansible/playbooks/proxmox/configure-mount-points.yml; then
+        echo -e "$FINAL_MESSAGE_ERROR"
+        exit 1
+    fi
 elif [[ ! $ifSkipSilently ]]; then
-    echo -e "${YELLOW}Skipping OpenVPN Virtual Machine deployment.${NC}"
+    echo -e "${YELLOW}Skipping mount points configuration.${NC}"
 fi
 
 # Deploy the Plex container using Ansible
 if [[ ! -z $ifDeployPlexContainer ]]; then
-    echo "Deploying Plex container using Ansible..."
+    echo -e "${RED}The Plex container deployment section has been temporarily disabled because it needs to implement the install-container function${NC}"
 
-    containerName=$(grep -oP 'container_type: "\K[^"]*' "$ansible_vars_relative_path/containers/plex-variables.yml")
-    mkdir -p "$terraform_instances_containers_relative_path/$containerName"
-    cp $terraform_templates_containers_relative_path/*.tf $terraform_instances_containers_relative_path/$containerName/
+    # echo "Deploying Plex container using Ansible..."
 
-    if ! ansible-playbook \
-            -i "./ansible/inventories/inventory-root.ini" \
-            -e "@./ansible/variables/source-code-variables.yml" \
-            -e "@./ansible/variables/proxmox-infrastructure.yml" \
-            -e "@./ansible/variables/containers/plex-variables.yml" \
-            ansible/playbooks/containers/install-container.yml; then
-        echo -e "$FINAL_MESSAGE_ERROR"
-        exit 1
-    fi
+    # containerName=$(grep -oP 'container_name: "\K[^"]*' "$ansible_vars_relative_path/containers/plex-variables.yml")
+    # mkdir -p "$terraform_instances_containers_relative_path/$containerName"
+    # cp $terraform_templates_containers_relative_path/*.tf $terraform_instances_containers_relative_path/$containerName/
 
-    if ! ansible-playbook \
-            -i "./ansible/inventories/inventory-root.ini" \
-            -e "@./ansible/variables/source-code-variables.yml" \
-            -e "@./ansible/variables/proxmox-infrastructure.yml" \
-            -e "@./ansible/variables/containers/plex-variables.yml" \
-            ansible/playbooks/containers/plex-setup.yml; then
-        echo -e "$FINAL_MESSAGE_ERROR"
-        exit 1
-    fi
+    # if ! ansible-playbook \
+    #         -i "./ansible/inventories/inventory-root.ini" \
+    #         -e "@./ansible/variables/source-code-variables.yml" \
+    #         -e "@./ansible/variables/proxmox-infrastructure.yml" \
+    #         -e "@./ansible/variables/containers/plex-variables.yml" \
+    #         ansible/playbooks/containers/install-container.yml; then
+    #     echo -e "$FINAL_MESSAGE_ERROR"
+    #     exit 1
+    # fi
+
+    # if ! ansible-playbook \
+    #         -i "./ansible/inventories/inventory-root.ini" \
+    #         -e "@./ansible/variables/source-code-variables.yml" \
+    #         -e "@./ansible/variables/proxmox-infrastructure.yml" \
+    #         -e "@./ansible/variables/containers/plex-variables.yml" \
+    #         ansible/playbooks/containers/plex-setup.yml; then
+    #     echo -e "$FINAL_MESSAGE_ERROR"
+    #     exit 1
+    # fi
 elif [[ ! $ifSkipSilently ]]; then
     echo -e "${YELLOW}Skipping Plex container deployment.${NC}"
 fi

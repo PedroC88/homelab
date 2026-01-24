@@ -16,7 +16,7 @@
         timeout: 60
         state: started
 
-- name: Configure container {{ container_id }} - {{ container_type }} for Prometheus and Grafana
+- name: Configure container {{ container_id }} - {{ container_name }} for Prometheus and Grafana
   hosts: monitor
   vars:
     ansible_user: "root"
@@ -466,7 +466,7 @@
       ansible.builtin.debug:
         msg: "Prometheus targets endpoint accessible: {{ 'Yes' if prometheus_targets.status == 200 else 'No' }}"
 
-- name: Start/Stop container {{ container_id }} - {{ container_type }} as per settings
+- name: Start/Stop container {{ container_id }} - {{ container_name }} as per settings
   hosts: proxmox
   become: yes
 
@@ -491,7 +491,7 @@
           Monitoring Stack Deployment Complete!
           =====================================
 
-          Container: {{ container_id }} ({{ container_type }})
+          Container: {{ container_id }} ({{ container_name }})
           Status: {{ container_status.stdout }}
 
           Services Available:

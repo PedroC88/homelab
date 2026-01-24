@@ -1,0 +1,192 @@
+- name: Configure container {{ container_id }} - {{ container_name }} for GetHomePage
+  hosts: gethomepage
+  vars:
+    ansible_user: root
+
+  tasks:
+    # - name: Upgrade System Packages
+    #   ansible.builtin.apt:
+    #     update_cache: yes
+    #     upgrade: full
+
+    # - name: Updating LXC container and installing git and npm
+    #   ansible.builtin.apt:
+    #     name:
+    #       - git
+    #       - npm
+    #     state: latest
+    #     update_cache: yes
+    #     cache_valid_time: 3600
+
+    # - name: Install PNPM globally
+    #   ansible.builtin.shell: |
+    #     npm install -g pnpm
+
+    # - name: Clone GetHomePage repository in container {{ container_id }}
+    #   ansible.builtin.shell: |
+    #     if [ -d "source-code" ]; then
+    #       echo "Source code directory already exists. Updating repository."
+    #       cd "source-code"
+    #       git pull
+    #       git reset --hard origin/main
+    #     else
+    #       echo "Cloning GetHomePage repository."
+    #       git clone "{{ container_default_gethomepage_git_repo }}" "source-code"
+    #     fi
+    #   args:
+    #     chdir: "{{ container_default_user_home_path }}"
+
+    # - name : Install GetHomePage dependencies using pNPM
+    #   ansible.builtin.shell: |
+    #     pnpm install
+    #   args:
+    #     chdir: "{{ container_default_user_home_path }}/source-code"
+
+    # - name : Build GetHomePage application using pNPM
+    #   ansible.builtin.shell: |
+    #     pnpm build
+    #   args:
+    #     chdir: "{{ container_default_user_home_path }}/source-code"
+
+    - name: Create /config directory for GetHomePage
+      ansible.builtin.file:
+        path: "{{ container_default_user_home_path }}/config"
+        state: directory
+        mode: '0755'
+
+    - name: Copy Skeleton config files to GetHomePage container
+      ansible.builtin.copy:
+        remote_src: yes
+        src: "{{ container_default_user_home_path }}/source-code/src/skeleton/"
+        dest: "{{ container_default_user_home_path }}/source-code/config"
+        backup: yes
+
+    - name: Install Customizations for GetHomePage
+      ansible.builtin.copy:
+        src: "{{ ansible_playbooks_dir }}/containers/support-files/{{ item }}"
+        dest: "{{ container_default_user_home_path }}/source-code/config/{{ item | replace('gethomepage-', '') }}"
+        mode: '0755'
+        backup: yes
+      loop:
+        - gethomepage-services.yaml
+        - gethomepage-settings.yaml
+
+    - name: Create a service to run GetHomePage on container startup
+      ansible.builtin.copy:
+        src: "{{ ansible_playbooks_dir }}/containers/support-files/gethomepage-gethomepage.service"
+        dest: /etc/systemd/system/gethomepage.service
+        mode: '0644'
+
+    - name: Set the IP address of the server on the service file
+      ansible.builtin.shell: |
+        sed -i 's|WorkingDirectory=__source_code_directory__|WorkingDirectory={{ container_default_user_home_path }}/source-code|g' /etc/systemd/system/gethomepage.service
+        sed -i 's|Environment=HOMEPAGE_ALLOWED_HOSTS=__ip_address__|Environment=HOMEPAGE_ALLOWED_HOSTS={{ proxmox_network_subnet }}.{{ container_id }}:3000|g' /etc/systemd/system/gethomepage.service
+
+    - name: Reload systemd to apply new service
+      ansible.builtin.systemd:
+        daemon_reload: yes
+
+    - name: Enable and start GetHomePage service
+      ansible.builtin.systemd:
+        name: gethomepage.service
+        enabled: true
+        state: started
+
+    - name: Get GetHomePage service status
+      ansible.builtin.shell: |
+        systemctl status gethomepage.service --no-pager --full --lines=50
+      register: gethomepage_service_status
+      failed_when: false
+
+    - name: Display GetHomePage service status
+      ansible.builtin.debug:
+        var: gethomepage_service_status.stdout
+
+    # - name: "Grant permissions to {{ container_default_user }} to qBittorrent home"
+    #   ansible.builtin.shell: |
+    #     chown -R root:{{ container_default_user_group }} {{container_default_user_home_path}}
+    #     chmod -R 774 {{container_default_user_home_path}}
+
+    # - name: Accept qBittorrent-nox license
+    #   ansible.builtin.shell: |
+    #     cd {{ container_default_user_home_path }}
+    #     timeout 10 qbittorrent-nox --confirm-legal-notice > /dev/null 2>&1 || true
+    #   become: true
+    #   become_user: "{{ container_default_user }}"
+
+    # - name: Copy VueTorrent theme to qBittorrent
+    #   ansible.builtin.copy:
+    #     src: "{{ ansible_playbooks_dir }}/containers/support-files/{{ container_default_webui_theme }}"
+    #     dest: "{{ container_default_user_home_path }}/{{ container_default_webui_theme }}"
+    #     owner: "{{ container_default_user }}"
+    #     group: "{{ container_default_user_group }}"
+    #     mode: '0755'
+    #   become: true
+    #   become_user: "{{ container_default_user }}"
+
+    # - name: Extract and apply VueTorrent theme
+    #   ansible.builtin.shell: |
+    #     cd {{ container_default_user_home_path }}
+    #     unzip -o {{ container_default_webui_theme }} -d ./qbittorrent-webui/
+    #   become: true
+    #   become_user: "{{ container_default_user }}"
+
+    # - name: Enable alternative WebUI
+    #   ansible.builtin.ini_file:
+    #     path: "{{ container_default_user_home_path }}/.config/qBittorrent/qBittorrent.conf"
+    #     section: "Preferences"
+    #     option: "WebUI\\AlternativeUIEnabled"
+    #     value: "true"
+    #     owner: "{{ container_default_user }}"
+    #     group: "{{ container_default_user_group }}"
+    #     mode: '0644'
+    #   become: true
+    #   become_user: "{{ container_default_user }}"
+
+    # - name: Set WebUI root folder path
+    #   ansible.builtin.ini_file:
+    #     path: "{{ container_default_user_home_path }}/.config/qBittorrent/qBittorrent.conf"
+    #     section: "Preferences"
+    #     option: "WebUI\\RootFolder"
+    #     value: "{{ container_default_user_home_path }}/qbittorrent-webui/{{ container_default_webui_theme | regex_replace('.zip','') }}"
+    #     owner: "{{ container_default_user }}"
+    #     group: "{{ container_default_user_group }}"
+    #     mode: '0644'
+    #   become: true
+    #   become_user: "{{ container_default_user }}"
+
+    # - name: Reboot LXC container
+    #   become: yes
+    #   ansible.builtin.reboot:
+    #     msg: "Rebooting container {{ container_id }} to apply changes."
+    #     connect_timeout: 5
+    #     reboot_timeout: 60
+
+    # - name: Get qBittorrent status log
+    #   ansible.builtin.command:
+    #     cmd: systemctl status qbittorrent-nox@{{ container_default_user }} --no-pager --full --lines=2000
+    #   register: qbittorrent_status
+    #   failed_when: false
+
+    # - name: Show qBittorrent service status
+    #   ansible.builtin.debug:
+    #     var: qbittorrent_status.stdout
+
+- name: Start/Stop container {{ container_id }} - {{ container_name }} as per settings
+  hosts: proxmox
+  become: yes
+
+  tasks:
+    - name: "Stop container when requested"
+      ansible.builtin.shell:
+        cmd: pct stop {{ container_id }}
+      when: not (container_start | default(false))
+
+    - name: "Get container status"
+      ansible.builtin.command:
+        cmd: pct status {{ container_id }}
+      register: container_status
+
+    - name: "Display container status"
+      debug:
+        msg: "Container {{ container_id }} status: {{ container_status.stdout }}"
