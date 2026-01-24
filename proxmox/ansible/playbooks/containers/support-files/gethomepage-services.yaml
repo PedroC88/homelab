@@ -41,3 +41,9 @@
         icon: grafana
         description: https://192.168.4.102:3000
         siteMonitor: https://192.168.4.102:3000
+
+    - Prometheus:
+        href: https://192.168.4.102:9090
+        icon: prometheus
+        description: https://192.168.4.102:9090
+        siteMonitor: https://192.168.4.102:9090
