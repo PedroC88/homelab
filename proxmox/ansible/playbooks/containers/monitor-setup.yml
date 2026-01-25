@@ -68,21 +68,19 @@
 
     - name: Copy SSL certificate to container
       ansible.builtin.copy:
-        src: "{{ container_default_user_home_path }}/monitor.crt"
+        src: "{{ ssl_certs_dir }}/{{ container_name }}.crt"
         dest: /etc/ssl/certs/monitor/monitor.crt
         owner: root
         group: ssluser
         mode: '0640'
-        remote_src: yes
 
     - name: Copy SSL private key to container
       ansible.builtin.copy:
-        src: "{{ container_default_user_home_path }}/monitor.key"
+        src: "{{ ssl_certs_dir }}/{{ container_name }}.key"
         dest: /etc/ssl/private/monitor.key
         owner: root
         group: ssluser
         mode: '0640'
-        remote_src: yes
 
     # Prometheus Installation
     - name: Create prometheus system user
@@ -192,6 +190,8 @@
           ExecStart=/usr/local/bin/prometheus \
               --config.file={{ prometheus_config_dir }}/prometheus.yml \
               --storage.tsdb.path={{ prometheus_data_dir }} \
+              --storage.tsdb.retention.time=365d \
+              --storage.tsdb.retention.size={{ container_storage_size | int | minus(5)" }}GB \
               --web.listen-address=0.0.0.0:{{ prometheus_port }} \
               --web.enable-lifecycle \
               --web.config.file={{ prometheus_config_dir }}/web.yml
