@@ -1,0 +1,26 @@
+# PiHole Container Configuration for Proxmox
+# This file contains the configuration for a PiHole container in Proxmox.
+
+# LXC Container Details
+container_type: "lxc"
+container_id: 105
+container_name: "pihole"
+container_hostname: "pihole.local"
+container_description: "PiHole container"
+container_memory: 512
+container_cores: 2
+container_unprivileged: true
+container_nesting: true
+container_onboot: true
+container_start: true
+container_storage: "local-lvm"
+container_storage_size: 8
+container_template: "debian-13-standard_13.1-2_amd64.tar.zst"
+
+# Container-Specific Configuration
+container_default_user_group: "pihole"
+container_default_user: "pedro"
+container_default_user_home_path: "/var/lib/pihole"
+container_default_piHole_dns:
+  - "10.0.0.1"
+  - "1.1.1.1"

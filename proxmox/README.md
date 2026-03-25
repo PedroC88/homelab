@@ -193,14 +193,15 @@ ansible-playbook ansible/playbooks/containers/plex-setup.yml \
 
 | Service | Container ID | Ports | Description |
 |---------|-------------|--------|-------------|
+| **Proxmox Backup** | 101 | 8007 | Backup server integration |
+| **Monitor** | 102 | 3000 | Prometheus + Grafana dashboard |
+| **getHomepage** | 109 | 3000 | Dashboard & homepage for your services |
 | **Plex** | 111 | 32400 | Media server with transcoding |
-| **qBittorrent** | 112 | 8080 | Torrent client with web UI |
-| **OpenVPN** | 113 | 1194/UDP | VPN server with client management |
-| **Proxmox Backup** | 114 | 8007 | Backup server integration |
+| **qBittorrent** | 112 | 8080 | Torrent client with Vue web UI |
 
 ### Adding New Containers
 
-To add support for a new service:
+To add support for a new service (plex is used as an example, you can use any other):
 
 1. **Create variables file**:
    ```bash
@@ -397,6 +398,11 @@ Each container uses isolated user namespace mapping:
 - **Passwordless access**: No password required for SSH
 - **Key-based security**: Uses modern ED25519 cryptography
 - **Automatic deployment**: Keys are generated and installed automatically
+
+
+### SSH Key Locations
+- Container keys: `../tmp/ssh_keys/{service_name}_id_ed25519`
+- General Proxmox key: `../tmp/ssh_keys/proxmox`
 
 ### Certificate Management
 

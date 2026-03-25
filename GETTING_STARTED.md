@@ -7,7 +7,7 @@ This comprehensive guide will walk you through setting up your HomeLab Proxmox i
 Before you begin, ensure you have:
 
 ### On Your Proxmox Server
-- **Proxmox VE 8.0+** installed and configured
+- **Proxmox VE 9.1+** installed and configured
 - **Network connectivity** to your workstation
 - **Sufficient resources** for containers:
   - 8GB+ RAM (recommended 16GB+)
@@ -16,7 +16,7 @@ Before you begin, ensure you have:
 - **Internet access** for downloading templates and updates
 
 ### On Your Workstation (Control Machine)
-- **Linux-based OS** (Ubuntu 20.04+, Debian 11+, or similar)
+- **Linux-based OS** (Ubuntu 25.04+, Debian 12+, or similar)
 - **Bash shell** access with sudo privileges
 - **Git** installed: `sudo apt install git`
 - **Network access** to Proxmox server
@@ -84,21 +84,21 @@ nano proxmox/ansible/variables/proxmox-infrastructure.yml
 **Update these essential settings**:
 ```yaml
 # Proxmox Server Configuration
-proxmox_server_ip: "192.168.1.100"         # Replace with your Proxmox IP
-proxmox_server_port: "8006"                 # Default Proxmox web port
-proxmox_node: "proxmox"                     # Your Proxmox node name
+proxmox_server_ip: "192.168.1.100"  # Replace with your Proxmox IP
+proxmox_server_port: "8006"         # Default Proxmox web port
+proxmox_node: "proxmox"             # Your Proxmox node name
 
 # API Authentication
-proxmox_api_token_id: "root@pam!ansible"   # From Step 1
+proxmox_api_token_id: "root@pam!ansible"       # From Step 1
 proxmox_api_token_secret: "YOUR-TOKEN-SECRET"  # From Step 1
 
 # Network Configuration
-proxmox_network_subnet: "192.168.1"        # Your network subnet (without CIDR)
-proxmox_network_netmask: "24"              # Network mask (usually 24 for /24)
-proxmox_network_gateway: "192.168.1.1"     # Your router/gateway IP
+proxmox_network_subnet: "192.168.1"     # Your network subnet (without CIDR)
+proxmox_network_netmask: "24"           # Network mask (usually 24 for /24)
+proxmox_network_gateway: "192.168.1.1"  # Your router/gateway IP
 
 # Storage Configuration
-proxmox_storage_main: "local"               # For ISOs and templates
+proxmox_storage_main: "local"              # For ISOs and templates
 proxmox_storage_node: "local-lvm"          # For container storage
 ```
 

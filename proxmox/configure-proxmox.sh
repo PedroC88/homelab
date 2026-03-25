@@ -16,6 +16,7 @@ ifInstallAnsible=$(grep -E '^installAnsible: yes' "$deploymentSettings")
 ifUpdateProxmoxDataCenterSettings=$(grep -E '^updateProxmoxDataCenterSettings: yes' "$deploymentSettings")
 ifDeployTrueNasVM=$(grep -E '^deployTrueNasVM: yes' "$deploymentSettings")
 ifEnableProxmoxHardwareMonitoring=$(grep -E '^enableProxmoxHardwareMonitoring: yes' "$deploymentSettings")
+ifDeployPiHoleContainer=$(grep -E '^deployPiHoleContainer: yes' "$deploymentSettings")
 ifDeployOpenVpnVM=$(grep -E '^deployOpenVpnVM: yes' "$deploymentSettings")
 ifDeployGetHomepageContainer=$(grep -E '^deployGetHomepageContainer: yes' "$deploymentSettings")
 ifDeployHassVM=$(grep -E '^deployHassVM: yes' "$deploymentSettings")
@@ -166,6 +167,13 @@ if [[ ! -z $ifEnableProxmoxHardwareMonitoring ]]; then
     install-container "monitor" || exit 1
 elif [[ ! $ifSkipSilently ]]; then
     echo -e "${YELLOW}Skipping Monitor container deployment.${NC}"
+fi
+
+# Deploy the Pi-Hole container using Ansible
+if [[ ! -z $ifDeployPiHoleContainer ]]; then
+    install-container "pihole" || exit 1
+elif [[ ! $ifSkipSilently ]]; then
+    echo -e "${YELLOW}Skipping Pi-Hole container deployment.${NC}"
 fi
 
 #Deploy the OpenVPN VM using Ansible

@@ -2,6 +2,12 @@
   hosts: proxmox
   gather_facts: true
   tasks:
+    - name: "Clean up any previous Terraform state for container {{ container_name }}"
+      ansible.builtin.file:
+        path: "{{ terraform_dir }}/{{ container_type }}/instances/{{ container_name }}"
+        state: absent
+      delegate_to: localhost
+
     - name : "Create Terraform instance directory at {{ terraform_dir }}/{{ container_type }}/instances/{{ container_name }}"
       ansible.builtin.file:
         path: "{{ terraform_dir }}/{{ container_type }}/instances/{{ container_name }}"
@@ -33,15 +39,6 @@
         src: "{{ variable_templates_dir }}/container-config.tfvars.j2"
         dest: "{{ terraform_dir }}/{{ container_type }}/instances/{{ container_name }}/{{ container_name }}.tfvars"
         backup: no
-      delegate_to: localhost
-
-    - name: "Clean up any previous Terraform state for container {{ container_name }}"
-      ansible.builtin.file:
-        path: "{{ terraform_dir }}/{{ container_type }}/instances/{{ container_name }}/{{ item }}"
-        state: absent
-      loop:
-        - .terraform
-        - .terraform.lock.hcl
       delegate_to: localhost
 
     - name: "Initialize Terraform in {{ terraform_dir }}/{{ container_type }}/instances/{{ container_name }}"

@@ -98,7 +98,7 @@ Each container has its own configuration file in `variables/containers/`:
 
 #### Proxmox Backup Server (`proxmox-backup-variables.yml`)
 ```yaml
-container_id: 114
+container_id: 101
 container_type: "proxmox-backup"
 container_hostname: "backup.local"
 container_memory: 4096

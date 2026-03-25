@@ -16,6 +16,7 @@ proxmox/ansible/variables/
 │   ├── torrents-variables.yml     # qBittorrent settings
 │   ├── openvpn-variables.yml      # OpenVPN server settings
 │   └── proxmox-backup-variables.yml # Backup server settings
+│   ├── gethomepage-variables.yml # getHomepage dashboard settings
 ├── security/                      # Security configurations
 │   └── user-account.yml           # Security user settings
 ├── vms/                           # Virtual machine configurations
@@ -154,6 +155,7 @@ nas_server_ip: "192.168.1.10"
 
 container_nas_username: "media"
   # Description: Username for NAS access
+6. **getHomepage** → Dashboard container settings
   # Type: String
   # Required: Only if using shared storage
   # Note: User should have read/write access to shares
@@ -191,6 +193,29 @@ container_hostname: "plex.local"
   # Example: "media-server.local", "downloads.lab"
 
 container_description: "Plex Media Server container"
+  
+### getHomepage Dashboard
+
+**File**: `containers/gethomepage-variables.yml`
+
+```yaml
+# getHomepage-specific settings (inherits common container settings)
+container_id: 113
+container_type: "gethomepage"
+container_hostname: "gethomepage.local"
+container_memory: 1024                # 1GB is enough for dashboard
+container_cores: 1                    # 1 core is sufficient
+container_storage_size: 4             # 4GB for OS and app
+
+# getHomepage user configuration
+container_default_user_group: "gethomepage"
+container_default_user_home_path: "/var/lib/gethomepage"
+
+# Network (IP will be proxmox_network_subnet.container_id)
+# Result: 192.168.1.113 if subnet is "192.168.1"
+```
+
+**Post-deployment access**: `http://192.168.1.113:3000`
   # Description: Human-readable description
   # Type: String
   # Required: No

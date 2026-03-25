@@ -1,0 +1,79 @@
+- name: Configure container {{ container_id }} - {{ container_name }} for PiHole
+  hosts: pihole
+  vars:
+    ansible_user: root
+
+  tasks:
+    - name: Install required packages for PiHole
+      ansible.builtin.apt:
+        name:
+          - curl
+          - sudo
+        state: latest
+        update_cache: yes
+        cache_valid_time: 3600
+
+    - name: Inject pihole.toml configuration file
+      ansible.builtin.copy:
+        src: "{{ ansible_playbooks_dir }}/containers/support-files/pihole-pihole.toml"
+        dest: "{{ container_default_user_home_path }}/pihole.toml"
+        owner: "{{ container_default_user }}"
+        group: "{{ container_default_user_group }}"
+        mode: '0644'
+
+    - name: Update upstreams in pihole.toml under [dns] section
+      ansible.builtin.lineinfile:
+        path: "{{ container_default_user_home_path }}/pihole.toml"
+        regexp: '^upstreams\s*='
+        line: 'upstreams = [{{ container_default_piHole_dns | map("string") | join(", ") }}]'
+        insertafter: '^\[dns\]'
+
+    - name: Download and install PiHole
+      ansible.builtin.shell: |
+        curl -sSL https://install.pi-hole.net | bash /dev/stdin --unattended
+#11a6HuFr
+      args:
+        creates: /etc/pihole
+
+    - name: Generate random PiHole web interface password
+      ansible.builtin.set_fact:
+      pihole_web_password: "{{ lookup('password', '/dev/null length=16 chars=ascii_letters,digits') }}"
+      no_log: true
+
+    - name: Output generated PiHole web interface password
+      ansible.builtin.debug:
+      msg: "Generated PiHole web interface password: {{ pihole_web_password }}"
+      no_log: false
+
+    - name: Configure PiHole web interface password
+      ansible.builtin.shell: |
+        pihole -a -p '{{ pihole_web_password }}'
+
+    - name: Create PEM certificate
+      ansible.builtin.shell: |
+        sudo cat {{ container_default_user_home_path }}/{{ container_name }}.key {{ container_default_user_home_path }}/{{ container_name }}.crt | sudo tee /etc/pihole/tls.pem
+
+    - name: Ensure PiHole service is enabled and started
+      ansible.builtin.service:
+        name: pihole-FTL
+        state: started
+        enabled: yes
+
+- name: Start/Stop container {{ container_id }} - {{ container_name }} as per settings
+  hosts: proxmox
+  become: yes
+
+  tasks:
+    - name: "Stop container when requested"
+      ansible.builtin.shell:
+        cmd: pct stop {{ container_id }}
+      when: not (container_start | default(false))
+
+    - name: "Get container status"
+      ansible.builtin.command:
+        cmd: pct status {{ container_id }}
+      register: container_status
+
+    - name: "Display container status"
+      debug:
+        msg: "Container {{ container_id }} status: {{ container_status.stdout }}"

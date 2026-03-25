@@ -1,4 +1,10 @@
 - Personal Services:
+    - PiHole:
+        href: https://192.168.4.105/admin
+        icon: pi-hole
+        description: https://192.168.4.105/admin
+        siteMonitor: https://192.168.4.105/admin
+
     - Home Assistant:
         href: http://homeassistant.local:8123
         icon: home-assistant

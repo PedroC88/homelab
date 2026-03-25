@@ -18,7 +18,7 @@ TrueNAS requires manual installation and configuration as they don't provide an 
    ```
 2. Run `./configure-proxmox.sh` to create the TrueNAS VM
 3. **Manually install TrueNAS** using the Proxmox web interface
-4. **Configure storage pools, datasets, shares and permissions** for your services using the TrueNAS web interface
+4. **Configure storage pools, datasets, shares, permissions and ssl** for your services using the TrueNAS web interface
 
 **Phase 2: Services Deployment**
 1. Update `configure-proxmox.yml` to enable desired services:
@@ -39,12 +39,12 @@ After deployment completion, **immediately secure your certificates and keys**:
 - **Keep backups**: These certificates and keys are required for ongoing system management
 - **Access Control**: Ensure only trusted people have access to these security files
 
-⚠️ **Warning**: Loss of these certificates and SSH keys will require regeneration and redeployment of security components.
+⚠️ **Warning**: Loss of these certificates and SSH keys will require regeneration and redeployment of security components and possible the services themselves.
 
 ## 🚀 Quick Start Guide
 
 ### Prerequisites
-- **Proxmox VE** 8.0+ with API access
+- **Proxmox VE** 9.1+ with API access
 - **Linux workstation** (Ubuntu/Debian recommended)
 - **Network access** to Proxmox server
 - **Sudo privileges** on workstation
@@ -88,8 +88,8 @@ nano proxmox/ansible/variables/vms/trueNAS-variables.yml
 ```
 
 **Important**: The `container_id` or `vm_id` becomes the last octet of the IP address:
-- Container ID `114` → IP address `192.168.1.114` (if subnet is `192.168.1`)
-- VM ID `200` → IP address `192.168.1.200`
+- Container ID `100` → IP address `192.168.1.100` (if subnet is `192.168.1`)
+- VM ID `100` → IP address `192.168.1.100` (if subnet is `192.168.1`)
 
 ### Step 3: Choose What to Deploy
 
@@ -131,8 +131,10 @@ ssh <container_default_user>@192.168.1.101 -i tmp/ssh_keys/pbs_id_ed25519
 ssh root@192.168.1.101 -i tmp/ssh_keys/pbs_id_ed25519
 ```
 
+
 **Service URLs**:
 - **Proxmox Backup Server**: `https://192.168.1.101:8007`
+- **getHomepage**: `http://192.168.1.113:3000`
 - **TrueNAS**: `http://192.168.1.200`
 - **Home Assistant**: `http://192.168.1.201:8123`
 
@@ -156,9 +158,10 @@ ssh root@192.168.1.101 -i tmp/ssh_keys/pbs_id_ed25519
 | **PBS** | Container | Backup Server | 8007 | 101 | -> 50 | - |
 | **Monitor** | Container | Hardware Monitoring | 3000/9090 | 102 | -> 10 | - |
 | **OpenVPN** | Virtual Machine | VPN Server | 1194 | 106 | 25 | 30s |
+| **getHomepage** | Container | Dashboard & Homepage | 3000 | 109 | -> 50 | - |
+| **Home Assistant** | Virtual Machine | Home Automation | 8123 | 110 | 10 | 0s |
 | **Plex** | Container | Media Server | 32400 | 111 | -> 50 | - |
 | **Torrents** | Container | Media Acquisition | 8080 | 112 | -> 50 | - |
-| **Home Assistant** | Virtual Machine | Home Automation | 8123 | 110 | 10 | 0s |
 
 **\*Boot Order**: Containers use Proxmox's boot order (`container_onboot: true`) rather than explicit startup sequencing. All containers are configured to start automatically on host boot.
 
