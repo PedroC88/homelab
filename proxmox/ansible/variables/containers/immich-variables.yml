@@ -15,7 +15,7 @@ container_onboot: true
 container_start: true
 container_storage: "local-lvm"
 container_storage_size: 8
-container_template: "debian-12-standard_12.7-1_amd64.tar.zst"
+container_template: "debian-12-standard_12.12-1_amd64.tar.zst"
 
 # Container-Specific Configuration
 container_default_user_group: "immich"
