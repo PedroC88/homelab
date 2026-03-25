@@ -1,0 +1,25 @@
+# Immich Container Configuration
+# This file contains the configuration for an Immich Photo Server container in Proxmox.
+
+# Immich Container Details
+container_type: "lxc"
+container_id: 115
+container_name: "immich"
+container_hostname: "immich.local"
+container_description: "Immich Photo Server container"
+container_memory: 4096
+container_cores: 4
+container_unprivileged: true
+container_nesting: true
+container_onboot: true
+container_start: true
+container_storage: "local-lvm"
+container_storage_size: 8
+container_template: "debian-12-standard_12.7-1_amd64.tar.zst"
+
+# Container-Specific Configuration
+container_default_user_group: "immich"
+container_default_user: "pedro"
+container_default_user_home_path: "/var/lib/immich"
+container_default_composer_file_url: "https://github.com/immich-app/immich/releases/latest/download/docker-compose.yml"
+container_default_environment_file_url: "https://github.com/immich-app/immich/releases/latest/download/example.env"

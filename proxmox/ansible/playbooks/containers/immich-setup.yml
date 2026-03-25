@@ -1,0 +1,173 @@
+- name: Mount shares on container {{ container_id }}
+  hosts: proxmox
+  become: yes
+
+  tasks:
+    - name: Create the directory for the Plex mount point
+      ansible.builtin.command:
+        cmd: pct exec {{ container_id }} -- bash -c 'mkdir -p "/mnt/smb/{{ container_name }}"'
+
+    - name: Stop container if running
+      ansible.builtin.command:
+        cmd: pct stop {{ container_id }}
+
+    - name: Set mount point for Plex container
+      ansible.builtin.command:
+        cmd: pct set {{ container_id }} -mp0 {{ proxmox_mount_point_plex_torrents }},mp=/mnt/smb/{{ container_name }}
+
+    - name: Start container
+      ansible.builtin.command:
+        cmd: pct start {{ container_id }}
+
+    - name: Wait for container to be ready
+      ansible.builtin.wait_for:
+        port: 22
+        delay: 10
+        timeout: 60
+        state: started
+
+- name: Configure container {{ container_id }} - {{ container_name }} for QbitTorrent-Nox
+  hosts: immich
+  vars:
+    ansible_user: root
+
+  tasks:
+    - name: Upgrade System Packages
+      ansible.builtin.apt:
+        update_cache: yes
+        upgrade: dist
+
+    - name: Updating LXC container and installing dependencies
+      ansible.builtin.apt:
+        name:
+          - ca-certificates
+          - curl
+        state: latest
+        update_cache: yes
+        cache_valid_time: 3600
+
+    - name: Creating the keyring directory for Docker GPG key
+      ansible.builtin.file:
+        path: "/etc/apt/keyrings"
+        state: directory
+        owner: "{{ container_default_user }}"
+        group: "{{ container_default_user_group }}"
+        mode: '0755'
+
+    - name: Adding Docker's official GPG key
+      ansible.builtin.apt_key:
+        url: https://download.docker.com/linux/debian/gpg
+        state: present
+        dest: /etc/apt/keyrings/docker.asc
+
+    - name: Setting up permissions for Docker GPG key
+      ansible.builtin.file:
+        path: /etc/apt/keyrings/docker.asc
+        state: file
+        owner: "{{ container_default_user }}"
+        group: "{{ container_default_user_group }}"
+        mode: '0644'
+
+    - name: Adding Docker repository to APT sources
+      ansible.builtin.apt_repository:
+        repo: "deb [arch=amd64 signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/debian {{ ansible_distribution_release }} stable"
+        state: present
+
+    - name : Installing Docker Engine
+      ansible.builtin.apt:
+        name:
+          - docker-ce
+          - docker-ce-cli
+          - containerd.io
+          - docker-buildx-plugin
+          - docker-compose-plugin
+        state: latest
+        update_cache: yes
+        cache_valid_time: 3600
+
+    - name: Validating Docker Service is Running
+      ansible.builtin.systemd:
+        name: docker
+        state: started
+        enabled: true
+
+    - name: Adding {{ container_default_user }} to the docker group
+      ansible.builtin.user:
+        name: "{{ container_default_user }}"
+        groups: docker
+        append: yes
+
+    - name: Downloading Docker Compose file for Immich
+      ansible.builtin.get_url:
+        url: "{{ container_default_composer_file_url }}"
+        dest: "{{ container_default_user_home_path }}/docker-compose.yml"
+        owner: "{{ container_default_user }}"
+        group: "{{ container_default_user_group }}"
+        mode: '0644'
+
+    - name: Downloading the environment file for Immich
+      ansible.builtin.get_url:
+        url: "{{ container_default_environment_file_url }}"
+        dest: "{{ container_default_user_home_path }}/.env"
+        owner: "{{ container_default_user }}"
+        group: "{{ container_default_user_group }}"
+        mode: '0644'
+
+    - name: Generating new Password for Immich database [A-Za-z0-9, without special characters or spaces]
+      ansible.builtin.shell: |
+        tr -dc 'A-Za-z0-9' </dev/urandom | head -c 16
+      register: db_password
+      changed_when: false
+
+    - name: Update environment file paths
+      ansible.builtin.lineinfile:
+      path: "{{ container_default_user_home_path }}/.env"
+      regexp: "{{ item.regexp }}"
+      line: "{{ item.line }}"
+      owner: "{{ container_default_user }}"
+      group: "{{ container_default_user_group }}"
+      mode: '0644'
+      loop:
+      - regexp: '^UPLOAD_LOCATION='
+        line: "UPLOAD_LOCATION=/mnt/smb/{{ container_name }}"
+      - regexp: '^DB_DATA_LOCATION='
+        line: "DB_DATA_LOCATION={{ container_default_user_home_path }}/immich-db"
+      - regexp: '^DB_PASSWORD='
+        line: "DB_PASSWORD={{ db_password.stdout }}"
+
+- name: Startup Immich using Docker Compose
+  hosts: immich
+  tasks:
+    - name: Starting Immich using Docker Compose
+      ansible.builtin.shell: |
+        cd {{ container_default_user_home_path }}
+        docker compose up -d
+
+    - name: Getting Immich container status
+      ansible.builtin.shell: |
+        docker ps --filter "name=immich" --format "table {{'{{.Names}}\t{{.Status}}'}}"
+      register: immich_status
+      changed_when: false
+
+    - name: Show Immich container status
+      ansible.builtin.debug:
+        var: immich_status.stdout
+
+- name: Start/Stop container {{ container_id }} - {{ container_name }} as per settings
+  hosts: proxmox
+  become: yes
+
+  tasks:
+    - name: "Stop container when requested"
+      ansible.builtin.shell:
+        cmd: pct stop {{ container_id }}
+      when: not (container_start | default(false))
+
+    - name: "Get container status"
+      ansible.builtin.command:
+        cmd: pct status {{ container_id }}
+      register: container_status
+
+    - name: "Display container status"
+      debug:
+        msg: "Container {{ container_id }} status: {{ container_status.stdout }}"
