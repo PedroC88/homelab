@@ -1,4 +1,10 @@
 - Personal Services:
+    - Immich:
+        href: https://192.168.4.115/admin
+        icon: immich
+        description: https://192.168.4.115/admin
+        siteMonitor: https://192.168.4.115/admin
+
     - Home Assistant:
         href: http://homeassistant.local:8123
         icon: home-assistant
