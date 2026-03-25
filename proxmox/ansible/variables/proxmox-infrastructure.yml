@@ -24,4 +24,4 @@ proxmox_mount_point_plex_torrents: "/mnt/smb/plex-torrent"
 proxmox_mount_point_immich: "/mnt/smb/immich"
 
 # Shared Services
-nas_server_ip: 192.168.4.100
+nas_server_ip: "192.168.4.100"

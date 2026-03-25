@@ -207,12 +207,13 @@ fi
 # Configure mount points for containers using Ansible
 if [[ ! -z $ifConfigureMountPoints ]]; then
     echo "Configuring mount points for containers..."
+    nas_server_ip=$(grep -oP 'nas_server_ip: "\K[^"]*' "$ansible_vars_relative_path/proxmox-infrastructure.yml")
 
     if ! ansible-playbook \
             -i "./ansible/inventories/inventory-root.ini" \
             -e "@./ansible/variables/source-code-variables.yml" \
             -e "@./ansible/variables/proxmox-infrastructure.yml" \
-            -e "truenas_server_ip=$proxmox_network_subnet.$trueNAS_id" \
+            -e "truenas_server_ip=$nas_server_ip" \
             ansible/playbooks/proxmox/configure-mount-points.yml; then
         echo -e "$FINAL_MESSAGE_ERROR"
         exit 1
