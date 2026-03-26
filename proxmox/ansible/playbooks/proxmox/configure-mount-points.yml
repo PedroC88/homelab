@@ -5,7 +5,8 @@
   vars:
     truenas_ip: "{{ truenas_server_ip }}"
     fstab_file: "/etc/fstab"
-    smbcredentials_file: "/root/.smbcredentials-plex"
+    smbcredentials_plex_file: "/root/.smbcredentials-plex"
+    smbcredentials_immich_file: "/root/.smbcredentials-immich"
 
   tasks:
     - name: Create mount point directories
@@ -16,6 +17,7 @@
       loop:
         - "{{ proxmox_mount_point_plex }}"
         - "{{ proxmox_mount_point_plex_torrents }}"
+        - "{{ proxmox_mount_point_immich }}"
 
     - name: Create backup of current fstab
       ansible.builtin.copy:
@@ -28,7 +30,7 @@
       ansible.builtin.lineinfile:
         path: "{{ fstab_file }}"
         regexp: '^//[0-9\.]+/plex '
-        line: "//{{ truenas_ip }}/plex {{ proxmox_mount_point_plex }} cifs rw,vers=3.0,credentials={{ smbcredentials_file }},file_mode=0666,dir_mode=0777,nofail,x-systemd.automount 0 0"
+        line: "//{{ truenas_ip }}/plex {{ proxmox_mount_point_plex }} cifs rw,vers=3.0,credentials={{ smbcredentials_plex_file }},file_mode=0666,dir_mode=0777,nofail,x-systemd.automount 0 0"
         state: present
         backup: false
 
@@ -36,7 +38,15 @@
       ansible.builtin.lineinfile:
         path: "{{ fstab_file }}"
         regexp: '.*plex-torrent.*'
-        line: "{{ proxmox_mount_point_plex }} {{ proxmox_mount_point_plex_torrents }} /mnt/smb/plex-torrent none rw,vers=3.0,file_mode=0666,dir_mode=0777,bind,nofail,x-systemd.automount,x-systemd.device-timeout=20,x-systemd.requires-mounts-for={{ proxmox_mount_point_plex }} 0 0"
+        line: "{{ proxmox_mount_point_plex }} {{ proxmox_mount_point_plex_torrents }} none rw,vers=3.0,file_mode=0666,dir_mode=0777,bind,nofail,x-systemd.automount,x-systemd.device-timeout=20,x-systemd.requires-mounts-for={{ proxmox_mount_point_plex }} 0 0"
+        state: present
+        backup: false
+
+    - name: Check if Immich SMB mount exists in fstab
+      ansible.builtin.lineinfile:
+        path: "{{ fstab_file }}"
+        regexp: '^//[0-9\.]+/immich '
+        line: "//{{ truenas_ip }}/immich {{ proxmox_mount_point_immich }} cifs rw,vers=3.0,credentials={{ smbcredentials_immich_file }},file_mode=0666,dir_mode=0777,nofail,x-systemd.automount 0 0"
         state: present
         backup: false
 

@@ -17,6 +17,12 @@
         description: https://192.168.4.112:8443
         siteMonitor: https://192.168.4.112:8443
 
+    - Immich:
+        href: http://192.168.4.115:2283/admin
+        icon: immich
+        description: http://192.168.4.115:2283/admin
+        siteMonitor: http://192.168.4.115:2283/admin
+
 - Support Services:
     - Proxmox:
         href: https://192.168.4.99:8006

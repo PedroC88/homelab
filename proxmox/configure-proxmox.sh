@@ -22,6 +22,7 @@ ifDeployHassVM=$(grep -E '^deployHassVM: yes' "$deploymentSettings")
 ifConfigureMountPoints=$(grep -E '^configureMountPoints: yes' "$deploymentSettings")
 ifDeployPlexContainer=$(grep -E '^deployPlexContainer: yes' "$deploymentSettings")
 ifDeployTorrentsContainer=$(grep -E '^deployTorrentsContainer: yes' "$deploymentSettings")
+ifDeployImmichContainer=$(grep -E '^deployImmichContainer: yes' "$deploymentSettings")
 ifDeployProxmoxBackupServer=$(grep -E '^deployProxmoxBackupServer: yes' "$deploymentSettings")
 
 if [[ ! -z $ifUpdateSystem ]]; then
@@ -206,12 +207,13 @@ fi
 # Configure mount points for containers using Ansible
 if [[ ! -z $ifConfigureMountPoints ]]; then
     echo "Configuring mount points for containers..."
+    nas_server_ip=$(grep -oP 'nas_server_ip: "\K[^"]*' "$ansible_vars_relative_path/proxmox-infrastructure.yml")
 
     if ! ansible-playbook \
             -i "./ansible/inventories/inventory-root.ini" \
             -e "@./ansible/variables/source-code-variables.yml" \
             -e "@./ansible/variables/proxmox-infrastructure.yml" \
-            -e "truenas_server_ip=$proxmox_network_subnet.$trueNAS_id" \
+            -e "truenas_server_ip=$nas_server_ip" \
             ansible/playbooks/proxmox/configure-mount-points.yml; then
         echo -e "$FINAL_MESSAGE_ERROR"
         exit 1
@@ -258,6 +260,13 @@ if [[ ! -z $ifDeployTorrentsContainer ]]; then
     install-container "torrents" || exit 1
 elif [[ ! $ifSkipSilently ]]; then
     echo -e "${YELLOW}Skipping Torrents container deployment.${NC}"
+fi
+
+# Deploy the Immich container using Ansible
+if [[ ! -z $ifDeployImmichContainer ]]; then
+    install-container "immich" || exit 1
+elif [[ ! $ifSkipSilently ]]; then
+    echo -e "${YELLOW}Skipping Immich container deployment.${NC}"
 fi
 
 # It's recommended to deploy the Proxmox Backup Server container last, so that all other containers are included in the backup plan.
