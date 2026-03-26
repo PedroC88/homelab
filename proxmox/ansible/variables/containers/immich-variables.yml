@@ -7,14 +7,14 @@ container_id: 115
 container_name: "immich"
 container_hostname: "immich.local"
 container_description: "Immich Photo Server container"
-container_memory: 4096
+container_memory: 12
 container_cores: 4
 container_unprivileged: true
 container_nesting: true
 container_onboot: true
 container_start: true
 container_storage: "local-lvm"
-container_storage_size: 8
+container_storage_size: 12
 container_template: "debian-12-standard_12.12-1_amd64.tar.zst"
 
 # Container-Specific Configuration
