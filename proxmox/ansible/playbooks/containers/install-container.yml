@@ -116,13 +116,13 @@
         line: "root:{{ container_id }}00000:65536"
       when: container_type == 'lxc'
 
-    - name: "Add container root user range to {{ container_id}}.conf"
+    - name: "Add container root user range to {{ container_id }}.conf"
       ansible.builtin.lineinfile:
         path: /etc/pve/lxc/{{ container_id }}.conf
         line: "lxc.idmap = u 0 {{ container_id }}00000 1000"
       when: container_type == 'lxc'
 
-    - name: "Add container root group range to {{ container_id}}.conf"
+    - name: "Add container root group range to {{ container_id }}.conf"
       ansible.builtin.lineinfile:
         path: /etc/pve/lxc/{{ container_id }}.conf
         line: "lxc.idmap = g 0 {{ container_id }}00000 1000"

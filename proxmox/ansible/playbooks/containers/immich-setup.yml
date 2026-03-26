@@ -3,7 +3,7 @@
   become: yes
 
   tasks:
-    - name: Create the directory for the Plex mount point
+    - name: Create the directory for the Immich mount point
       ansible.builtin.command:
         cmd: pct exec {{ container_id }} -- bash -c 'mkdir -p "/mnt/smb/{{ container_name }}"'
 
@@ -11,22 +11,22 @@
       ansible.builtin.command:
         cmd: pct stop {{ container_id }}
 
-    - name: Set mount point for Plex container
+    - name: Set mount point for Immich container
       ansible.builtin.command:
-        cmd: pct set {{ container_id }} -mp0 {{ proxmox_mount_point_plex_torrents }},mp=/mnt/smb/{{ container_name }}
+        cmd: pct set {{ container_id }} -mp0 {{ proxmox_mount_point_immich }},mp=/mnt/smb/{{ container_name }}
 
-    - name: Start container
+    - name: Start container {{ container_id }}
       ansible.builtin.command:
         cmd: pct start {{ container_id }}
 
-    - name: Wait for container to be ready
+    - name: Wait for container {{ container_id }} to be ready
       ansible.builtin.wait_for:
         port: 22
         delay: 10
         timeout: 60
         state: started
 
-- name: Configure container {{ container_id }} - {{ container_name }} for QbitTorrent-Nox
+- name: Configure container {{ container_id }} - {{ container_name }}
   hosts: immich
   vars:
     ansible_user: root
@@ -55,15 +55,9 @@
         mode: '0755'
 
     - name: Adding Docker's official GPG key
-      ansible.builtin.apt_key:
+      ansible.builtin.get_url:
         url: https://download.docker.com/linux/debian/gpg
-        state: present
         dest: /etc/apt/keyrings/docker.asc
-
-    - name: Setting up permissions for Docker GPG key
-      ansible.builtin.file:
-        path: /etc/apt/keyrings/docker.asc
-        state: file
         owner: "{{ container_default_user }}"
         group: "{{ container_default_user_group }}"
         mode: '0644'
@@ -73,7 +67,7 @@
         repo: "deb [arch=amd64 signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/debian {{ ansible_distribution_release }} stable"
         state: present
 
-    - name : Installing Docker Engine
+    - name : Installing Docker
       ansible.builtin.apt:
         name:
           - docker-ce
@@ -115,25 +109,22 @@
 
     - name: Generating new Password for Immich database [A-Za-z0-9, without special characters or spaces]
       ansible.builtin.shell: |
-        tr -dc 'A-Za-z0-9' </dev/urandom | head -c 16
+        tr -dc 'A-Za-z0-9' </dev/urandom | head -c 12
       register: db_password
       changed_when: false
 
     - name: Update environment file paths
       ansible.builtin.lineinfile:
-      path: "{{ container_default_user_home_path }}/.env"
-      regexp: "{{ item.regexp }}"
-      line: "{{ item.line }}"
-      owner: "{{ container_default_user }}"
-      group: "{{ container_default_user_group }}"
-      mode: '0644'
+        path: "{{ container_default_user_home_path }}/.env"
+        regexp: "{{ item.regexp }}"
+        line: "{{ item.line }}"
       loop:
-      - regexp: '^UPLOAD_LOCATION='
-        line: "UPLOAD_LOCATION=/mnt/smb/{{ container_name }}"
-      - regexp: '^DB_DATA_LOCATION='
-        line: "DB_DATA_LOCATION={{ container_default_user_home_path }}/immich-db"
-      - regexp: '^DB_PASSWORD='
-        line: "DB_PASSWORD={{ db_password.stdout }}"
+        - regexp: '^UPLOAD_LOCATION='
+          line: "UPLOAD_LOCATION=/mnt/smb/{{ container_name }}"
+        - regexp: '^DB_DATA_LOCATION='
+          line: "DB_DATA_LOCATION={{ container_default_user_home_path }}/immich-db"
+        - regexp: '^DB_PASSWORD='
+          line: "DB_PASSWORD={{ db_password.stdout }}"
 
 - name: Startup Immich using Docker Compose
   hosts: immich

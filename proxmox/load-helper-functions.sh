@@ -416,7 +416,7 @@ install-container() {
         exit 1
     fi
 
-    Generate and deploy a self-signed SSL certificate to the container
+    # Generate and deploy a self-signed SSL certificate to the container
     if [[ -n "$container_ssl_certs_path" ]]; then
         container_id=$(grep -oP 'container_id: \K\d+' "$container_variables_path")
         generate-self-signed-ssl-certificate "$SSL_CERTIFICATES_PATH" "$container_name" "${PROXMOX_NETWORK_SUBNET}.$container_id"
