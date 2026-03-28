@@ -16,6 +16,7 @@ ifInstallAnsible=$(grep -E '^installAnsible: yes' "$deploymentSettings")
 ifUpdateProxmoxDataCenterSettings=$(grep -E '^updateProxmoxDataCenterSettings: yes' "$deploymentSettings")
 ifDeployTrueNasVM=$(grep -E '^deployTrueNasVM: yes' "$deploymentSettings")
 ifEnableProxmoxHardwareMonitoring=$(grep -E '^enableProxmoxHardwareMonitoring: yes' "$deploymentSettings")
+ifEnableNginxProxy=$(grep -E '^enableNginxProxy: yes' "$deploymentSettings")
 ifDeployOpenVpnVM=$(grep -E '^deployOpenVpnVM: yes' "$deploymentSettings")
 ifDeployGetHomepageContainer=$(grep -E '^deployGetHomepageContainer: yes' "$deploymentSettings")
 ifDeployHassVM=$(grep -E '^deployHassVM: yes' "$deploymentSettings")
@@ -169,7 +170,14 @@ elif [[ ! $ifSkipSilently ]]; then
     echo -e "${YELLOW}Skipping Monitor container deployment.${NC}"
 fi
 
-#Deploy the OpenVPN VM using Ansible
+# Deploy the Nginx Proxy container using Ansible
+if [[ ! -z $ifEnableNginxProxy ]]; then
+    install-container "nginx" || exit 1
+elif [[ ! $ifSkipSilently ]]; then
+    echo -e "${YELLOW}Skipping Nginx Proxy container deployment.${NC}"
+fi
+
+# Deploy the OpenVPN VM using Ansible
 if [[ ! -z $ifDeployOpenVpnVM ]]; then
     install-vm "openVPN" || exit 1
 elif [[ ! $ifSkipSilently ]]; then

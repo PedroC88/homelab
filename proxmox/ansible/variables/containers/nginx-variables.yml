@@ -1,0 +1,28 @@
+# Nginx Proxy Container Configuration
+# This file contains the configuration for an Nginx Proxy container in Proxmox.
+
+# Nginx Proxy Container Hardware Details
+container_type: "lxc"
+container_id: 104
+container_name: "nginx"
+container_hostname: "nginx.local"
+container_description: "Nginx Proxy container"
+container_memory: 4096
+container_cores: 2
+container_unprivileged: true
+container_nesting: true
+container_onboot: true
+container_start: true
+container_storage: "local-lvm"
+container_storage_size: 6
+container_template: "debian-12-standard_12.12-1_amd64.tar.zst"
+
+# Nginx Proxy Container Standard Details
+container_default_user_group: "nginx"
+container_default_user: "pedro"
+container_default_user_home_path: "/var/lib/nginx"
+container_default_install_root_ca: true
+
+# Container-Specific Configuration
+nginx_gpg_key: 573BFD6B3D8FBC641079A6ABABF5BD827BD9BF62
+nginx_config_directory: "/etc/nginx/conf.d"

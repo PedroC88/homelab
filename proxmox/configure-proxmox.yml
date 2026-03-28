@@ -6,6 +6,7 @@ installAnsible: no
 updateProxmoxDataCenterSettings: no
 deployTrueNasVM: no
 enableProxmoxHardwareMonitoring: no
+enableNginxProxy: no
 deployOpenVpnVM: no
 deployGetHomepageContainer: no
 deployHassVM: no
