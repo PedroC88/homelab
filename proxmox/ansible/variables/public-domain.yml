@@ -1,0 +1,7 @@
+# Domain Provider
+public_domain_provider: "cloudflare"
+public_domain_provider_tunnel_installer_url_linux: "https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-{{ ansible_architecture }}.deb"
+public_domain_provider_tunnel_installer_token: ""
+
+# Domain details
+public_domain_name: "chartin.app"

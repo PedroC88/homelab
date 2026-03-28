@@ -128,6 +128,7 @@ install-self-signed-ssl-certificate() {
     local server_ip="$4"
     local remote_path="$5"
     local local_ssh_key_path="${6:-$SSH_KEYS_PATH/${server_name}_id_ed25519}"
+    local install_root_ca="${7:-false}"
 
     echo "Installing SSL certificate on ${server_name}..."
 
@@ -152,27 +153,33 @@ install-self-signed-ssl-certificate() {
     ssh -i "$local_ssh_key_path" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "${user}@${server_ip}" "
             # Create backup of existing certificates
             if [[ -f '${remote_path}/${server_name}.crt' ]]; then
-                cp "${remote_path}/${server_name}.crt" "${remote_path}/${server_name}.crt.backup_$(date +%Y%m%d_%H%M%S)"
+                cp "${remote_path}/${server_name}.crt" "${remote_path}/${server_name}.crt.backup_$(date +%Y%m%d_%H%M%S)" ]] || exit 1
                 echo 'Backed up existing certificate'
             fi
 
             if [[ -f '${remote_path}/${server_name}.pem' ]]; then
-                cp "${remote_path}/${server_name}.pem" "${remote_path}/${server_name}.pem.backup_$(date +%Y%m%d_%H%M%S)"
+                cp "${remote_path}/${server_name}.pem" "${remote_path}/${server_name}.pem.backup_$(date +%Y%m%d_%H%M%S)" ]] || exit 1
                 echo 'Backed up existing PEM certificate'
             fi
 
             if [[ -f '${remote_path}/${server_name}.key' ]]; then
-                cp "${remote_path}/${server_name}.key" "${remote_path}/${server_name}.key.backup_$(date +%Y%m%d_%H%M%S)"
+                cp "${remote_path}/${server_name}.key" "${remote_path}/${server_name}.key.backup_$(date +%Y%m%d_%H%M%S)" ]] || exit 1
                 echo 'Backed up existing private key'
             fi
 
             # Create temporary files for validation
-            mkdir -p /tmp/ssl_validation"
+            mkdir -p /tmp/ssl_validation" || return 1
 
     # Copy certificate files to remote server
     echo 'Copying certificate files to tmp location in remote server...'
-    scp -i "$local_ssh_key_path" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "${cert_path}/${server_name}.crt" "${user}@${server_ip}:/tmp/ssl_validation/${server_name}.crt"
-    scp -i "$local_ssh_key_path" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "${cert_path}/${server_name}.key" "${user}@${server_ip}:/tmp/ssl_validation/${server_name}.key"
+    scp -i "$local_ssh_key_path" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "${cert_path}/${server_name}.crt" "${user}@${server_ip}:/tmp/ssl_validation/${server_name}.crt" || return 1
+    scp -i "$local_ssh_key_path" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "${cert_path}/${server_name}.key" "${user}@${server_ip}:/tmp/ssl_validation/${server_name}.key" || return 1
+
+    # Optionally install Root CA certificate to remote server's trusted store
+    if [[ "$install_root_ca" == 'true' ]]; then
+        echo 'Copying Root CA certificate to tmp location in remote server...'
+        scp -i "$local_ssh_key_path" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "${cert_path}/rootCA.crt" "${user}@${server_ip}:/tmp/ssl_validation/rootCA.crt" || return 1
+    fi
 
     # Install SSL certificate on remote server
     ssh -i "$local_ssh_key_path" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "${user}@${server_ip}" "
@@ -181,6 +188,7 @@ install-self-signed-ssl-certificate() {
     cert_hash=\$(openssl x509 -noout -modulus -in '/tmp/ssl_validation/${server_name}.crt' | openssl md5)
     key_hash=\$(openssl rsa -noout -modulus -in '/tmp/ssl_validation/${server_name}.key' | openssl md5)
 
+    # If the hashes don't match, exit with error
     if [[ \"\$cert_hash\" != \"\$key_hash\" ]]; then
         echo -e '${RED}Certificate and private key do not match${NC}'
         rm -rf /tmp/ssl_validation
@@ -206,10 +214,17 @@ install-self-signed-ssl-certificate() {
     chown root:www-data '${remote_path}/${server_name}.pem'
     chown root:www-data '${remote_path}/${server_name}.key'
 
+    # Check if the root CA certificate was copied and if so, add it to the trusted store
+    if [[ -f '/tmp/ssl_validation/rootCA.crt' ]]; then
+        echo 'Installing Root CA certificate to trusted store...'
+        cp '/tmp/ssl_validation/rootCA.crt' /usr/local/share/ca-certificates/
+        update-ca-certificates
+    fi
+
     # Clean up temporary files
     echo 'Cleaning up temporary files...'
     rm -rf /tmp/ssl_validation
-    "
+    " || return 1
 }
 
 # Generate SSH key for Ansible to connect to Proxmox
@@ -391,6 +406,7 @@ install-container() {
     container_description=$(grep -oP 'container_description: "\K[^"]*' "$container_variables_path")
     container_name=$(grep -oP 'container_name: "\K[^"]*' "$container_variables_path")
     container_ssl_certs_path=$(grep -oP 'container_default_user_home_path: "\K[^"]*' "$container_variables_path")
+    install_root_ca=$(grep -oP 'container_default_install_root_ca: \K(true|false)' "$container_variables_path")
 
     # Deploy the container using Terraform
     echo "Deploying $container_type $container_description using Ansible..."
@@ -425,10 +441,13 @@ install-container() {
                                             "root" \
                                             "${PROXMOX_NETWORK_SUBNET}.$container_id" \
                                             "$container_ssl_certs_path" \
-                                            "$SSH_KEYS_PATH/${container_name}_id_ed25519"; then
+                                            "$SSH_KEYS_PATH/${container_name}_id_ed25519" \
+                                            "$install_root_ca"; then
             echo -e "${GREEN}SSL certificate installation completed successfully${NC}"
         else
             echo -e "${RED}SSL certificate installation failed.${NC}"
+            echo -e "$FINAL_MESSAGE_ERROR"
+            exit 1
         fi
     else
         echo -e "${YELLOW}Skipping SSL certificate generation and installation for $container_name.${NC}"
@@ -441,6 +460,7 @@ install-container() {
             -i "./ansible/inventories/containers/$container_name-inventory.ini" \
             -e "@./ansible/variables/source-code-variables.yml" \
             -e "@./ansible/variables/proxmox-infrastructure.yml" \
+            -e "@./ansible/variables/public-domain.yml" \
             -e "@./ansible/variables/containers/$container_name-variables.yml" \
             ansible/playbooks/containers/${container_name}-setup.yml; then
         echo -e "$FINAL_MESSAGE_ERROR"

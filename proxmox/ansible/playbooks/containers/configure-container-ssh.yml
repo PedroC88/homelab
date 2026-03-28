@@ -22,7 +22,6 @@
 - name: Install and configure SSH for container {{ container_id }}
   hosts: proxmox
   become: yes
-
   tasks:
     - name: "Start container if not already running"
       ansible.builtin.shell: |
