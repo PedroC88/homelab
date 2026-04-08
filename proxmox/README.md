@@ -1,6 +1,6 @@
 # Proxmox Infrastructure Management 🏗️
 
-This directory contains the core infrastructure management components for the HomeLab system. It provides automated deployment and configuration of Proxmox VE containers and virtual machines using a hybrid Ansible + Terraform approach.
+This directory contains the core infrastructure management components for the Homelab system. It provides automated deployment and configuration of Proxmox VE containers and virtual machines using a hybrid Ansible + Terraform approach.
 
 ## 🎯 Purpose and Goals
 

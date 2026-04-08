@@ -153,17 +153,17 @@ install-self-signed-ssl-certificate() {
     ssh -i "$local_ssh_key_path" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "${user}@${server_ip}" "
             # Create backup of existing certificates
             if [[ -f '${remote_path}/${server_name}.crt' ]]; then
-                cp "${remote_path}/${server_name}.crt" "${remote_path}/${server_name}.crt.backup_$(date +%Y%m%d_%H%M%S)" ]] || exit 1
+                cp "${remote_path}/${server_name}.crt" "${remote_path}/${server_name}.crt.backup_$(date +%Y%m%d_%H%M%S)" || exit 1
                 echo 'Backed up existing certificate'
             fi
 
             if [[ -f '${remote_path}/${server_name}.pem' ]]; then
-                cp "${remote_path}/${server_name}.pem" "${remote_path}/${server_name}.pem.backup_$(date +%Y%m%d_%H%M%S)" ]] || exit 1
+                cp "${remote_path}/${server_name}.pem" "${remote_path}/${server_name}.pem.backup_$(date +%Y%m%d_%H%M%S)" || exit 1
                 echo 'Backed up existing PEM certificate'
             fi
 
             if [[ -f '${remote_path}/${server_name}.key' ]]; then
-                cp "${remote_path}/${server_name}.key" "${remote_path}/${server_name}.key.backup_$(date +%Y%m%d_%H%M%S)" ]] || exit 1
+                cp "${remote_path}/${server_name}.key" "${remote_path}/${server_name}.key.backup_$(date +%Y%m%d_%H%M%S)" || exit 1
                 echo 'Backed up existing private key'
             fi
 

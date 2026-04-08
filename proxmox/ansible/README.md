@@ -1,6 +1,6 @@
 # Ansible Configuration Management 📋
 
-This directory contains the Ansible configuration management components of the HomeLab system. Ansible handles configuration generation, service installation, and ongoing management of the Proxmox infrastructure and containers.
+This directory contains the Ansible configuration management components of the Homelab system. Ansible handles configuration generation, service installation, and ongoing management of the Proxmox infrastructure and containers.
 
 ## 🎯 Purpose
 
@@ -557,4 +557,4 @@ tar -czf variables-backup-$(date +%Y%m%d).tar.gz variables/
 tar -czf ansible-backup-$(date +%Y%m%d).tar.gz ../ansible/
 ```
 
-This Ansible configuration management system provides comprehensive automation capabilities for the HomeLab infrastructure. The modular design allows for easy extension and customization while maintaining security and operational excellence.
+This Ansible configuration management system provides comprehensive automation capabilities for the Homelab infrastructure. The modular design allows for easy extension and customization while maintaining security and operational excellence.

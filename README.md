@@ -1,8 +1,15 @@
-# HomeLab - Proxmox Container Management 🏠
+# Homelab - Proxmox Container Management 🏠
 
 A complete infrastructure-as-code solution for managing Proxmox containers and VMs using Ansible and Terraform. Deploy media servers, backup solutions, and development environments with automated SSL certificates, SSH keys, and security hardening.
 
 ## ⚠️ Important Considerations Before Using the Project
+
+### Prerequisites
+
+Be sure to install
+- ansible
+- terraform
+- openssl
 
 ### 🔄 TrueNAS Deployment Strategy
 
@@ -20,7 +27,10 @@ TrueNAS requires manual installation and configuration as they don't provide an 
 3. **Manually install TrueNAS** using the Proxmox web interface
 4. **Configure storage pools, datasets, shares and permissions** for your services using the TrueNAS web interface
 
-**Phase 2: Services Deployment**
+**Pase 2: Setup other VMs (optional)**<br>
+Regular VMs, such as Ubuntu or Debian, do not have unattended installers. If you'll be using any of these, be sure to also install it after (or together with) TrueNAS, before deploying dependent services.
+
+**Phase 3: Services Deployment**
 1. Update `configure-proxmox.yml` to enable desired services:
    ```yaml
    # ...: no                                # Skyp everything before TrueNAS
@@ -39,12 +49,12 @@ After deployment completion, **immediately secure your certificates and keys**:
 - **Keep backups**: These certificates and keys are required for ongoing system management
 - **Access Control**: Ensure only trusted people have access to these security files
 
-⚠️ **Warning**: Loss of these certificates and SSH keys will require regeneration and redeployment of security components.
+⚠️ **Warning**: Loss of these certificates or SSH keys will require regeneration and redeployment of security components.
 
 ## 🚀 Quick Start Guide
 
 ### Prerequisites
-- **Proxmox VE** 8.0+ with API access
+- **Proxmox VE** 9.0+ with API access
 - **Linux workstation** (Ubuntu/Debian recommended)
 - **Network access** to Proxmox server
 - **Sudo privileges** on workstation

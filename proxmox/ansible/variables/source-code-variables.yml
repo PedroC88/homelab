@@ -2,15 +2,15 @@
 # These variables define paths and configurations related to the source code structure
 
 # Bash directories with absolute paths
-temp_dir: /home/pedro/HomeLab/proxmox/./tmp
-ssh_keys_dir: /home/pedro/HomeLab/proxmox/./tmp/ssh_keys
-ssl_certs_dir: /home/pedro/HomeLab/proxmox/./tmp/ssl_certs
+temp_dir: /home/pedro/source/Homelab/proxmox/./tmp
+ssh_keys_dir: /home/pedro/source/Homelab/proxmox/tmp/ssh_keys
+ssl_certs_dir: /home/pedro/source/Homelab/proxmox/tmp/ssl_certs
 
 # Terraform directories with absolute paths
-terraform_dir: /home/pedro/HomeLab/proxmox/./terraform
-terraform_templates_vms_dir: /home/pedro/HomeLab/proxmox/./terraform/vms/instances
+terraform_dir: /home/pedro/source/Homelab/proxmox/./terraform
+terraform_templates_vms_dir: /home/pedro/source/Homelab/proxmox/./terraform/vms/instances
 
 # Ansible directories with absolute paths
-variable_templates_dir: /home/pedro/HomeLab/proxmox/./ansible/variables/templates
-ansible_inventories_dir: /home/pedro/HomeLab/proxmox/./ansible/inventories
-ansible_playbooks_dir: /home/pedro/HomeLab/proxmox/./ansible/playbooks
+variable_templates_dir: /home/pedro/source/Homelab/proxmox/./ansible/variables/templates
+ansible_inventories_dir: /home/pedro/source/Homelab/proxmox/./ansible/inventories
+ansible_playbooks_dir: /home/pedro/source/Homelab/proxmox/ansible/playbooks

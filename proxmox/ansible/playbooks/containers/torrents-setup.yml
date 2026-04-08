@@ -140,3 +140,9 @@
     - name: "Display container status"
       debug:
         msg: "Container {{ container_id }} status: {{ container_status.stdout }}"
+
+    - name: Configure openRGB service
+      ansible.builtin.systemd:
+        name: openrgb
+        enabled: true
+        state: started

@@ -1,0 +1,26 @@
+# OpenRGB Container Configuration for Proxmox
+# This file contains the configuration for an OpenRGB container in Proxmox.
+
+# LXC Container Details
+container_type: "lxc"
+container_id: 116
+container_name: "openrgb"
+container_hostname: "openrgb.local"
+container_description: "OpenRGB container"
+container_memory: 1024
+container_cores: 2
+container_unprivileged: true
+container_nesting: true
+container_onboot: true
+container_start: true
+container_storage: "local-lvm"
+container_storage_size: 8
+container_template: "debian-13-standard_13.1-2_amd64.tar.zst"
+
+# Container-Specific Configuration
+container_default_user_group: "openrgb"
+container_default_user: "openrgb"
+container_default_user_home_path: "/var/lib/openrgb"
+openrgb_installer_url: "https://codeberg.org/OpenRGB/OpenRGB/releases/download/release_candidate_1.0rc2/openrgb_1.0rc2_amd64_trixie_0fca93e.deb"
+rgb_device_passthrough: true
+rgb_device_path: "/dev/hidraw1"

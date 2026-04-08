@@ -1,6 +1,6 @@
 # Troubleshooting Guide 🔧
 
-This guide covers common issues and their solutions for the HomeLab Proxmox infrastructure management system.
+This guide covers common issues and their solutions for the Homelab Proxmox infrastructure management system.
 
 ## 🚨 Common Issues
 

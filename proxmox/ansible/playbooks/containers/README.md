@@ -1,6 +1,6 @@
 # Container Deployment and Configuration 📦
 
-This directory contains Ansible playbooks for deploying and configuring containerized services in the HomeLab infrastructure. Each playbook handles the complete lifecycle of a specific service, from container creation to service configuration and startup.
+This directory contains Ansible playbooks for deploying and configuring containerized services in the Homelab infrastructure. Each playbook handles the complete lifecycle of a specific service, from container creation to service configuration and startup.
 
 ## 🎯 Overview
 
@@ -578,4 +578,4 @@ ansible all -i inventories/containers/plex-inventory.ini \
     dest: "/etc/logrotate.d/{{ service_name }}"
 ```
 
-This container deployment system provides comprehensive automation for deploying and managing containerized services in the HomeLab infrastructure. The modular design allows for easy extension and customization while maintaining security and operational excellence.
+This container deployment system provides comprehensive automation for deploying and managing containerized services in the Homelab infrastructure. The modular design allows for easy extension and customization while maintaining security and operational excellence.

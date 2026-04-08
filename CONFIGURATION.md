@@ -1,6 +1,6 @@
 # Configuration Reference 📋
 
-This document provides a comprehensive reference for all configuration options available in the HomeLab Proxmox infrastructure management system. Use this as your complete guide for customizing the infrastructure to your specific needs.
+This document provides a comprehensive reference for all configuration options available in the Homelab Proxmox infrastructure management system. Use this as your complete guide for customizing the infrastructure to your specific needs.
 
 ## 📋 Configuration File Overview
 
@@ -808,4 +808,4 @@ chmod +x config-validator.sh
 - **Document customizations** for team members
 - **Version control** all configuration changes
 
-This configuration reference provides complete documentation for all available settings and their usage in the HomeLab infrastructure system. Use it as your primary reference when customizing the system for your specific needs.
+This configuration reference provides complete documentation for all available settings and their usage in the Homelab infrastructure system. Use it as your primary reference when customizing the system for your specific needs.

@@ -1,10 +1,10 @@
 # System Architecture 🏗️
 
-This document provides a comprehensive overview of the HomeLab Proxmox infrastructure management system architecture, including component relationships, data flow, security design, and operational patterns.
+This document provides a comprehensive overview of the Homelab Proxmox infrastructure management system architecture, including component relationships, data flow, security design, and operational patterns.
 
 ## 🎯 System Overview
 
-The HomeLab infrastructure management system is a hybrid Infrastructure-as-Code (IaC) solution that combines Ansible for configuration management and Terraform for infrastructure provisioning. It provides automated deployment, configuration, and management of containerized services on Proxmox VE.
+The Homelab infrastructure management system is a hybrid Infrastructure-as-Code (IaC) solution that combines Ansible for configuration management and Terraform for infrastructure provisioning. It provides automated deployment, configuration, and management of containerized services on Proxmox VE.
 
 ### Core Design Principles
 
@@ -19,7 +19,7 @@ The HomeLab infrastructure management system is a hybrid Infrastructure-as-Code 
 
 ```
 ┌─────────────────────────────────────────────────────────────────────────────────┐
-│                           HomeLab Infrastructure System                         │
+│                           Homelab Infrastructure System                         │
 ├─────────────────────────────────────────────────────────────────────────────────┤
 │                                                                                 │
 │  ┌─────────────────┐    ┌─────────────────┐    ┌─────────────────┐             │
@@ -521,4 +521,4 @@ The architecture provides several extension points for customization:
    - Use appropriate network drivers
    - Monitor network bandwidth and latency
 
-This architecture provides a solid foundation for a scalable, secure, and maintainable HomeLab infrastructure that can grow with your needs while maintaining security and operational excellence.
+This architecture provides a solid foundation for a scalable, secure, and maintainable Homelab infrastructure that can grow with your needs while maintaining security and operational excellence.

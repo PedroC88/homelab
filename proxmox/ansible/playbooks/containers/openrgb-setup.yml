@@ -1,0 +1,100 @@
+- name: Passthrough RGB device to container {{ container_id }} - {{ container_name }}
+  hosts: proxmox
+  become: yes
+  tasks:
+    - name: Stop container if running
+      ansible.builtin.command:
+        cmd: pct stop {{ container_id }}
+      when: rgb_device_passthrough
+
+    - name: Set device passthrough for {{ container_name }} container
+      ansible.builtin.command:
+        cmd: pct set {{ container_id }} -dev0 {{ rgb_device_path }}
+      when: rgb_device_passthrough
+
+    - name: Start container
+      ansible.builtin.command:
+        cmd: pct start {{ container_id }}
+      when: rgb_device_passthrough
+
+    - name: Wait for container to be ready
+      ansible.builtin.wait_for:
+        port: 22
+        delay: 10
+        timeout: 60
+        state: started
+      when: rgb_device_passthrough
+
+    - name: Grant {{ container_default_user_group }} group access to RGB device
+      ansible.builtin.command:
+        cmd: pct exec {{ container_id }} -- bash -c 'chown root:{{ container_default_user_group }} {{ rgb_device_path }} && chmod 770 {{ rgb_device_path }}'
+      when: rgb_device_passthrough
+
+- name: Configure container {{ container_id }} - {{ container_name }} for OpenRGB
+  hosts: openrgb
+  vars:
+    ansible_user: root
+  tasks:
+    - name: Upgrade System Packages
+      ansible.builtin.apt:
+        update_cache: yes
+        upgrade: dist
+
+    - name: Download OpenRGB installer
+      ansible.builtin.get_url:
+        url: "{{ openrgb_installer_url }}"
+        dest: "/tmp/openrgb.deb"
+
+    - name: Install OpenRGB
+      ansible.builtin.apt:
+        deb: "/tmp/openrgb.deb"
+        state: present
+
+    - name: Configure openRGB as a server service
+      ansible.builtin.copy:
+        dest: "/etc/systemd/system/openrgb.service"
+        content: |
+          [Unit]
+          Description=OpenRGB Server
+          After=network.target
+
+          [Service]
+          ExecStart=/usr/bin/openrgb --server
+          Restart=always
+          User=root
+          Group=root
+
+          [Install]
+          WantedBy=multi-user.target
+      notify: Restart OpenRGB Service
+
+  handlers:
+    - name: Restart OpenRGB Service
+      ansible.builtin.systemd:
+        name: openrgb
+        state: restarted
+        enabled: yes
+
+- name: Start/Stop container {{ container_id }} - {{ container_name }} as per settings
+  hosts: proxmox
+  become: yes
+  tasks:
+    - name: "Stop container when requested"
+      ansible.builtin.shell:
+        cmd: pct stop {{ container_id }}
+      when: not (container_start | default(false))
+
+    - name: "Get container status"
+      ansible.builtin.command:
+        cmd: pct status {{ container_id }}
+      register: container_status
+
+    - name: "Display container status"
+      debug:
+        msg: "Container {{ container_id }} status: {{ container_status.stdout }}"
+
+    - name: Configure openRGB service
+      ansible.builtin.systemd:
+        name: openrgb
+        enabled: true
+        state: started

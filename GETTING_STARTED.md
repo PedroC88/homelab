@@ -1,6 +1,6 @@
 # Getting Started Guide 🚀
 
-This comprehensive guide will walk you through setting up your HomeLab Proxmox infrastructure management system from scratch to a fully functional media server and development environment.
+This comprehensive guide will walk you through setting up your Homelab Proxmox infrastructure management system from scratch to a fully functional media server and development environment.
 
 ## 📋 Prerequisites
 
@@ -179,7 +179,7 @@ The script will perform these steps:
 
 You should see output similar to:
 ```
-HomeLab Proxmox Configuration Script
+Homelab Proxmox Configuration Script
 ====================================
 
 Updating system packages...
@@ -372,4 +372,4 @@ If you encounter issues:
 3. **Search existing issues** in the project repository
 4. **Create a new issue** with detailed information about your problem
 
-Congratulations! You now have a fully functional HomeLab infrastructure management system. Start exploring the features and customizing it to your needs!
+Congratulations! You now have a fully functional Homelab infrastructure management system. Start exploring the features and customizing it to your needs!

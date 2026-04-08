@@ -13,6 +13,12 @@
         force: true
       register: ssh_keypair
 
+    - name: Create container inventory directory if it doesn't exist
+      ansible.builtin.file:
+        path: "{{ ansible_inventories_dir }}/containers"
+        state: directory
+        mode: '0770'
+
     - name: "Generate container inventory file"
       template:
         src: "{{ variable_templates_dir }}/container-inventory.ini.j2"

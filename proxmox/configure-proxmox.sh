@@ -24,6 +24,7 @@ ifConfigureMountPoints=$(grep -E '^configureMountPoints: yes' "$deploymentSettin
 ifDeployPlexContainer=$(grep -E '^deployPlexContainer: yes' "$deploymentSettings")
 ifDeployTorrentsContainer=$(grep -E '^deployTorrentsContainer: yes' "$deploymentSettings")
 ifDeployImmichContainer=$(grep -E '^deployImmichContainer: yes' "$deploymentSettings")
+ifDeployOpenRGBContainer=$(grep -E '^deployOpenRGBContainer: yes' "$deploymentSettings")
 ifDeployProxmoxBackupServer=$(grep -E '^deployProxmoxBackupServer: yes' "$deploymentSettings")
 
 if [[ ! -z $ifUpdateSystem ]]; then
@@ -275,6 +276,13 @@ if [[ ! -z $ifDeployImmichContainer ]]; then
     install-container "immich" || exit 1
 elif [[ ! $ifSkipSilently ]]; then
     echo -e "${YELLOW}Skipping Immich container deployment.${NC}"
+fi
+
+# Deploy the OpenRGB container using Ansible
+if [[ ! -z $ifDeployOpenRGBContainer ]]; then
+    install-container "openrgb" || exit 1
+elif [[ ! $ifSkipSilently ]]; then
+    echo -e "${YELLOW}Skipping OpenRGB container deployment.${NC}"
 fi
 
 # It's recommended to deploy the Proxmox Backup Server container last, so that all other containers are included in the backup plan.
