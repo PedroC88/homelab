@@ -26,6 +26,7 @@ resource "proxmox_virtual_environment_container" "container" {
   }
   memory {
     dedicated = var.container_memory
+    swap      = var.container_swap
   }
   disk {
     datastore_id = var.container_storage
