@@ -311,7 +311,7 @@ Each service follows a consistent deployment and configuration pattern:
 │  ┌─ Proxmox Host Storage ──────────────────────────────────────────────────┐   │
 │  │                                                                         │   │
 │  │  ┌─────────────┐  ┌─────────────┐  ┌─────────────┐  ┌─────────────┐    │   │
-│  │  │    local    │  │ local-lvm   │  │    ZFS      │  │   Shared    │    │   │
+│  │  │    local    │  │ m2-thin-pool   │  │    ZFS      │  │   Shared    │    │   │
 │  │  │ (templates) │  │(containers) │  │  (pools)    │  │  (network)  │    │   │
 │  │  └─────────────┘  └─────────────┘  └─────────────┘  └─────────────┘    │   │
 │  └─────────────────────────────────────────────────────────────────────────┘   │

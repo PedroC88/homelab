@@ -89,7 +89,7 @@ proxmox_network_gateway: "192.168.1.1"
 
 # Storage Configuration
 proxmox_storage_main: "local"
-proxmox_storage_node: "local-lvm"
+proxmox_storage_node: "m2-thin-pool"
 ```
 
 ### Container Configurations
