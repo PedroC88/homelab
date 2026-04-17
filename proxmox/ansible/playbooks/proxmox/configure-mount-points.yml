@@ -1,3 +1,4 @@
+# This configuration should be done by the individual container playbooks
 - name: Configure mount points for Plex containers
   hosts: proxmox
   become: true
@@ -6,7 +7,6 @@
     truenas_ip: "{{ truenas_server_ip }}"
     fstab_file: "/etc/fstab"
     smbcredentials_plex_file: "/root/.smbcredentials-plex"
-    smbcredentials_immich_file: "/root/.smbcredentials-immich"
 
   tasks:
     - name: Create mount point directories
@@ -17,7 +17,7 @@
       loop:
         - "{{ proxmox_mount_point_plex }}"
         - "{{ proxmox_mount_point_plex_torrents }}"
-        - "{{ proxmox_mount_point_immich }}"
+        - "{{ proxmox_mount_point_ente }}"
 
     - name: Create backup of current fstab
       ansible.builtin.copy:
@@ -42,11 +42,11 @@
         state: present
         backup: false
 
-    - name: Check if Immich SMB mount exists in fstab
+    - name: Check if Ente NFS mount exists in fstab
       ansible.builtin.lineinfile:
         path: "{{ fstab_file }}"
-        regexp: '^//[0-9\.]+/immich '
-        line: "//{{ truenas_ip }}/immich {{ proxmox_mount_point_immich }} cifs rw,vers=3.0,credentials={{ smbcredentials_immich_file }},file_mode=0666,dir_mode=0777,nofail,x-systemd.automount 0 0"
+        regexp: '^{{ truenas_ip }}:/mnt/NAS/ente'
+        line: "{{ truenas_ip }}:/mnt/NAS/ente {{ proxmox_mount_point_ente }} nfs proto=tcp,timeo=30,retrans=3,vers=4.2,rw,nofail,x-systemd.automount 0 0"
         state: present
         backup: false
 

@@ -23,7 +23,7 @@ ifDeployHassVM=$(grep -E '^deployHassVM: yes' "$deploymentSettings")
 ifConfigureMountPoints=$(grep -E '^configureMountPoints: yes' "$deploymentSettings")
 ifDeployPlexContainer=$(grep -E '^deployPlexContainer: yes' "$deploymentSettings")
 ifDeployTorrentsContainer=$(grep -E '^deployTorrentsContainer: yes' "$deploymentSettings")
-ifDeployImmichContainer=$(grep -E '^deployImmichContainer: yes' "$deploymentSettings")
+ifDeployEnteContainer=$(grep -E '^deployEnteContainer: yes' "$deploymentSettings")
 ifDeployOpenRGBContainer=$(grep -E '^deployOpenRGBContainer: yes' "$deploymentSettings")
 ifDeployProxmoxBackupServer=$(grep -E '^deployProxmoxBackupServer: yes' "$deploymentSettings")
 
@@ -271,11 +271,11 @@ elif [[ ! $ifSkipSilently ]]; then
     echo -e "${YELLOW}Skipping Torrents container deployment.${NC}"
 fi
 
-# Deploy the Immich container using Ansible
-if [[ ! -z $ifDeployImmichContainer ]]; then
-    install-container "immich" || exit 1
+# Deploy the Ente container using Ansible
+if [[ ! -z $ifDeployEnteContainer ]]; then
+    install-container "ente" || exit 1
 elif [[ ! $ifSkipSilently ]]; then
-    echo -e "${YELLOW}Skipping Immich container deployment.${NC}"
+    echo -e "${YELLOW}Skipping Ente container deployment.${NC}"
 fi
 
 # Deploy the OpenRGB container using Ansible

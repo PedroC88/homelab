@@ -1,0 +1,261 @@
+# - name: Mount shares on container {{ container_id }}
+#   hosts: proxmox
+#   become: yes
+
+#   tasks:
+#     - name: Create the directory for the Ente mount point
+#       ansible.builtin.command:
+#         cmd: pct exec {{ container_id }} -- bash -c 'mkdir -p "/mnt/smb/{{ container_name }}"'
+
+#     - name: Stop container if running
+#       ansible.builtin.command:
+#         cmd: pct stop {{ container_id }}
+#     ############## ENSURE THE CORRECT PERMISSIONS ARE APPLIED TO THE MOUNT POINT ON THE HOST
+#     - name: Set mount point for Ente container
+#       ansible.builtin.command:
+#         cmd: pct set {{ container_id }} -mp0 {{ proxmox_mount_point_ente }},mp=/mnt/smb/{{ container_name }}
+
+#     - name: Start container {{ container_id }}
+#       ansible.builtin.command:
+#         cmd: pct start {{ container_id }}
+
+#     - name: Wait for container {{ container_id }} to be ready
+#       ansible.builtin.wait_for:
+#         port: 22
+#         delay: 10
+#         timeout: 60
+#         state: started
+
+- name: Configure container {{ container_id }} - {{ container_name }}
+  hosts: ente
+  vars:
+    ansible_user: root
+  tasks:
+      # Update apt, upgrade system and install dependencies
+    - name: Adding Docker's official GPG key
+      ansible.builtin.deb822_repository:
+        name: docker-ce
+        types: deb
+        uris: "https://download.docker.com/linux/{{ ansible_distribution | lower }}"
+        suites: "{{ ansible_distribution_release }}"
+        components: stable
+        architectures: amd64
+        signed_by: "https://download.docker.com/linux/{{ ansible_distribution | lower }}/gpg"
+        state: present
+
+    - name: Upgrade System Packages
+      ansible.builtin.apt:
+        update_cache: yes
+        upgrade: dist
+
+    - name: Updating LXC container and installing dependencies
+      ansible.builtin.apt:
+        name:
+          - ca-certificates
+          - curl
+          - git
+          - golang-go
+          - docker-ce
+          - docker-ce-cli
+          - containerd.io
+          - docker-buildx-plugin
+          - docker-compose-plugin
+        state: latest
+        update_cache: yes
+        cache_valid_time: 3600
+
+    - name: Validating Docker Service is Running
+      ansible.builtin.systemd:
+        name: docker
+        state: started
+        enabled: true
+
+    - name: Adding {{ container_default_user }} to the docker group
+      ansible.builtin.user:
+        name: "{{ container_default_user }}"
+        groups: docker
+        append: yes
+
+    # Clone the Ente repository to the container
+    - name: Cloning Ente GitHub repository
+      ansible.builtin.git:
+        repo: "{{ ente_git_repo_url }}"
+        dest: "{{ container_default_user_home_path }}/ente-source-code"
+        version: "main"
+        force: yes
+        update: yes
+        accept_hostkey: yes
+
+    - name: Setting permissions for the Ente repository
+      ansible.builtin.file:
+        path: "{{ container_default_user_home_path }}/ente-source-code"
+        state: directory
+        owner: "{{ container_default_user }}"
+        group: "{{ container_default_user_group }}"
+        mode: '0770'
+
+    # Generate JWT keys using the provided Go script
+    - name: Recompiling JWT keys
+      ansible.builtin.shell: |
+        go run tools/gen-random-keys/main.go
+      args:
+        chdir: "{{ container_default_user_home_path }}/ente-source-code/server"
+      register: jwt_keygen_output
+
+    # Extract JWT keys from keygen output and update museum.yaml
+    - name: Setting JWT facts from keygen output
+      ansible.builtin.set_fact:
+        jwt_encryption: "{{ jwt_keygen_output.stdout_lines | select('search', 'key.encryption:') | first | regex_replace('^.*key.encryption:\\s*(.*)$', '\\1') }}"
+        jwt_hash: "{{ jwt_keygen_output.stdout_lines | select('search', 'key.hash:') | first | regex_replace('^.*key.hash:\\s*(.*)$', '\\1') }}"
+        jwt_secret: "{{ jwt_keygen_output.stdout_lines | select('search', 'jwt.secret:') | first | regex_replace('^.*jwt.secret:\\s*(.*)$', '\\1') }}"
+
+    # # Output the extracted JWT facts for debugging purposes
+    # - name: Displaying extracted JWT facts
+    #   ansible.builtin.debug:
+    #     msg: |
+    #       Extracted JWT Encryption: {{ jwt_encryption }}
+    #       Extracted JWT Hash: {{ jwt_hash }}
+    #       Extracted JWT Secret: {{ jwt_secret }}
+
+    # Generate hashes for database and MinIO
+    - name: Generating new Password for PostgreSQL database
+      ansible.builtin.shell: |
+        head -c 21 /dev/urandom | base64 | tr -d '\n'
+      register: postgres_password
+      changed_when: false
+
+    - name: Generating username suffix
+      ansible.builtin.shell: |
+        head -c 6 /dev/urandom | base64 | tr -d '\n'
+      register: username_suffix
+      changed_when: false
+
+    - name: Generating new Password for MinIO
+      ansible.builtin.shell: |
+        head -c 21 /dev/urandom | base64 | tr -d '\n'
+      register: minio_password
+      changed_when: false
+
+    # # Output generated credentials for debugging purposes
+    # - name: Displaying generated credentials
+    #   ansible.builtin.debug:
+    #     msg: |
+    #       Generated PostgreSQL Password: {{ postgres_password.stdout }}
+    #       Generated MinIO Username: {{ ente_minio_username }}-{{ username_suffix.stdout }}
+    #       Generated MinIO Password: {{ minio_password.stdout }}
+
+    # Create settings files from examples
+    - name: Copying example env file
+      ansible.builtin.copy:
+        remote_src: yes
+        src: "{{ item.src }}"
+        dest: "{{ item.dest }}"
+        owner: "{{ container_default_user }}"
+        group: "{{ container_default_user_group }}"
+        mode: '0770'
+      loop:
+        - src: "{{ container_default_user_home_path }}/ente-source-code/server/config/example.env"
+          dest: "{{ container_default_user_home_path }}/ente-source-code/server/config/.env"
+        - src: "{{ container_default_user_home_path }}/ente-source-code/server/config/example.yaml"
+          dest: "{{ container_default_user_home_path }}/ente-source-code/server/config/museum.yaml"
+
+    # Update .env file with correct values
+    - name: Updating .env file with database and MinIO credentials
+      ansible.builtin.lineinfile:
+        path: "{{ container_default_user_home_path }}/ente-source-code/server/config/.env"
+        regexp: "{{ item.regexp }}"
+        line: "{{ item.line }}"
+      loop:
+        # - regexp: '^POSTGRES_USER='
+        #   line: "POSTGRES_USER=entePgUser"
+        - regexp: '^POSTGRES_PASSWORD='
+          line: "POSTGRES_PASSWORD={{ postgres_password.stdout }}"
+        - regexp: '^MINIO_ROOT_USER='
+          line: "MINIO_ROOT_USER={{ ente_minio_username }}-{{ username_suffix.stdout }}"
+        - regexp: '^MINIO_ROOT_PASSWORD='
+          line: "MINIO_ROOT_PASSWORD={{ minio_password.stdout }}"
+
+    # Update museum.yaml with correct values
+    - name: Updating museum.yaml with database credentials and JWT tokens
+      ansible.builtin.lineinfile:
+        path: "{{ container_default_user_home_path }}/ente-source-code/server/config/museum.yaml"
+        insertafter: "{{ item.after }}"
+        regexp: "{{ item.regexp }}"
+        line: "{{ item.line }}"
+        state: present
+      loop:
+        # - after: '^db:$'
+        #   regexp: '^\s+user: pguser$'
+        #   line: "    user: entePgUser"
+        - after: '^db:$'
+          regexp: '^\s+password:'
+          line: "    password: {{ postgres_password.stdout }}"
+        - after: '^key:$'
+          regexp: '^\s+encryption:'
+          line: "    encryption: {{ jwt_encryption }}"
+        - after: '^key:$'
+          regexp: '^\s+hash:'
+          line: "    hash: {{ jwt_hash }}"
+        - after: '^jwt:$'
+          regexp: '^\s+secret:'
+          line: "    secret: {{ jwt_secret }}"
+        - after: '^\s+b2-eu-cen:'
+          regexp: '^\s+key: <key>'
+          line: "      key: {{ ente_minio_username }}-{{ username_suffix.stdout }}"
+        - after: '^\s+b2-eu-cen:'
+          regexp: '^\s+secret: <secret>'
+          line: "      secret: {{ minio_password.stdout }}"
+        - after: '^\s+wasabi-eu-central-2-v3:'
+          regexp: '^\s+key: <key>'
+          line: "      key: {{ ente_minio_username }}-{{ username_suffix.stdout }}"
+        - after: '^\s+wasabi-eu-central-2-v3:'
+          regexp: '^\s+secret: <secret>'
+          line: "      secret: {{ minio_password.stdout }}"
+        - after: '^\s+scw-eu-fr-v3:'
+          regexp: '^\s+key: <key>'
+          line: "      key: {{ ente_minio_username }}-{{ username_suffix.stdout }}"
+        - after: '^\s+scw-eu-fr-v3:'
+          regexp: '^\s+secret: <secret>'
+          line: "      secret: {{ minio_password.stdout }}"
+
+    - name: Updating museum.yaml to replace localhost with container IP
+      ansible.builtin.replace:
+        path: "{{ container_default_user_home_path }}/ente-source-code/server/config/museum.yaml"
+        regexp: 'localhost'
+        replace: "{{ proxmox_network_subnet }}.{{ container_id }}"
+
+- name: Startup Ente using Docker Compose
+  hosts: ente
+  tasks:
+    - name: Starting Ente using Docker Compose
+      ansible.builtin.shell: |
+        cd {{ container_default_user_home_path }}
+        docker compose up --build
+
+    - name: Getting Ente container status
+      ansible.builtin.shell: |
+        docker ps --filter "name=ente" --format "table {{'{{.Names}}\t{{.Status}}'}}"
+      register: ente_status
+      changed_when: false
+
+    - name: Show Ente container status
+      ansible.builtin.debug:
+        var: ente_status.stdout
+
+- name: Start/Stop container {{ container_id }} - {{ container_name }} as per settings
+  hosts: proxmox
+  become: yes
+  tasks:
+    - name: "Stop container when requested"
+      ansible.builtin.shell:
+        cmd: pct stop {{ container_id }}
+      when: not (container_start | default(false))
+
+    - name: "Get container status"
+      ansible.builtin.command:
+        cmd: pct status {{ container_id }}
+      register: container_status
+
+    - name: "Display container status"
+      debug:
+        msg: "Container {{ container_id }} status: {{ container_status.stdout }}"

@@ -1,0 +1,25 @@
+# Ente Container Configuration
+# This file contains the configuration for an Ente Photo Server container in Proxmox.
+
+# Ente Container Details
+container_type: "lxc"
+container_id: 115
+container_name: "ente"
+container_hostname: "ente.local"
+container_description: "Ente Photo Server container"
+container_memory: 6144 # 6GB RAM
+container_cores: 4
+container_unprivileged: true
+container_nesting: true
+container_onboot: true
+container_start: true
+container_storage: "m2-thin-pool"
+container_storage_size: 32
+container_template: "debian-13-standard_13.1-2_amd64.tar.zst"
+
+# Container-Specific Configuration
+container_default_user_group: "ente"
+container_default_user: "ente"
+container_default_user_home_path: "/var/lib/ente"
+ente_git_repo_url: "https://github.com/ente-io/ente"
+ente_minio_username: "minio-user"
