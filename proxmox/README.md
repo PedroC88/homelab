@@ -22,7 +22,7 @@ proxmox/
 ├── ansible/                          # Ansible configuration management
 │   ├── ansible.cfg                   # Ansible configuration
 │   ├── inventories/                  # Host and group definitions
-│   │   ├── inventory-root.ini         # Main inventory file
+│   │   ├── proxmox-inventory.ini         # Main inventory file
 │   │   └── containers/               # Container-specific inventories
 │   ├── playbooks/                    # Automation playbooks
 │   │   ├── containers/               # Container deployment and setup
