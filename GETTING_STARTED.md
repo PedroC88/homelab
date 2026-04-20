@@ -55,7 +55,7 @@ Before you begin, ensure you have:
    - Enable **Nesting** and **Keyctl** features
 
 2. **Check Storage**:
-   - Verify **local-lvm** storage has sufficient space
+   - Verify **m2-thin-pool** storage has sufficient space
    - Ensure **local** storage exists for templates
 
 ## 📥 Step 2: Download the Project
@@ -99,7 +99,7 @@ proxmox_network_gateway: "192.168.1.1"     # Your router/gateway IP
 
 # Storage Configuration
 proxmox_storage_main: "local"               # For ISOs and templates
-proxmox_storage_node: "local-lvm"          # For container storage
+proxmox_storage_node: "m2-thin-pool"          # For container storage
 ```
 
 ### Choose What to Deploy

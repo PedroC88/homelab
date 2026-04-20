@@ -19,7 +19,7 @@ The Ansible configuration serves as the control layer that:
 ansible/
 ├── ansible.cfg                       # Ansible configuration
 ├── inventories/                      # Host and group definitions
-│   ├── inventory-root.ini            # Main inventory file
+│   ├── proxmox-inventory.ini            # Main inventory file
 │   └── containers/                   # Container-specific inventories
 │       ├── airvpn-inventory.ini      # AirVPN container hosts
 │       ├── openvpn-inventory.ini     # OpenVPN container hosts
@@ -89,7 +89,7 @@ proxmox_network_gateway: "192.168.1.1"
 
 # Storage Configuration
 proxmox_storage_main: "local"
-proxmox_storage_node: "local-lvm"
+proxmox_storage_node: "m2-thin-pool"
 ```
 
 ### Container Configurations
@@ -469,10 +469,10 @@ ansible-playbook --list-hosts playbooks/containers/proxmox-backup-setup.yml
 #### Connection Problems
 ```bash
 # Test connectivity
-ansible all -i inventories/inventory-root.ini -m ping
+ansible all -i inventories/proxmox-inventory.ini -m ping
 
 # Check SSH access
-ansible all -i inventories/inventory-root.ini -m command -a "hostname"
+ansible all -i inventories/proxmox-inventory.ini -m command -a "hostname"
 ```
 
 #### Variable Issues
@@ -483,7 +483,7 @@ ansible-playbook playbooks/containers/proxmox-backup-setup.yml \
   --check
 
 # Show facts
-ansible all -i inventories/inventory-root.ini -m setup
+ansible all -i inventories/proxmox-inventory.ini -m setup
 ```
 
 #### Template Generation
@@ -545,7 +545,7 @@ ansible-galaxy collection list
 find playbooks/ -name "*.yml" -exec ansible-playbook --syntax-check {} \;
 
 # Test inventory
-ansible-inventory -i inventories/inventory-root.ini --list
+ansible-inventory -i inventories/proxmox-inventory.ini --list
 ```
 
 #### Backup Configuration

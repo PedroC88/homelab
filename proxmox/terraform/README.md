@@ -215,7 +215,7 @@ variable "container_start" {
 variable "container_storage" {
   description = "Storage pool for container"
   type        = string
-  default     = "local-lvm"
+  default     = "m2-thin-pool"
 }
 
 variable "container_template" {
@@ -540,7 +540,7 @@ network_gateway = "192.168.1.1"
 
 # Storage Configuration
 storage_main = "local"
-storage_node = "local-lvm"
+storage_node = "m2-thin-pool"
 ```
 
 ### Container Configurations
@@ -561,7 +561,7 @@ container_storage_size = 8
 container_unprivileged = true
 container_onboot      = true
 container_start       = true
-container_storage     = "local-lvm"
+container_storage     = "m2-thin-pool"
 container_template    = "ubuntu-24.04-standard_24.04-2_amd64.tar.zst"
 ```
 
@@ -662,7 +662,7 @@ curl -k -H "Authorization: PVEAPIToken=root@pam!ansible=YOUR-TOKEN" \
 
 # Check storage space
 curl -k -H "Authorization: PVEAPIToken=root@pam!ansible=YOUR-TOKEN" \
-  https://192.168.1.100:8006/api2/json/nodes/proxmox/storage/local-lvm/status
+  https://192.168.1.100:8006/api2/json/nodes/proxmox/storage/m2-thin-pool/status
 ```
 
 #### State Issues
@@ -723,7 +723,7 @@ variable "container_storage" {
   default     = "local-zfs"  # ZFS for better performance
 
   validation {
-    condition     = contains(["local-lvm", "local-zfs", "local"], var.container_storage)
+    condition     = contains(["m2-thin-pool", "local-zfs", "local"], var.container_storage)
     error_message = "Storage must be a valid storage pool."
   }
 }

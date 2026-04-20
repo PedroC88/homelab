@@ -115,11 +115,11 @@ proxmox_storage_main: "local"
   # Common values: "local"
   # Find available: ssh root@proxmox-ip "pvesm status"
 
-proxmox_storage_node: "local-lvm"
+proxmox_storage_node: "m2-thin-pool"
   # Description: Storage backend for container disks
   # Type: String
   # Required: Yes
-  # Common values: "local-lvm", "local-zfs", "ceph"
+  # Common values: "m2-thin-pool", "local-zfs", "ceph"
   # Note: Must have sufficient space for all containers
 
 proxmox_storage_container_templates_path: "/var/lib/vz/template/cache"
@@ -223,11 +223,11 @@ container_storage_size: 8
   # Recommended: 8GB+ (with applications)
   # Note: Separate from mounted storage
 
-container_storage: "local-lvm"
+container_storage: "m2-thin-pool"
   # Description: Storage backend for container
   # Type: String
   # Required: Yes
-  # Common values: "local-lvm", "local-zfs"
+  # Common values: "m2-thin-pool", "local-zfs"
   # Note: Must match available storage pools
 ```
 
@@ -414,7 +414,7 @@ vm_numa: false
 
 # Storage configuration
 vm_disk_size: 32                      # 32GB for TrueNAS OS
-vm_disk_storage: "local-lvm"
+vm_disk_storage: "m2-thin-pool"
 vm_disk_format: "qcow2"
 
 # Network configuration
@@ -446,7 +446,7 @@ vm_sockets: 1
 
 # Storage configuration
 vm_disk_size: 32                      # 32GB for HAOS and data
-vm_disk_storage: "local-lvm"
+vm_disk_storage: "m2-thin-pool"
 vm_disk_format: "qcow2"
 
 # Network configuration

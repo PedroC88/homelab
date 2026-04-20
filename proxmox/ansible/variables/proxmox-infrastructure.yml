@@ -21,7 +21,4 @@ proxmox_mount_point_root: "/mnt"
 proxmox_mount_point_smb: "/mnt/smb"
 proxmox_mount_point_plex: "/mnt/smb/plex"
 proxmox_mount_point_plex_torrents: "/mnt/smb/plex-torrent"
-proxmox_mount_point_immich: "/mnt/smb/immich"
-
-# Shared Services
-nas_server_ip: "192.168.4.100"
+proxmox_mount_point_ente: "/mnt/nfs/ente"

@@ -315,7 +315,7 @@ cat proxmox/terraform/variables/proxmox-infrastructure.tfvars
 cat proxmox/terraform/variables/containers/plex.tfvars
 
 # Check Ansible inventory
-cat proxmox/ansible/inventories/inventory-root.ini
+cat proxmox/ansible/inventories/proxmox-inventory.ini
 ```
 
 ### Monitor Logs

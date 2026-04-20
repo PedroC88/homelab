@@ -338,7 +338,7 @@ install-vm() {
 
     # Deploy the VM using Terraform
     if ! ansible-playbook \
-            -i "./ansible/inventories/inventory-root.ini" \
+            -i "./ansible/inventories/proxmox-inventory.ini" \
             -e "@./ansible/variables/source-code-variables.yml" \
             -e "@./ansible/variables/proxmox-infrastructure.yml" \
             -e "@./ansible/variables/vms/$vmName-variables.yml" \
@@ -377,7 +377,7 @@ configure-vm() {
 
     # Run the VM setup Ansible playbook
     if ! ansible-playbook \
-            -i "./ansible/inventories/inventory-root.ini" \
+            -i "./ansible/inventories/proxmox-inventory.ini" \
             -i "./ansible/inventories/vms/$vmName-inventory.ini" \
             -e "@./ansible/variables/source-code-variables.yml" \
             -e "@./ansible/variables/proxmox-infrastructure.yml" \
@@ -411,9 +411,10 @@ install-container() {
     # Deploy the container using Terraform
     echo "Deploying $container_type $container_description using Ansible..."
     if ! ansible-playbook \
-            -i "./ansible/inventories/inventory-root.ini" \
+            -i "./ansible/inventories/proxmox-inventory.ini" \
             -e "@./ansible/variables/source-code-variables.yml" \
             -e "@./ansible/variables/proxmox-infrastructure.yml" \
+            -e "@./ansible/variables/nas-infrastructure.yml" \
             -e "@./ansible/variables/containers/$container_name-variables.yml" \
             ansible/playbooks/containers/install-container.yml; then
         echo -e "$FINAL_MESSAGE_ERROR"
@@ -423,7 +424,7 @@ install-container() {
     # Deploy an SSH key for the container
     echo "Configuring SSH access for $container_type container $container_description..."
     if ! ansible-playbook \
-            -i "./ansible/inventories/inventory-root.ini" \
+            -i "./ansible/inventories/proxmox-inventory.ini" \
             -e "@./ansible/variables/source-code-variables.yml" \
             -e "@./ansible/variables/proxmox-infrastructure.yml" \
             -e "@./ansible/variables/containers/$container_name-variables.yml" \
@@ -456,10 +457,12 @@ install-container() {
     # Run the container setup Ansible playbook
     echo "Configuring $container_type container $container_description using Ansible..."
     if ! ansible-playbook \
-            -i "./ansible/inventories/inventory-root.ini" \
+            -i "./ansible/inventories/proxmox-inventory.ini" \
+            -i "./ansible/inventories/nas-inventory.ini" \
             -i "./ansible/inventories/containers/$container_name-inventory.ini" \
             -e "@./ansible/variables/source-code-variables.yml" \
             -e "@./ansible/variables/proxmox-infrastructure.yml" \
+            -e "@./ansible/variables/nas-infrastructure.yml" \
             -e "@./ansible/variables/public-domain.yml" \
             -e "@./ansible/variables/containers/$container_name-variables.yml" \
             ansible/playbooks/containers/${container_name}-setup.yml; then

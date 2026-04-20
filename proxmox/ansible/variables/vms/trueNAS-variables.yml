@@ -14,7 +14,7 @@ vm_startup_order: 25
 vm_startup_delay: 60
 
 # Storage Configuration
-vm_storage: "local-lvm"
+vm_storage: "m2-thin-pool"
 vm_storage_size: 32
 vm_disk_0_url: "https://download.sys.truenas.net/TrueNAS-SCALE-Fangtooth/25.04.1/TrueNAS-SCALE-25.04.1.iso"
 vm_disk_0_content_type: "iso"

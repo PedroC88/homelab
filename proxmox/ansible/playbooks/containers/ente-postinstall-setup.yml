@@ -1,0 +1,58 @@
+- name: Configure container {{ container_id }} - {{ container_name }}
+  hosts: ente
+  vars:
+    ansible_user: root
+  tasks:
+    - name: Get admin user_id
+      ansible.builtin.shell: |
+        docker exec -i config-postgres-1 sh -c 'psql -U pguser -d ente_db -t -c "select user_id from users limit 1;"' | grep -oP "\d+"
+      register: admin_user_id
+      changed_when: false
+
+    # Setting up internal settings for Ente API
+    - name: Ensuring museum.yaml ends with an empty line for proper appending
+      ansible.builtin.lineinfile:
+        path: "{{ container_default_user_home_path }}/ente-source-code/server/config/museum.yaml"
+        line: "\n"
+        state: present
+
+    - name: Adding the top line for internal settings in museum.yaml
+      ansible.builtin.lineinfile:
+        path: "{{ container_default_user_home_path }}/ente-source-code/server/config/museum.yaml"
+        line: "internal:"
+        state: present
+
+    - name: Whitelisting admin user for Ente CLI access in museum.yaml
+      ansible.builtin.lineinfile:
+        path: "{{ container_default_user_home_path }}/ente-source-code/server/config/museum.yaml"
+        line: "    admin: {{ admin_user_id.stdout }}"
+        insertafter: "^internal:$"
+        state: present
+
+    - name: Disabling registration in museum.yaml
+      ansible.builtin.lineinfile:
+        path: "{{ container_default_user_home_path }}/ente-source-code/server/config/museum.yaml"
+        line: "    disable-registration: true"
+        insertafter: "^internal:$"
+        state: present
+
+    - name: Restarting Ente containers
+      ansible.builtin.shell: |
+        docker compose -f ./compose-custom.yml down && \
+        docker compose -f ./compose-custom.yml up -d
+      args:
+        chdir: "{{ container_default_user_home_path }}/ente-source-code/server/config"
+
+    # Output Manual Post-Installation Steps
+    - name: Display post-installation instructions for Ente Photo Server
+      ansible.builtin.debug:
+        msg: |
+          Ente CLI is configured. Please follow these steps on the server to complete the setup:
+            1. ente account add
+               a. Set app type to 'photos' as default (just press Enter)
+               b. Enter {{ container_default_user_home_path }}/.cli/export for the export path
+               c. Enter the email address and password used in the registration
+            2. ente admin update-subscription -a <email> -u <email> --no-limit false
+               a. Set a limit size in GB
+               b. Set an expiration date for the subscription (e.g., 2030-01-01)
+            3. optionally, for no limit: ente admin update-subscription -a <email> -u <email> --no-limit

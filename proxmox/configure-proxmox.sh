@@ -23,7 +23,8 @@ ifDeployHassVM=$(grep -E '^deployHassVM: yes' "$deploymentSettings")
 ifConfigureMountPoints=$(grep -E '^configureMountPoints: yes' "$deploymentSettings")
 ifDeployPlexContainer=$(grep -E '^deployPlexContainer: yes' "$deploymentSettings")
 ifDeployTorrentsContainer=$(grep -E '^deployTorrentsContainer: yes' "$deploymentSettings")
-ifDeployImmichContainer=$(grep -E '^deployImmichContainer: yes' "$deploymentSettings")
+ifDeployEnteContainer=$(grep -E '^deployEnteContainer: yes' "$deploymentSettings")
+ifDeployEntePostInstallSetup=$(grep -E '^deployEntePostInstallSetup: yes' "$deploymentSettings")
 ifDeployOpenRGBContainer=$(grep -E '^deployOpenRGBContainer: yes' "$deploymentSettings")
 ifDeployProxmoxBackupServer=$(grep -E '^deployProxmoxBackupServer: yes' "$deploymentSettings")
 
@@ -93,14 +94,14 @@ sed -i -E "s#temp_dir:.*#temp_dir: $scriptRootPath/$TEMP_DIR#" ansible/variables
 sed -i -E "s#ansible_dir:.*#ansible_dir: $scriptRootPath/$ansible_relative_path#" ansible/variables/source-code-variables.yml
 sed -i -E "s#variable_templates_dir:.*#variable_templates_dir: $scriptRootPath/$variables_templates_relative_path#" ansible/variables/source-code-variables.yml
 sed -i -E "s#ansible_inventories_dir:.*#ansible_inventories_dir: $scriptRootPath/$ansible_inventories_relative_path#" ansible/variables/source-code-variables.yml
-sed -i -E "s#ansible_ssh_private_key_file=.*#ansible_ssh_private_key_file=$SSH_KEYS_PATH/proxmox_id_ed25519#" ansible/inventories/inventory-root.ini
+sed -i -E "s#ansible_ssh_private_key_file=.*#ansible_ssh_private_key_file=$SSH_KEYS_PATH/proxmox_id_ed25519#" ansible/inventories/proxmox-inventory.ini
 sed -i -E "s#terraform_dir:.*#terraform_dir: $scriptRootPath/$terraform_relative_path#" ansible/variables/source-code-variables.yml
 sed -i -E "s#terraform_templates_vms_dir:.*#terraform_templates_vms_dir: $scriptRootPath/$terraform_instances_vms_relative_path#" ansible/variables/source-code-variables.yml
 
 if [[ ! -z $ifUpdateProxmoxDataCenterSettings ]]; then
     echo "Updating Proxmox DataCenter configuration..."
     if ! ansible-playbook \
-            -i "./ansible/inventories/inventory-root.ini" \
+            -i "./ansible/inventories/proxmox-inventory.ini" \
             -e "@./ansible/variables/source-code-variables.yml" \
             -e "@./ansible/variables/proxmox-infrastructure.yml" \
             ansible/playbooks/proxmox/configure-storage.yml; then
@@ -109,7 +110,7 @@ if [[ ! -z $ifUpdateProxmoxDataCenterSettings ]]; then
     fi
 
     if ! ansible-playbook \
-            -i "./ansible/inventories/inventory-root.ini" \
+            -i "./ansible/inventories/proxmox-inventory.ini" \
             -e "@./ansible/variables/source-code-variables.yml" \
             -e "@./ansible/variables/proxmox-infrastructure.yml" \
             ansible/playbooks/proxmox/enable-passthrough.yml; then
@@ -125,7 +126,7 @@ if [[ ! -z $ifDeployTrueNasVM ]]; then
     install-vm "trueNAS" || exit 1
 
     if ! ansible-playbook \
-            -i "./ansible/inventories/inventory-root.ini" \
+            -i "./ansible/inventories/proxmox-inventory.ini" \
             -e "@./ansible/variables/source-code-variables.yml" \
             -e "@./ansible/variables/proxmox-infrastructure.yml" \
             -e "@./ansible/variables/vms/trueNAS-variables.yml" \
@@ -158,7 +159,7 @@ fi
 if [[ ! -z $ifEnableProxmoxHardwareMonitoring ]]; then
     echo "Enabling Proxmox hardware monitoring..."
     if ! ansible-playbook \
-            -i "./ansible/inventories/inventory-root.ini" \
+            -i "./ansible/inventories/proxmox-inventory.ini" \
             -e "@./ansible/variables/source-code-variables.yml" \
             -e "@./ansible/variables/proxmox-infrastructure.yml" \
             ansible/playbooks/proxmox/enable-hardware-monitoring.yml; then
@@ -201,7 +202,7 @@ if [[ ! -z $ifDeployHassVM ]]; then
     cp $terraform_templates_vms_relative_path/*.tf $terraform_instances_vms_relative_path/$vmName/
 
     if ! ansible-playbook \
-            -i "./ansible/inventories/inventory-root.ini" \
+            -i "./ansible/inventories/proxmox-inventory.ini" \
             -e "@./ansible/variables/source-code-variables.yml" \
             -e "@./ansible/variables/proxmox-infrastructure.yml" \
             -e "@./ansible/variables/vms/hass-variables.yml" \
@@ -219,7 +220,7 @@ if [[ ! -z $ifConfigureMountPoints ]]; then
     nas_server_ip=$(grep -oP 'nas_server_ip: "\K[^"]*' "$ansible_vars_relative_path/proxmox-infrastructure.yml")
 
     if ! ansible-playbook \
-            -i "./ansible/inventories/inventory-root.ini" \
+            -i "./ansible/inventories/proxmox-inventory.ini" \
             -e "@./ansible/variables/source-code-variables.yml" \
             -e "@./ansible/variables/proxmox-infrastructure.yml" \
             -e "truenas_server_ip=$nas_server_ip" \
@@ -242,7 +243,7 @@ if [[ ! -z $ifDeployPlexContainer ]]; then
     # cp $terraform_templates_containers_relative_path/*.tf $terraform_instances_containers_relative_path/$containerName/
 
     # if ! ansible-playbook \
-    #         -i "./ansible/inventories/inventory-root.ini" \
+    #         -i "./ansible/inventories/proxmox-inventory.ini" \
     #         -e "@./ansible/variables/source-code-variables.yml" \
     #         -e "@./ansible/variables/proxmox-infrastructure.yml" \
     #         -e "@./ansible/variables/containers/plex-variables.yml" \
@@ -252,7 +253,7 @@ if [[ ! -z $ifDeployPlexContainer ]]; then
     # fi
 
     # if ! ansible-playbook \
-    #         -i "./ansible/inventories/inventory-root.ini" \
+    #         -i "./ansible/inventories/proxmox-inventory.ini" \
     #         -e "@./ansible/variables/source-code-variables.yml" \
     #         -e "@./ansible/variables/proxmox-infrastructure.yml" \
     #         -e "@./ansible/variables/containers/plex-variables.yml" \
@@ -271,11 +272,24 @@ elif [[ ! $ifSkipSilently ]]; then
     echo -e "${YELLOW}Skipping Torrents container deployment.${NC}"
 fi
 
-# Deploy the Immich container using Ansible
-if [[ ! -z $ifDeployImmichContainer ]]; then
-    install-container "immich" || exit 1
+# Deploy the Ente container using Ansible
+if [[ ! -z $ifDeployEnteContainer ]]; then
+    install-container "ente" || exit 1
 elif [[ ! $ifSkipSilently ]]; then
-    echo -e "${YELLOW}Skipping Immich container deployment.${NC}"
+    echo -e "${YELLOW}Skipping Ente container deployment.${NC}"
+fi
+
+# Deploy the Ente post-install setup using Ansible
+if [[ ! -z $ifDeployEntePostInstallSetup ]]; then
+    ansible-playbook \
+        -i "./ansible/inventories/proxmox-inventory.ini" \
+        -i "./ansible/inventories/containers/ente-inventory.ini" \
+        -e "@./ansible/variables/source-code-variables.yml" \
+        -e "@./ansible/variables/proxmox-infrastructure.yml" \
+        -e "@./ansible/variables/containers/ente-variables.yml" \
+        ansible/playbooks/containers/ente-postinstall-setup.yml || exit 1
+elif [[ ! $ifSkipSilently ]]; then
+    echo -e "${YELLOW}Skipping Ente post-install setup.${NC}"
 fi
 
 # Deploy the OpenRGB container using Ansible

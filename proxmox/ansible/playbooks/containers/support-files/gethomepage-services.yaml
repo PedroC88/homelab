@@ -17,11 +17,11 @@
         description: https://192.168.4.112:8443
         siteMonitor: https://192.168.4.112:8443
 
-    - Immich:
-        href: http://192.168.4.115:2283/admin
-        icon: immich
-        description: http://192.168.4.115:2283/admin
-        siteMonitor: http://192.168.4.115:2283/admin
+    - Ente:
+        href: http://192.168.4.115:3000
+        icon: ente-photos
+        description: http://192.168.4.115:3000
+        siteMonitor: http://192.168.4.115:3000
 
 - Support Services:
     - Proxmox:
@@ -53,3 +53,21 @@
         icon: prometheus
         description: https://192.168.4.102:9090
         siteMonitor: https://192.168.4.102:9090
+
+    - Ente API:
+        href: http://192.168.4.115:8080
+        icon: ente-photos
+        description: http://192.168.4.115:8080
+        siteMonitor: http://192.168.4.115:8080/users/session-validity/v2
+
+    - Ente (RustFS Console):
+        href: http://192.168.4.100:3201
+        icon: rustfs
+        description: http://192.168.4.100:3201
+        siteMonitor: http://192.168.4.100:3201
+
+    - Ente (RustFS API):
+        href: http://192.168.4.100:3200
+        icon: rustfs
+        description: http://192.168.4.100:3200
+        siteMonitor: http://192.168.4.100:3200

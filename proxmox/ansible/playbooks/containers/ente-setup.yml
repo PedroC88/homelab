@@ -1,0 +1,481 @@
+- name: Generate credentials for Ente container
+  hosts: localhost
+  gather_facts: false
+  tasks:
+    - name: Generating username suffix for MinIO
+      ansible.builtin.shell: |
+        head -c 6 /dev/urandom | base64 | tr -d '\n'
+      register: username_suffix
+      changed_when: false
+
+    - name: Generating new Password for MinIO
+      ansible.builtin.shell: |
+        head -c 21 /dev/urandom | base64 | tr -d '\n'
+      register: minio_password
+      changed_when: false
+
+    - name: Setting generated credentials as facts for use in other plays
+      ansible.builtin.set_fact:
+        cacheable: true
+        ente_username_suffix: "{{ username_suffix.stdout }}"
+        ente_minio_password: "{{ minio_password.stdout }}"
+
+    # Output generated MinIO credentials for debugging purposes
+    - name: Displaying generated MinIO credentials
+      ansible.builtin.debug:
+        msg: |
+          Generated MinIO Username: {{ ente_minio_username }}-{{ ente_username_suffix }}
+          Generated MinIO Password: {{ ente_minio_password }}
+
+- name: Create storage for Ente container {{ container_id }}
+  hosts: nas
+  tasks:
+    - name: Retrieving MinIO credentials from credentials generation play
+      ansible.builtin.set_fact:
+        ente_username_suffix: "{{ hostvars['localhost']['ente_username_suffix'] }}"
+        ente_minio_password: "{{ hostvars['localhost']['ente_minio_password'] }}"
+
+    # Deploy S3 storage for Ente container using TrueNAS SCALE API
+    - name: Checking if S3 storage dataset {{ ente_s3_storage_name }} already exists
+      ansible.builtin.command:
+        cmd: |
+          midclt -K "{{ nas_app_manager_api_key }}" call pool.dataset.query '[["name","=","{{ nas_default_pool }}/{{ ente_s3_storage_name }}"]]'
+      register: dataset_check
+      ignore_errors: true
+      changed_when: false
+
+    - name: Setting ente_storage_exists variable based on query results
+      ansible.builtin.set_fact:
+        ente_storage_exists: "{{ (dataset_check.stdout | from_json | length) > 0 }}"
+
+    - name: Creating S3 storage for Ente container {{ container_id }}
+      ansible.builtin.command:
+        cmd: |
+          midclt -K "{{ nas_app_manager_api_key }}" call pool.dataset.create '
+          {
+            "name": "{{ nas_default_pool }}/{{ ente_s3_storage_name }}",
+            "type": "FILESYSTEM",
+            "create_ancestors": true,
+            "share_type": "APPS"
+          }'
+      when: not ente_storage_exists
+
+    # Determine if S3 storage manager for Ente container using TrueNAS SCALE API already exists
+    - name: Checking if S3 storage manager for Ente dataset {{ ente_s3_storage_name }} already exists
+      ansible.builtin.command:
+        cmd: |
+          midclt -K "{{ nas_app_manager_api_key }}" call app.query '[["name","=","{{ ente_s3_storage_name }}"]]'
+      register: app_check
+      ignore_errors: true
+      changed_when: false
+
+    - name: Setting ente_app_exists variable based on query results
+      ansible.builtin.set_fact:
+        ente_app_exists: "{{ (app_check.stdout | from_json | length) > 0 }}"
+
+    # Create S3 storage manager for Ente dataset using TrueNAS SCALE API if it doesn't already exist
+    - name: "Creating S3 storage manager for Ente dataset {{ ente_s3_storage_name }}"
+      ansible.builtin.command:
+        cmd: |
+          midclt -K "{{ nas_app_manager_api_key }}" call app.create '
+          {
+            "custom_app": false,
+            "catalog_app": "rustfs",
+            "app_name": "{{ ente_s3_storage_name }}",
+            "train": "community",
+            "version": "latest",
+            "values": {
+              "rustfs": {
+                "access_key": "{{ ente_minio_username }}-{{ ente_username_suffix }}",
+                "secret_key": "{{ ente_minio_password }}"
+              },
+              "resources": {
+                "limits": {
+                  "cpus": 2,
+                  "memory": 4096
+                }
+              },
+              "network": {
+                "api_port": {
+                  "bind_mode": "published",
+                  "host_ips": [
+                    "0.0.0.0"
+                  ],
+                  "port_number": 3200
+                },
+                "certificate_id": null,
+                "host_network": false,
+                "networks": [],
+                "web_port": {
+                  "bind_mode": "published",
+                  "host_ips": [
+                    "0.0.0.0"
+                  ],
+                  "port_number": 3201
+                }
+              },
+              "storage": {
+                "additional_storage": [],
+                "data_disks": [
+                {
+                  "host_path_config": {
+                    "acl_enable": false,
+                    "path": "/mnt/{{ nas_default_pool }}/{{ ente_s3_storage_name }}"
+                  },
+                  "type": "host_path"
+                }]
+              }
+            }
+          }'
+      when: not ente_app_exists
+
+    # Update S3 storage manager for Ente dataset with correct credentials if it already exists but credentials have changed
+    - name: "Updating S3 storage manager for Ente dataset {{ ente_s3_storage_name }} with new credentials"
+      ansible.builtin.command:
+        cmd: |
+          midclt -K "{{ nas_app_manager_api_key }}" call app.update {{ ente_s3_storage_name }} '
+          {
+            "values": {
+              "rustfs": {
+                "access_key": "{{ ente_minio_username }}-{{ ente_username_suffix }}",
+                "secret_key": "{{ ente_minio_password }}"
+              }
+            }
+          }'
+      when: ente_app_exists
+
+    - name: Waiting for S3 API to be ready on port 3200
+      ansible.builtin.wait_for:
+        host: "{{ nas_server_ip }}"
+        port: 3200
+        delay: 5
+        timeout: 60
+        state: started
+      when: not ente_app_exists
+
+    - name: Creating S3 storage buckets for Ente container {{ container_id }}
+      amazon.aws.s3_bucket:
+        name: "{{ item }}"
+        state: present
+        endpoint_url: "http://{{ nas_server_ip }}:3200"
+        access_key: "{{ ente_minio_username }}-{{ ente_username_suffix }}"
+        secret_key: "{{ ente_minio_password }}"
+      loop: "{{ ente_s3_storage_buckets }}"
+      when: not ente_storage_exists or not ente_app_exists
+
+- name: Configure container {{ container_id }} - {{ container_name }}
+  hosts: ente
+  vars:
+    ansible_user: root
+  tasks:
+    - name: Retrieving MinIO credentials from credentials generation play
+      ansible.builtin.set_fact:
+        ente_username_suffix: "{{ hostvars['localhost']['ente_username_suffix'] }}"
+        ente_minio_password: "{{ hostvars['localhost']['ente_minio_password'] }}"
+
+      # Update apt, upgrade system and install dependencies
+    - name: Adding Docker's official GPG key
+      ansible.builtin.deb822_repository:
+        name: docker-ce
+        types: deb
+        uris: "https://download.docker.com/linux/{{ ansible_distribution | lower }}"
+        suites: "{{ ansible_distribution_release }}"
+        components: stable
+        architectures: amd64
+        signed_by: "https://download.docker.com/linux/{{ ansible_distribution | lower }}/gpg"
+        state: present
+
+    - name: Upgrade System Packages
+      ansible.builtin.apt:
+        update_cache: yes
+        upgrade: dist
+
+    - name: Updating LXC container and installing dependencies
+      ansible.builtin.apt:
+        name:
+          - ca-certificates
+          - curl
+          - git
+          - golang-go
+          - docker-ce
+          - docker-ce-cli
+          - containerd.io
+          - docker-buildx-plugin
+          - docker-compose-plugin
+        state: latest
+        update_cache: yes
+        cache_valid_time: 3600
+
+    - name: Validating Docker Service is Running
+      ansible.builtin.systemd:
+        name: docker
+        state: started
+        enabled: true
+
+    - name: Adding {{ container_default_user }} to the docker group
+      ansible.builtin.user:
+        name: "{{ container_default_user }}"
+        groups: docker
+        append: yes
+
+    # Clone the Ente repository to the container
+    - name: Cleaning up any existing Ente source code directory
+      ansible.builtin.file:
+        path: "{{ container_default_user_home_path }}/ente-source-code"
+        state: absent
+
+    - name: Cloning Ente GitHub repository
+      ansible.builtin.git:
+        repo: "{{ ente_git_repo_url }}"
+        dest: "{{ container_default_user_home_path }}/ente-source-code"
+        version: "main"
+        force: yes
+        update: yes
+        accept_hostkey: yes
+
+    - name: Deploying custom compose file for Ente
+      ansible.builtin.copy:
+        src: "{{ ansible_playbooks_dir }}/containers/support-files/ente-compose-custom.yml"
+        dest: "{{ container_default_user_home_path }}/ente-source-code/server/config/compose-custom.yml"
+        owner: "{{ container_default_user }}"
+        group: "{{ container_default_user_group }}"
+        mode: '0770'
+        force: yes
+
+    - name: Setting permissions for the Ente repository
+      ansible.builtin.file:
+        path: "{{ container_default_user_home_path }}/ente-source-code"
+        state: directory
+        owner: "{{ container_default_user }}"
+        group: "{{ container_default_user_group }}"
+        mode: '0770'
+
+    - name: Trust the Ente repository for Git operations
+      ansible.builtin.shell: |
+        git config --global --add safe.directory {{ container_default_user_home_path }}/ente-source-code
+      args:
+        chdir: "{{ container_default_user_home_path }}/ente-source-code"
+
+    # Generate JWT keys using the provided Go script
+    - name: Recompiling JWT keys
+      ansible.builtin.shell: |
+        go run tools/gen-random-keys/main.go
+      args:
+        chdir: "{{ container_default_user_home_path }}/ente-source-code/server"
+      register: jwt_keygen_output
+
+    - name: Setting JWT facts from keygen output
+      ansible.builtin.set_fact:
+        jwt_encryption: "{{ jwt_keygen_output.stdout_lines | select('search', 'key.encryption:') | first | regex_replace('^.*key.encryption:\\s*(.*)$', '\\1') }}"
+        jwt_hash: "{{ jwt_keygen_output.stdout_lines | select('search', 'key.hash:') | first | regex_replace('^.*key.hash:\\s*(.*)$', '\\1') }}"
+        jwt_secret: "{{ jwt_keygen_output.stdout_lines | select('search', 'jwt.secret:') | first | regex_replace('^.*jwt.secret:\\s*(.*)$', '\\1') }}"
+
+    # # Output the extracted JWT facts for debugging purposes
+    # - name: Displaying extracted JWT facts
+    #   ansible.builtin.debug:
+    #     msg: |
+    #       Extracted JWT Encryption: {{ jwt_encryption }}
+    #       Extracted JWT Hash: {{ jwt_hash }}
+    #       Extracted JWT Secret: {{ jwt_secret }}
+
+    # Generate credentials for PostgreSQL database
+    - name: Generating new Password for PostgreSQL database
+      ansible.builtin.shell: |
+        head -c 21 /dev/urandom | base64 | tr -d '\n'
+      register: postgres_password
+      changed_when: false
+
+    # Create settings files from examples
+    - name: Copying initial config files for Ente
+      ansible.builtin.copy:
+        remote_src: yes
+        src: "{{ item.src }}"
+        dest: "{{ item.dest }}"
+        owner: "{{ container_default_user }}"
+        group: "{{ container_default_user_group }}"
+        mode: '0770'
+        force: yes
+
+      loop:
+        - src: "{{ container_default_user_home_path }}/ente-source-code/server/config/example.env"
+          dest: "{{ container_default_user_home_path }}/ente-source-code/server/config/.env"
+        - src: "{{ container_default_user_home_path }}/ente-source-code/server/config/example.yaml"
+          dest: "{{ container_default_user_home_path }}/ente-source-code/server/config/museum.yaml"
+
+    # Update .env file with correct values
+    - name: Updating .env file with database and MinIO credentials
+      ansible.builtin.lineinfile:
+        path: "{{ container_default_user_home_path }}/ente-source-code/server/config/.env"
+        regexp: "{{ item.regexp }}"
+        line: "{{ item.line }}"
+      loop:
+        # - regexp: '^POSTGRES_USER='
+        #   line: "POSTGRES_USER=entePgUser"
+        - regexp: '^POSTGRES_PASSWORD='
+          line: "POSTGRES_PASSWORD={{ postgres_password.stdout }}"
+        - regexp: '^MINIO_ROOT_USER='
+          line: "MINIO_ROOT_USER={{ ente_minio_username }}-{{ ente_username_suffix }}"
+        - regexp: '^MINIO_ROOT_PASSWORD='
+          line: "MINIO_ROOT_PASSWORD={{ ente_minio_password }}"
+
+    - name: Updating .env to replace localhost with container IP
+      ansible.builtin.replace:
+        path: "{{ container_default_user_home_path }}/ente-source-code/server/config/.env"
+        regexp: 'localhost'
+        replace: "{{ proxmox_network_subnet }}.{{ container_id }}"
+
+    # Update museum.yaml with correct values
+    - name: Updating museum.yaml with database credentials and JWT tokens
+      ansible.builtin.lineinfile:
+        path: "{{ container_default_user_home_path }}/ente-source-code/server/config/museum.yaml"
+        insertafter: "{{ item.after }}"
+        regexp: "{{ item.regexp }}"
+        line: "{{ item.line }}"
+        state: present
+      loop:
+        # - after: '^db:$'
+        #   regexp: '^\s+user: pguser$'
+        #   line: "    user: entePgUser"
+        - after: '^db:$'
+          regexp: '^\s+password:'
+          line: "    password: {{ postgres_password.stdout }}"
+        - after: '^\s+b2-eu-cen:'
+          regexp: '^\s+key: <key>'
+          line: "      key: {{ ente_minio_username }}-{{ ente_username_suffix }}"
+        - after: '^\s+b2-eu-cen:'
+          regexp: '^\s+secret: <secret>'
+          line: "      secret: {{ ente_minio_password }}"
+        - after: '^\s+b2-eu-cen:'
+          regexp: '^\s+endpoint: localhost:3200'
+          line: "      endpoint: {{ nas_server_ip }}:3200"
+        - after: '^\s+wasabi-eu-central-2-v3:'
+          regexp: '^\s+key: <key>'
+          line: "      key: {{ ente_minio_username }}-{{ ente_username_suffix }}"
+        - after: '^\s+wasabi-eu-central-2-v3:'
+          regexp: '^\s+secret: <secret>'
+          line: "      secret: {{ ente_minio_password }}"
+        - after: '^\s+wasabi-eu-central-2-v3:'
+          regexp: '^\s+endpoint: localhost:3200'
+          line: "      endpoint: {{ nas_server_ip }}:3200"
+        - after: '^\s+scw-eu-fr-v3:'
+          regexp: '^\s+key: <key>'
+          line: "      key: {{ ente_minio_username }}-{{ ente_username_suffix }}"
+        - after: '^\s+scw-eu-fr-v3:'
+          regexp: '^\s+secret: <secret>'
+          line: "      secret: {{ ente_minio_password }}"
+        - after: '^\s+scw-eu-fr-v3:'
+          regexp: '^\s+endpoint: localhost:3200'
+          line: "      endpoint: {{ nas_server_ip }}:3200"
+        - after: '^key:$'
+          regexp: '^\s+encryption:'
+          line: "    encryption: {{ jwt_encryption }}"
+        - after: '^key:$'
+          regexp: '^\s+hash:'
+          line: "    hash: {{ jwt_hash }}"
+        - after: '^jwt:$'
+          regexp: '^\s+secret:'
+          line: "    secret: {{ jwt_secret }}"
+
+    - name: Updating museum.yaml to replace localhost with container IP
+      ansible.builtin.replace:
+        path: "{{ container_default_user_home_path }}/ente-source-code/server/config/museum.yaml"
+        regexp: 'localhost'
+        replace: "{{ proxmox_network_subnet }}.{{ container_id }}"
+
+    # Building the Ente CLI from source code
+    - name: Building the Ente CLI
+      ansible.builtin.shell: |
+        ./release.sh
+      args:
+        chdir: "{{ container_default_user_home_path }}/ente-source-code/cli"
+      register: cli_build_output
+
+    - name: Checking if CLI build was successful
+      ansible.builtin.fail:
+        msg: "Ente CLI build failed. Output: {{ cli_build_output.stdout }}"
+      when: cli_build_output.rc != 0
+
+    - name: Linking Ente CLI binary to /usr/local/bin/ente
+      ansible.builtin.file:
+        src: "{{ container_default_user_home_path }}/ente-source-code/cli/bin/ente-linux-amd64"
+        dest: "/usr/local/bin/ente"
+        state: link
+        owner: "{{ container_default_user }}"
+        group: "{{ container_default_user_group }}"
+        mode: '0750'
+
+    - name: Creating CLI configuration directory
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        owner: "{{ container_default_user }}"
+        group: "{{ container_default_user_group }}"
+        mode: '0750'
+      loop:
+        - "{{ container_default_user_home_path }}/.cli"
+        - "{{ container_default_user_home_path }}/.cli/export"
+
+    - name: Set permanent environment variables
+      ansible.builtin.lineinfile:
+        path: "{{ container_default_user_home_path }}/.bashrc"
+        line: "export {{ item }}"
+        state: present
+        owner: "{{ container_default_user }}"
+      loop:
+        - "ENTE_CLI_SECRETS_PATH=/var/lib/ente/.cli/secrets.txt" # This isn't ideal but the CLI isn't working with gnome-keyring
+        - "ENTE_CLI_CONFIG_DIR=/var/lib/ente/.cli"
+
+    - name: Create config file for Ente CLI with API URL and credentials
+      ansible.builtin.copy:
+        dest: "{{ container_default_user_home_path }}/.cli/config.yaml"
+        content: |
+          # Set the API endpoint to your domain where Museum is being served.
+          endpoint:
+              api: http://{{ proxmox_network_subnet }}.{{ container_id }}:8080
+        owner: "{{ container_default_user }}"
+        group: "{{ container_default_user_group }}"
+        mode: '0600'
+        force: yes
+
+# THE SSH KEY DOESN'T WORK FOR THE ENTE USER, THIS NEEDS TO BE REVIEWED
+# - name: Startup Ente using Docker Compose
+#   hosts: ente
+#   tasks:
+    - name: Cleaning Docker environment by removing any existing containers, networks or volumes from previous runs
+      ansible.builtin.shell: |
+        docker compose -f {{ container_default_user_home_path }}/ente-source-code/server/config/compose-custom.yml down -v --remove-orphans && \
+        docker system prune --all --volumes --force
+      ignore_errors: true
+
+    - name: Starting Ente using Docker Compose
+      ansible.builtin.shell:
+        cmd: docker compose -f compose-custom.yml up --build -d
+        chdir: "{{ container_default_user_home_path }}/ente-source-code/server/config"
+
+    - name: Getting Ente container status
+      ansible.builtin.shell: |
+        docker ps --filter "name=ente" --format "table {{'{{.Names}}\t{{.Status}}'}}"
+      register: ente_status
+      changed_when: false
+
+    - name: Show Ente container status
+      ansible.builtin.debug:
+        var: ente_status.stdout
+
+- name: Start/Stop container {{ container_id }} - {{ container_name }} as per settings
+  hosts: proxmox
+  become: yes
+  tasks:
+    - name: "Stop container when requested"
+      ansible.builtin.shell:
+        cmd: pct stop {{ container_id }}
+      when: not (container_start | default(false))
+
+    - name: "Get container status"
+      ansible.builtin.command:
+        cmd: pct status {{ container_id }}
+      register: container_status
+
+    - name: "Display container status"
+      debug:
+        msg: "Container {{ container_id }} status: {{ container_status.stdout }}"
