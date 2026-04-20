@@ -23,3 +23,8 @@ container_default_user: "ente"
 container_default_user_home_path: "/var/lib/ente"
 ente_git_repo_url: "https://github.com/ente-io/ente"
 ente_minio_username: "minio-user"
+ente_s3_storage_name: "ente-s3-storage"
+ente_s3_storage_buckets:
+  - b2-eu-cen
+  - wasabi-eu-central-2-v3
+  - scw-eu-fr-v3

@@ -2,4 +2,5 @@
 nas_server_ip: "192.168.4.100"
 # this variable name isn't right, but for the moment I just need it to match the existing template
 container_default_user: "truenas_admin"
-nas_server_api_key: "5-WS5zt64YM3dltKTT8ILfCscJ3vvOEbozCKY3ZtiMm7CokFvshdxNbiGQSgT9iyc8"
+nas_app_manager_api_key: "5-WS5zt64YM3dltKTT8ILfCscJ3vvOEbozCKY3ZtiMm7CokFvshdxNbiGQSgT9iyc8"
+nas_default_pool: "NAS"
