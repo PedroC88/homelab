@@ -24,6 +24,7 @@ ifConfigureMountPoints=$(grep -E '^configureMountPoints: yes' "$deploymentSettin
 ifDeployPlexContainer=$(grep -E '^deployPlexContainer: yes' "$deploymentSettings")
 ifDeployTorrentsContainer=$(grep -E '^deployTorrentsContainer: yes' "$deploymentSettings")
 ifDeployEnteContainer=$(grep -E '^deployEnteContainer: yes' "$deploymentSettings")
+ifDeployEntePostInstallSetup=$(grep -E '^deployEntePostInstallSetup: yes' "$deploymentSettings")
 ifDeployOpenRGBContainer=$(grep -E '^deployOpenRGBContainer: yes' "$deploymentSettings")
 ifDeployProxmoxBackupServer=$(grep -E '^deployProxmoxBackupServer: yes' "$deploymentSettings")
 
@@ -276,6 +277,19 @@ if [[ ! -z $ifDeployEnteContainer ]]; then
     install-container "ente" || exit 1
 elif [[ ! $ifSkipSilently ]]; then
     echo -e "${YELLOW}Skipping Ente container deployment.${NC}"
+fi
+
+# Deploy the Ente post-install setup using Ansible
+if [[ ! -z $ifDeployEntePostInstallSetup ]]; then
+    ansible-playbook \
+        -i "./ansible/inventories/proxmox-inventory.ini" \
+        -i "./ansible/inventories/containers/ente-inventory.ini" \
+        -e "@./ansible/variables/source-code-variables.yml" \
+        -e "@./ansible/variables/proxmox-infrastructure.yml" \
+        -e "@./ansible/variables/containers/ente-variables.yml" \
+        ansible/playbooks/containers/ente-postinstall-setup.yml || exit 1
+elif [[ ! $ifSkipSilently ]]; then
+    echo -e "${YELLOW}Skipping Ente post-install setup.${NC}"
 fi
 
 # Deploy the OpenRGB container using Ansible
