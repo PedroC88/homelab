@@ -9,12 +9,34 @@
       register: admin_user_id
       changed_when: false
 
+    # Setting up internal settings for Ente API
+    - name: Ensuring museum.yaml ends with an empty line for proper appending
+      ansible.builtin.lineinfile:
+        path: "{{ container_default_user_home_path }}/ente-source-code/server/config/museum.yaml"
+        line: "\n"
+        state: present
+
+    - name: Adding the top line for internal settings in museum.yaml
+      ansible.builtin.lineinfile:
+        path: "{{ container_default_user_home_path }}/ente-source-code/server/config/museum.yaml"
+        line: "internal:"
+        state: present
+
     - name: Whitelisting admin user for Ente CLI access in museum.yaml
       ansible.builtin.lineinfile:
         path: "{{ container_default_user_home_path }}/ente-source-code/server/config/museum.yaml"
-        line: "\n# Whitelist default admin user\ninternal:\n    admin: {{ admin_user_id.stdout }}"
+        line: "    admin: {{ admin_user_id.stdout }}"
+        insertafter: "^internal:$"
+        state: present
 
-    - name: Restart Ente containers
+    - name: Disabling registration in museum.yaml
+      ansible.builtin.lineinfile:
+        path: "{{ container_default_user_home_path }}/ente-source-code/server/config/museum.yaml"
+        line: "    disable-registration: true"
+        insertafter: "^internal:$"
+        state: present
+
+    - name: Restarting Ente containers
       ansible.builtin.shell: |
         docker compose -f ./compose-custom.yml down && \
         docker compose -f ./compose-custom.yml up -d
