@@ -475,11 +475,13 @@ install-container() {
     if ! ansible-playbook \
             -i "./ansible/inventories/proxmox-inventory.ini" \
             -i "./ansible/inventories/nas-inventory.ini" \
+            -i "./ansible/inventories/nginx-inventory.ini" \
             -i "./ansible/inventories/containers/$container_name-inventory.ini" \
             -e "@./ansible/variables/source-code-variables.yml" \
             -e "@./ansible/variables/proxmox-infrastructure.yml" \
             -e "@./ansible/variables/nas-infrastructure.yml" \
             -e "@./ansible/variables/public-domain.yml" \
+            -e "@./ansible/variables/containers/nginx-variables.yml" \
             -e "@./ansible/variables/containers/$container_name-variables.yml" \
             ansible/playbooks/containers/${container_name}-setup.yml; then
         echo -e "$FINAL_MESSAGE_ERROR"

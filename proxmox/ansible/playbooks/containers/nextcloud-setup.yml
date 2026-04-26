@@ -1,177 +1,177 @@
-# - name: Generate credentials for Ente container
-#   hosts: localhost
-#   gather_facts: false
-#   tasks:
-#     - name: Generating username suffix for MinIO
-#       ansible.builtin.shell: |
-#         head -c 6 /dev/urandom | base64 | tr -d '\n'
-#       register: username_suffix
-#       changed_when: false
+- name: Generate credentials for S3 storage
+  hosts: localhost
+  gather_facts: false
+  tasks:
+    - name: Generating S3 storage key
+      ansible.builtin.shell: |
+        head -c 6 /dev/urandom | base64 | tr -d '\n'
+      register: s3_key
+      changed_when: false
 
-#     - name: Generating new Password for MinIO
-#       ansible.builtin.shell: |
-#         head -c 21 /dev/urandom | base64 | tr -d '\n'
-#       register: minio_password
-#       changed_when: false
+    - name: Generating S3 storage secret
+      ansible.builtin.shell: |
+        head -c 21 /dev/urandom | base64 | tr -d '\n'
+      register: s3_secret
+      changed_when: false
 
-#     - name: Setting generated credentials as facts for use in other plays
-#       ansible.builtin.set_fact:
-#         cacheable: true
-#         ente_username_suffix: "{{ username_suffix.stdout }}"
-#         ente_minio_password: "{{ minio_password.stdout }}"
+    - name: Setting generated credentials as facts for use in other plays
+      ansible.builtin.set_fact:
+        cacheable: true
+        s3_key: "{{ s3_key.stdout }}"
+        s3_secret: "{{ s3_secret.stdout }}"
 
-#     # Output generated MinIO credentials for debugging purposes
-#     - name: Displaying generated MinIO credentials
-#       ansible.builtin.debug:
-#         msg: |
-#           Generated MinIO Username: {{ ente_minio_username }}-{{ ente_username_suffix }}
-#           Generated MinIO Password: {{ ente_minio_password }}
+    # Output generated S3 storage credentials for debugging purposes
+    - name: Displaying generated S3 storage credentials
+      ansible.builtin.debug:
+        msg: |
+          Generated S3 Storage Key: {{ s3_key }}
+          Generated S3 Storage Secret: {{ s3_secret }}
 
-# - name: Create storage for Ente container {{ container_id }}
-#   hosts: nas
-#   tasks:
-#     - name: Retrieving MinIO credentials from credentials generation play
-#       ansible.builtin.set_fact:
-#         ente_username_suffix: "{{ hostvars['localhost']['ente_username_suffix'] }}"
-#         ente_minio_password: "{{ hostvars['localhost']['ente_minio_password'] }}"
+- name: Create storage for {{ container_name }} container {{ container_id }}
+  hosts: nas
+  tasks:
+    - name: Retrieving S3 credentials from credentials generation play
+      ansible.builtin.set_fact:
+        s3_key: "{{ hostvars['localhost']['s3_key'] }}"
+        s3_secret: "{{ hostvars['localhost']['s3_secret'] }}"
 
-#     # Deploy S3 storage for Ente container using TrueNAS SCALE API
-#     - name: Checking if S3 storage dataset {{ ente_s3_storage_name }} already exists
-#       ansible.builtin.command:
-#         cmd: |
-#           midclt -K "{{ nas_app_manager_api_key }}" call pool.dataset.query '[["name","=","{{ nas_default_pool }}/{{ ente_s3_storage_name }}"]]'
-#       register: dataset_check
-#       ignore_errors: true
-#       changed_when: false
+    # Deploy S3 storage for Nextcloud container using TrueNAS SCALE API
+    - name: Checking if S3 storage dataset {{ nextcloud_s3_storage_name }} already exists
+      ansible.builtin.command:
+        cmd: |
+          midclt -K "{{ nas_app_manager_api_key }}" call pool.dataset.query '[["name","=","{{ nas_default_pool }}/{{ nextcloud_s3_storage_name }}"]]'
+      register: dataset_check
+      ignore_errors: true
+      changed_when: false
 
-#     - name: Setting ente_storage_exists variable based on query results
-#       ansible.builtin.set_fact:
-#         ente_storage_exists: "{{ (dataset_check.stdout | from_json | length) > 0 }}"
+    - name: Setting nextcloud_storage_exists variable based on query results
+      ansible.builtin.set_fact:
+        nextcloud_storage_exists: "{{ (dataset_check.stdout | from_json | length) > 0 }}"
 
-#     - name: Creating S3 storage for Ente container {{ container_id }}
-#       ansible.builtin.command:
-#         cmd: |
-#           midclt -K "{{ nas_app_manager_api_key }}" call pool.dataset.create '
-#           {
-#             "name": "{{ nas_default_pool }}/{{ ente_s3_storage_name }}",
-#             "type": "FILESYSTEM",
-#             "create_ancestors": true,
-#             "share_type": "APPS"
-#           }'
-#       when: not ente_storage_exists
+    - name: Creating S3 storage for {{ container_name }} container {{ container_id }}
+      ansible.builtin.command:
+        cmd: |
+          midclt -K "{{ nas_app_manager_api_key }}" call pool.dataset.create '
+          {
+            "name": "{{ nas_default_pool }}/{{ nextcloud_s3_storage_name }}",
+            "type": "FILESYSTEM",
+            "create_ancestors": true,
+            "share_type": "APPS"
+          }'
+      when: not nextcloud_storage_exists
 
-#     # Determine if S3 storage manager for Ente container using TrueNAS SCALE API already exists
-#     - name: Checking if S3 storage manager for Ente dataset {{ ente_s3_storage_name }} already exists
-#       ansible.builtin.command:
-#         cmd: |
-#           midclt -K "{{ nas_app_manager_api_key }}" call app.query '[["name","=","{{ ente_s3_storage_name }}"]]'
-#       register: app_check
-#       ignore_errors: true
-#       changed_when: false
+    # Determine if S3 storage manager for Nextcloud container using TrueNAS SCALE API already exists
+    - name: Checking if S3 storage manager for Nextcloud dataset {{ nextcloud_s3_storage_name }} already exists
+      ansible.builtin.command:
+        cmd: |
+          midclt -K "{{ nas_app_manager_api_key }}" call app.query '[["name","=","{{ nextcloud_s3_storage_name }}"]]'
+      register: app_check
+      ignore_errors: true
+      changed_when: false
 
-#     - name: Setting ente_app_exists variable based on query results
-#       ansible.builtin.set_fact:
-#         ente_app_exists: "{{ (app_check.stdout | from_json | length) > 0 }}"
+    - name: Setting nextcloud_app_exists variable based on query results
+      ansible.builtin.set_fact:
+        nextcloud_app_exists: "{{ (app_check.stdout | from_json | length) > 0 }}"
 
-#     # Create S3 storage manager for Ente dataset using TrueNAS SCALE API if it doesn't already exist
-#     - name: "Creating S3 storage manager for Ente dataset {{ ente_s3_storage_name }}"
-#       ansible.builtin.command:
-#         cmd: |
-#           midclt -K "{{ nas_app_manager_api_key }}" call app.create '
-#           {
-#             "custom_app": false,
-#             "catalog_app": "rustfs",
-#             "app_name": "{{ ente_s3_storage_name }}",
-#             "train": "community",
-#             "version": "latest",
-#             "values": {
-#               "rustfs": {
-#                 "access_key": "{{ ente_minio_username }}-{{ ente_username_suffix }}",
-#                 "secret_key": "{{ ente_minio_password }}"
-#               },
-#               "resources": {
-#                 "limits": {
-#                   "cpus": 2,
-#                   "memory": 4096
-#                 }
-#               },
-#               "network": {
-#                 "api_port": {
-#                   "bind_mode": "published",
-#                   "host_ips": [
-#                     "0.0.0.0"
-#                   ],
-#                   "port_number": 3200
-#                 },
-#                 "certificate_id": null,
-#                 "host_network": false,
-#                 "networks": [],
-#                 "web_port": {
-#                   "bind_mode": "published",
-#                   "host_ips": [
-#                     "0.0.0.0"
-#                   ],
-#                   "port_number": 3201
-#                 }
-#               },
-#               "storage": {
-#                 "additional_storage": [],
-#                 "data_disks": [
-#                 {
-#                   "host_path_config": {
-#                     "acl_enable": false,
-#                     "path": "/mnt/{{ nas_default_pool }}/{{ ente_s3_storage_name }}"
-#                   },
-#                   "type": "host_path"
-#                 }]
-#               }
-#             }
-#           }'
-#       when: not ente_app_exists
+    # Create S3 storage manager for Nextcloud dataset using TrueNAS SCALE API if it doesn't already exist
+    - name: "Creating S3 storage manager for Nextcloud dataset {{ nextcloud_s3_storage_name }}"
+      ansible.builtin.command:
+        cmd: |
+          midclt -K "{{ nas_app_manager_api_key }}" call app.create '
+          {
+            "custom_app": false,
+            "catalog_app": "rustfs",
+            "app_name": "{{ nextcloud_s3_storage_name }}",
+            "train": "community",
+            "version": "latest",
+            "values": {
+              "rustfs": {
+                "access_key": "{{ s3_key }}",
+                "secret_key": "{{ s3_secret }}"
+              },
+              "resources": {
+                "limits": {
+                  "cpus": 2,
+                  "memory": 4096
+                }
+              },
+              "network": {
+                "api_port": {
+                  "bind_mode": "published",
+                  "host_ips": [
+                    "0.0.0.0"
+                  ],
+                  "port_number": {{ nextcloud_s3_api_port }}
+                },
+                "certificate_id": null,
+                "host_network": false,
+                "networks": [],
+                "web_port": {
+                  "bind_mode": "published",
+                  "host_ips": [
+                    "0.0.0.0"
+                  ],
+                  "port_number": {{ nextcloud_s3_console_port }}
+                }
+              },
+              "storage": {
+                "additional_storage": [],
+                "data_disks": [
+                {
+                  "host_path_config": {
+                    "acl_enable": false,
+                    "path": "/mnt/{{ nas_default_pool }}/{{ nextcloud_s3_storage_name }}"
+                  },
+                  "type": "host_path"
+                }]
+              }
+            }
+          }'
+      when: not nextcloud_app_exists
 
-#     # Update S3 storage manager for Ente dataset with correct credentials if it already exists but credentials have changed
-#     - name: "Updating S3 storage manager for Ente dataset {{ ente_s3_storage_name }} with new credentials"
-#       ansible.builtin.command:
-#         cmd: |
-#           midclt -K "{{ nas_app_manager_api_key }}" call app.update {{ ente_s3_storage_name }} '
-#           {
-#             "values": {
-#               "rustfs": {
-#                 "access_key": "{{ ente_minio_username }}-{{ ente_username_suffix }}",
-#                 "secret_key": "{{ ente_minio_password }}"
-#               }
-#             }
-#           }'
-#       when: ente_app_exists
+    # Update S3 storage manager for Nextcloud dataset with correct credentials if it already exists but credentials have changed
+    - name: "Updating S3 storage manager for Nextcloud dataset {{ nextcloud_s3_storage_name }} with new credentials"
+      ansible.builtin.command:
+        cmd: |
+          midclt -K "{{ nas_app_manager_api_key }}" call app.update {{ nextcloud_s3_storage_name }} '
+          {
+            "values": {
+              "rustfs": {
+                "access_key": "{{ s3_key }}",
+                "secret_key": "{{ s3_secret }}"
+              }
+            }
+          }'
+      when: nextcloud_app_exists
 
-#     - name: Waiting for S3 API to be ready on port 3200
-#       ansible.builtin.wait_for:
-#         host: "{{ nas_server_ip }}"
-#         port: 3200
-#         delay: 5
-#         timeout: 60
-#         state: started
-#       when: not ente_app_exists
+    - name: Waiting for S3 API to be ready on port {{ nextcloud_s3_api_port }}
+      ansible.builtin.wait_for:
+        host: "{{ nas_server_ip }}"
+        port: "{{ nextcloud_s3_api_port }}"
+        delay: 5
+        timeout: 60
+        state: started
+      when: not nextcloud_app_exists
 
-#     - name: Creating S3 storage buckets for Ente container {{ container_id }}
-#       amazon.aws.s3_bucket:
-#         name: "{{ item }}"
-#         state: present
-#         endpoint_url: "http://{{ nas_server_ip }}:3200"
-#         access_key: "{{ ente_minio_username }}-{{ ente_username_suffix }}"
-#         secret_key: "{{ ente_minio_password }}"
-#       loop: "{{ ente_s3_storage_buckets }}"
-#       when: not ente_storage_exists or not ente_app_exists
+    - name: Creating S3 storage buckets for {{ container_name }} container {{ container_id }}
+      amazon.aws.s3_bucket:
+        name: "{{ item }}"
+        state: present
+        endpoint_url: "http://{{ nas_server_ip }}:{{ nextcloud_s3_console_port }}"
+        access_key: "{{ s3_key }}"
+        secret_key: "{{ s3_secret }}"
+      loop: "{{ nextcloud_s3_storage_buckets }}"
+      when: not nextcloud_storage_exists or not nextcloud_app_exists
 
 - name: Configure container {{ container_id }} - {{ container_name }}
   hosts: "{{ container_name }}"
   vars:
     ansible_user: root
   tasks:
-    # # - name: Retrieving MinIO credentials from credentials generation play
-    # #   ansible.builtin.set_fact:
-    # #     ente_username_suffix: "{{ hostvars['localhost']['ente_username_suffix'] }}"
-    # #     ente_minio_password: "{{ hostvars['localhost']['ente_minio_password'] }}"
+    - name: Retrieving S3 credentials from credentials generation play
+      ansible.builtin.set_fact:
+        s3_key: "{{ hostvars['localhost']['s3_key'] }}"
+        s3_secret: "{{ hostvars['localhost']['s3_secret'] }}"
 
     # Update apt, upgrade system and install dependencies
     - name: Adding Docker's official GPG key
@@ -195,8 +195,6 @@
         name:
           - ca-certificates
           - curl
-          # - git
-          # - golang-go
           - docker-ce
           - docker-ce-cli
           - containerd.io
@@ -217,13 +215,6 @@
         name: "{{ container_default_user }}"
         groups: docker
         append: yes
-
-# docker container stop $(docker ps -q)
-# docker container prune -f
-# docker volume prune --all -f
-# docker system prune --all -f
-
-# gents amplifier slush graveyard cursive plaything dish foster
 
     - name: Running the NextCloud container using Docker
       ansible.builtin.docker_container:
@@ -277,6 +268,95 @@
         name: nginx
         state: restarted
         enabled: true
+
+    - name: Wait for 10 seconds to ensure Nginx has restarted properly
+      ansible.builtin.pause:
+        seconds: 10
+
+    - name: Getting Nginx service status
+      ansible.builtin.shell: |
+        systemctl status nginx
+      register: nginx_status
+      changed_when: false
+
+    # Fail playbook if Nginx service is not active after restart
+    - name: Validating Nginx service is active after restart
+      ansible.builtin.fail:
+        msg: "Nginx service failed to start after configuration. Please check the service status and logs for more details."
+      when: "'active (running)' not in nginx_status.stdout"
+
+    - name: Indicating next steps to the user
+      ansible.builtin.debug:
+        msg: |
+          NextCloud AIO has been started.
+          You must now navigate to https://{{ proxmox_network_subnet }}.{{ container_id}}:8080 to setup NextCloud
+          Make sure to have a public domain pointing to your server's IP and a valid SSL certificate for that domain
+          Folow the steps and make note of the admin username and password at the end of the setup process, but don't login
+          Validate that you can get to the login screen after completing the setup, but do not login yet
+          Press Enter AFTER completing NextCloud setup to continue with the playbook and login when it's done
+
+    - name: Pausing playbook execution until user confirms NextCloud setup is complete
+      ansible.builtin.pause:
+        prompt: "Press Enter to continue with the playbook after completing NextCloud setup"
+
+- name: Configure container {{ container_id }} - {{ container_name }}
+  hosts: "{{ container_name }}"
+  vars:
+    ansible_user: root
+  tasks:
+    - name: Creating temporary config file with S3 block
+      ansible.builtin.copy:
+        content: |
+          'objectstore' => [
+            'class' => '\\OC\\Files\\ObjectStore\\S3',
+            'arguments' => [
+              'bucket' => '{{ nextcloud_s3_storage_buckets | first }}',
+              'hostname' => '{{ nas_server_ip }}',
+              'key' => '{{ s3_key }}',
+              'secret' => '{{ s3_secret }}',
+              'port' => {{ nextcloud_s3_api_port }},
+              'use_ssl' => false,
+              'use_path_style' => true,
+            ],
+          ],
+        dest: "{{ temp_dir }}/{{ container_name }}/nextcloud_s3_config.php"
+      delegate_to: localhost
+
+    - name: Copying NextCloud S3 configuration file to {{ container_id }} - {{ container_name }}
+      ansible.builtin.copy:
+        src: "{{ temp_dir }}/{{ container_name }}/nextcloud_s3_config.php"
+        dest: "/tmp/nextcloud_s3_config.php"
+        owner: "{{ container_default_user }}"
+        group: "{{ container_default_user_group }}"
+        mode: '0600'
+
+    - name: Copying S3 config file into docker container
+      ansible.builtin.shell: |
+        docker cp /tmp/nextcloud_s3_config.php nextcloud-aio-nextcloud:/tmp/nextcloud_s3_config.php
+      changed_when: true
+
+    - name: Backing up original NextCloud config.php file
+      ansible.builtin.shell: |
+        docker exec nextcloud-aio-nextcloud bash -c 'cp /var/www/html/config/config.php /var/www/html/config/config.php.{{ ansible_date_time.iso8601 }}.bak'
+      changed_when: true
+
+    - name: Injecting S3 configuration into config.php inside docker volume
+      ansible.builtin.shell: |
+        docker exec nextcloud-aio-nextcloud bash -c '
+          config_file="/var/www/html/config/config.php"
+          # Remove the closing );
+          sed -i "/^);$/d" "$config_file"
+          # Add the S3 config block with indentation
+          cat /tmp/nextcloud_s3_config.php | sed "s/^/  /" >> "$config_file"
+          # Add back the closing );
+          echo ");" >> "$config_file"
+        '
+      changed_when: true
+
+    - name: Restarting Docker containers to apply new configuration
+      ansible.builtin.shell: |
+        docker restart $(docker ps -q)
+      changed_when: true
 
 - name: Start/Stop container {{ container_id }} - {{ container_name }} as per settings
   hosts: proxmox

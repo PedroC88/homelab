@@ -23,3 +23,8 @@ container_default_user: "nextcloud"
 container_default_user_home_path: "/var/lib/nextcloud"
 nextcloud_docker_image: "ghcr.io/nextcloud-releases/all-in-one:latest"
 nextcloud_APACHE_PORT: "11300"
+nextcloud_s3_storage_name: "nextcloud-s3-storage"
+nextcloud_s3_console_port: "11301"
+nextcloud_s3_api_port: "11302"
+nextcloud_s3_storage_buckets:
+  - nc-primary # The first entry must be the primary bucket used for Nextcloud's default storage
