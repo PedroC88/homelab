@@ -6,8 +6,8 @@ server {
     http2 on;
     server_name {{ service_name }}.{{ public_domain_name }};
 
-    ssl_certificate     {{ container_default_user_home_path }}/nginx.crt;
-    ssl_certificate_key {{ container_default_user_home_path }}/nginx.key;
+    ssl_certificate     /var/lib/nginx/ssl_certificates/{{ service_name }}.crt;
+    ssl_certificate_key /var/lib/nginx/ssl_certificates/{{ service_name }}.key;
 
     ssl_protocols TLSv1.2 TLSv1.3;
     ssl_ciphers HIGH:!aNULL:!MD5;
@@ -24,7 +24,7 @@ server {
     # Reverse proxy
     ########################################
     location / {
-        proxy_pass http://{{ proxmox_network_subnet }}.{{ service_id }}:{{ service_port }};
+        proxy_pass http://{{ proxmox_network_subnet }}.{{ container_id }}:{{ service_port }};
 
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;

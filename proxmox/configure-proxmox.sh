@@ -16,7 +16,7 @@ ifInstallAnsible=$(grep -E '^installAnsible: yes' "$deploymentSettings")
 ifUpdateProxmoxDataCenterSettings=$(grep -E '^updateProxmoxDataCenterSettings: yes' "$deploymentSettings")
 ifDeployTrueNasVM=$(grep -E '^deployTrueNasVM: yes' "$deploymentSettings")
 ifEnableProxmoxHardwareMonitoring=$(grep -E '^enableProxmoxHardwareMonitoring: yes' "$deploymentSettings")
-ifEnableNginxProxy=$(grep -E '^enableNginxProxy: yes' "$deploymentSettings")
+ifDeployNginxProxy=$(grep -E '^deployNginxProxy: yes' "$deploymentSettings")
 ifDeployOpenVpnVM=$(grep -E '^deployOpenVpnVM: yes' "$deploymentSettings")
 ifDeployGetHomepageContainer=$(grep -E '^deployGetHomepageContainer: yes' "$deploymentSettings")
 ifDeployHassVM=$(grep -E '^deployHassVM: yes' "$deploymentSettings")
@@ -26,6 +26,7 @@ ifDeployTorrentsContainer=$(grep -E '^deployTorrentsContainer: yes' "$deployment
 ifDeployEnteContainer=$(grep -E '^deployEnteContainer: yes' "$deploymentSettings")
 ifDeployEntePostInstallSetup=$(grep -E '^deployEntePostInstallSetup: yes' "$deploymentSettings")
 ifDeployOpenRGBContainer=$(grep -E '^deployOpenRGBContainer: yes' "$deploymentSettings")
+ifDeployNextCloudContainer=$(grep -E '^deployNextCloudContainer: yes' "$deploymentSettings")
 ifDeployProxmoxBackupServer=$(grep -E '^deployProxmoxBackupServer: yes' "$deploymentSettings")
 
 if [[ ! -z $ifUpdateSystem ]]; then
@@ -173,7 +174,7 @@ elif [[ ! $ifSkipSilently ]]; then
 fi
 
 # Deploy the Nginx Proxy container using Ansible
-if [[ ! -z $ifEnableNginxProxy ]]; then
+if [[ ! -z $ifDeployNginxProxy ]]; then
     install-container "nginx" || exit 1
 elif [[ ! $ifSkipSilently ]]; then
     echo -e "${YELLOW}Skipping Nginx Proxy container deployment.${NC}"
@@ -297,6 +298,13 @@ if [[ ! -z $ifDeployOpenRGBContainer ]]; then
     install-container "openrgb" || exit 1
 elif [[ ! $ifSkipSilently ]]; then
     echo -e "${YELLOW}Skipping OpenRGB container deployment.${NC}"
+fi
+
+# Deploy the NextCloud container using Ansible
+if [[ ! -z $ifDeployNextCloudContainer ]]; then
+    install-container "nextcloud" || exit 1
+elif [[ ! $ifSkipSilently ]]; then
+    echo -e "${YELLOW}Skipping NextCloud container deployment.${NC}"
 fi
 
 # It's recommended to deploy the Proxmox Backup Server container last, so that all other containers are included in the backup plan.

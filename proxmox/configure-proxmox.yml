@@ -6,7 +6,7 @@ installAnsible: no
 updateProxmoxDataCenterSettings: no
 deployTrueNasVM: no
 enableProxmoxHardwareMonitoring: no
-enableNginxProxy: no
+deployNginxProxy: no
 deployOpenVpnVM: no
 deployGetHomepageContainer: no
 deployHassVM: no
@@ -16,6 +16,7 @@ deployTorrentsContainer: no
 deployEnteContainer: no
 deployEntePostInstallSetup: no
 deployOpenRGBContainer: no
+deployNextCloudContainer: no
 #It's recommended to deploy the Proxmox Backup Server container last, so that all other containers are included in the backup plan.
 #But the order in this file does not matter, as the playbook will deploy the containers in the correct order.
 deployProxmoxBackupServer: no

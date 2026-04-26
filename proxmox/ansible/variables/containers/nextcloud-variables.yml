@@ -1,0 +1,30 @@
+# Ente Container Configuration
+# This file contains the configuration for an Ente Photo Server container in Proxmox.
+
+# Ente Container Details
+container_type: "lxc"
+container_id: 113
+container_name: "nextcloud"
+container_hostname: "nextcloud.local"
+container_description: "NextCloud container"
+container_memory: 8192 # 8GB RAM
+container_cores: 4
+container_unprivileged: true
+container_nesting: true
+container_onboot: true
+container_start: true
+container_storage: "m2-thin-pool"
+container_storage_size: 32
+container_template: "debian-13-standard_13.1-2_amd64.tar.zst"
+
+# Container-Specific Configuration
+container_default_user_group: "nextcloud"
+container_default_user: "nextcloud"
+container_default_user_home_path: "/var/lib/nextcloud"
+nextcloud_docker_image: "ghcr.io/nextcloud-releases/all-in-one:latest"
+nextcloud_APACHE_PORT: "11300"
+nextcloud_s3_storage_name: "nextcloud-s3-storage"
+nextcloud_s3_console_port: "11301"
+nextcloud_s3_api_port: "11302"
+nextcloud_s3_storage_buckets:
+  - nc-primary # The first entry must be the primary bucket used for Nextcloud's default storage

@@ -65,27 +65,28 @@
         mode: '0660'
       register: nginx_sites_directory
 
-    # Right now I only have one site, but to add more services in the future, these vars and the service name on the next task should be an array on the variables file
-    - name: Creating the Nginx config file from j2 template
-      vars:
-        service_id: 115
-        service_name: "ente"
-        service_port: 2283
-      ansible.builtin.template:
-        src: "{{ variable_templates_dir }}/nginx-sites-ente.conf.j2"
-        dest: "{{ nginx_sites_directory.path }}/ente.conf"
-        owner: "{{ container_default_user }}"
-        group: "{{ container_default_user_group }}"
-        mode: '0660'
+    # # See nextcloud-setup.yml on how to implement this on the Ente setup yaml
+    # # Then remove these sections
+    # - name: Creating the Nginx config file from j2 template
+    #   vars:
+    #     service_id: 115
+    #     service_name: "ente"
+    #     service_port: 2283
+    #   ansible.builtin.template:
+    #     src: "{{ variable_templates_dir }}/nginx-sites-ente.conf.j2"
+    #     dest: "{{ nginx_sites_directory.path }}/ente.conf"
+    #     owner: "{{ container_default_user }}"
+    #     group: "{{ container_default_user_group }}"
+    #     mode: '0660'
 
-    - name: Enabling the Nginx site configuration
-      ansible.builtin.file:
-        src: "{{ nginx_sites_directory.path }}/ente.conf"
-        dest: "{{ nginx_config_directory }}/ente.conf"
-        state: link
-        owner: "{{ container_default_user }}"
-        group: "{{ container_default_user_group }}"
-        mode: '0660'
+    # - name: Enabling the Nginx site configuration
+    #   ansible.builtin.file:
+    #     src: "{{ nginx_sites_directory.path }}/ente.conf"
+    #     dest: "{{ nginx_config_directory }}/ente.conf"
+    #     state: link
+    #     owner: "{{ container_default_user }}"
+    #     group: "{{ container_default_user_group }}"
+    #     mode: '0660'
 
     - name: Backing up default Nginx config file
       ansible.builtin.copy:
@@ -198,16 +199,16 @@
   hosts: proxmox
   become: yes
   tasks:
-    - name: "Stop container when requested"
+    - name: "Stopping container when requested"
       ansible.builtin.shell:
         cmd: pct stop {{ container_id }}
       when: not (container_start | default(false))
 
-    - name: "Get container status"
+    - name: "Getting container status"
       ansible.builtin.command:
         cmd: pct status {{ container_id }}
       register: container_status
 
-    - name: "Display container status"
+    - name: "Displaying container status"
       debug:
         msg: "Container {{ container_id }} status: {{ container_status.stdout }}"

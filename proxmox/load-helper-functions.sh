@@ -408,6 +408,22 @@ install-container() {
     container_ssl_certs_path=$(grep -oP 'container_default_user_home_path: "\K[^"]*' "$container_variables_path")
     install_root_ca=$(grep -oP 'container_default_install_root_ca: \K(true|false)' "$container_variables_path")
 
+    # Create Shared Inventories
+    mkdir -p "$ansible_inventories_relative_path"
+    chmod 770 "$ansible_inventories_relative_path"
+
+    shared_containers=("nginx")
+    for shared_container in "${shared_containers[@]}"; do
+        if ! ansible-playbook \
+                -e "@./ansible/variables/source-code-variables.yml" \
+                -e "@./ansible/variables/proxmox-infrastructure.yml" \
+                -e "@./ansible/variables/containers/$shared_container-variables.yml" \
+                ansible/playbooks/containers/configure-inventories.yml; then
+            echo -e "$FINAL_MESSAGE_ERROR"
+            exit 1
+        fi
+    done
+
     # Deploy the container using Terraform
     echo "Deploying $container_type $container_description using Ansible..."
     if ! ansible-playbook \
@@ -459,11 +475,13 @@ install-container() {
     if ! ansible-playbook \
             -i "./ansible/inventories/proxmox-inventory.ini" \
             -i "./ansible/inventories/nas-inventory.ini" \
+            -i "./ansible/inventories/nginx-inventory.ini" \
             -i "./ansible/inventories/containers/$container_name-inventory.ini" \
             -e "@./ansible/variables/source-code-variables.yml" \
             -e "@./ansible/variables/proxmox-infrastructure.yml" \
             -e "@./ansible/variables/nas-infrastructure.yml" \
             -e "@./ansible/variables/public-domain.yml" \
+            -e "@./ansible/variables/containers/nginx-variables.yml" \
             -e "@./ansible/variables/containers/$container_name-variables.yml" \
             ansible/playbooks/containers/${container_name}-setup.yml; then
         echo -e "$FINAL_MESSAGE_ERROR"
