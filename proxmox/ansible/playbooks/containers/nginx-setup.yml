@@ -198,16 +198,16 @@
   hosts: proxmox
   become: yes
   tasks:
-    - name: "Stop container when requested"
+    - name: "Stopping container when requested"
       ansible.builtin.shell:
         cmd: pct stop {{ container_id }}
       when: not (container_start | default(false))
 
-    - name: "Get container status"
+    - name: "Getting container status"
       ansible.builtin.command:
         cmd: pct status {{ container_id }}
       register: container_status
 
-    - name: "Display container status"
+    - name: "Displaying container status"
       debug:
         msg: "Container {{ container_id }} status: {{ container_status.stdout }}"
