@@ -1,0 +1,8 @@
+- name: Generate SSH key pair
+  hosts: localhost
+  tasks:
+    - name: "Generate container inventory file"
+      template:
+        src: "{{ variable_templates_dir }}/ansible-inventory.ini.j2"
+        dest: "{{ ansible_inventories_dir }}/{{ container_name }}-inventory.ini"
+        backup: no
