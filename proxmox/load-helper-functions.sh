@@ -316,7 +316,7 @@ validate-paths() {
     fi
 }
 
-install-vm() {
+deploy-vm() {
     vmName=$1
     if [[ -z "$vmName" ]]; then
         echo -e "${RED}VM name is required.${NC}"
@@ -373,9 +373,9 @@ configure-vm() {
     vm_id=$(grep -oP 'vm_id: \K\d+' "$vm_variables_path")
     vm_root_user=$(grep -oP 'vm_root_user: "\K[^"]*' "$vm_variables_path")
 
-    # THIS ISN'T NEEDED FOR qcow2 IMAGES WITH CLOUD-INIT SUPPORT
+    # THIS ISN'T NEEDED FOR qcow2 IMAGES WITH CLOUD-INIT SUPPORT (LIKE MAILCOW)
     # BUT I HAVEN'T REMOVED IT BECAUSE IT's NEEDED FOR THE MANUALLY-INSTALLED VMS
-    # Install the SSH keys generated for the VM during the installation step
+    # Install the SSH keys generated for the VM during the deployment step
     # ssh-copy-id -i "${SSH_KEYS_PATH}/${vmName}_id_ed25519.pub" -o StrictHostKeyChecking=no "$vm_root_user@${PROXMOX_NETWORK_SUBNET}.$vm_id"
 
     #Generate a self-signed SSL certificate for the VM
@@ -394,7 +394,7 @@ configure-vm() {
     fi
 }
 
-install-container() {
+deploy-container() {
     containerName=$1
     if [[ -z "$containerName" ]]; then
         echo -e "${RED}Container name is required.${NC}"

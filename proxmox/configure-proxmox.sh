@@ -27,6 +27,7 @@ ifDeployEnteContainer=$(grep -E '^deployEnteContainer: yes' "$deploymentSettings
 ifDeployEntePostInstallSetup=$(grep -E '^deployEntePostInstallSetup: yes' "$deploymentSettings")
 ifDeployOpenRGBContainer=$(grep -E '^deployOpenRGBContainer: yes' "$deploymentSettings")
 ifDeployNextCloudContainer=$(grep -E '^deployNextCloudContainer: yes' "$deploymentSettings")
+ifDeployMailcowVM=$(grep -E '^deployMailcowVM: yes' "$deploymentSettings")
 ifDeployProxmoxBackupServer=$(grep -E '^deployProxmoxBackupServer: yes' "$deploymentSettings")
 
 if [[ ! -z $ifUpdateSystem ]]; then
@@ -124,7 +125,7 @@ fi
 
 # Deploy the TrueNAS Virtual Machine using Ansible
 if [[ ! -z $ifDeployTrueNasVM ]]; then
-    install-vm "trueNAS" || exit 1
+    deploy-vm "trueNAS" || exit 1
 
     if ! ansible-playbook \
             -i "./ansible/inventories/proxmox-inventory.ini" \
@@ -168,28 +169,28 @@ if [[ ! -z $ifEnableProxmoxHardwareMonitoring ]]; then
         exit 1
     fi
 
-    install-container "monitor" || exit 1
+    deploy-container "monitor" || exit 1
 elif [[ ! $ifSkipSilently ]]; then
     echo -e "${YELLOW}Skipping Monitor container deployment.${NC}"
 fi
 
 # Deploy the Nginx Proxy container using Ansible
 if [[ ! -z $ifDeployNginxProxy ]]; then
-    install-container "nginx" || exit 1
+    deploy-container "nginx" || exit 1
 elif [[ ! $ifSkipSilently ]]; then
     echo -e "${YELLOW}Skipping Nginx Proxy container deployment.${NC}"
 fi
 
 # Deploy the OpenVPN VM using Ansible
 if [[ ! -z $ifDeployOpenVpnVM ]]; then
-    install-vm "openVPN" || exit 1
+    deploy-vm "openVPN" || exit 1
 elif [[ ! $ifSkipSilently ]]; then
     echo -e "${YELLOW}Skipping OpenVPN Virtual Machine deployment.${NC}"
 fi
 
 # Deploy the GetHomepage container using Ansible
 if [[ ! -z $ifDeployGetHomepageContainer ]]; then
-    install-container "gethomepage" || exit 1
+    deploy-container "gethomepage" || exit 1
 elif [[ ! $ifSkipSilently ]]; then
     echo -e "${YELLOW}Skipping GetHomepage container deployment.${NC}"
 fi
@@ -235,7 +236,7 @@ fi
 
 # Deploy the Plex container using Ansible
 if [[ ! -z $ifDeployPlexContainer ]]; then
-    echo -e "${RED}The Plex container deployment section has been temporarily disabled because it needs to implement the install-container function${NC}"
+    echo -e "${RED}The Plex container deployment section has been temporarily disabled because it needs to implement the deploy-container function${NC}"
 
     # echo "Deploying Plex container using Ansible..."
 
@@ -268,14 +269,14 @@ fi
 
 # Deploy the Torrents container using Ansible
 if [[ ! -z $ifDeployTorrentsContainer ]]; then
-    install-container "torrents" || exit 1
+    deploy-container "torrents" || exit 1
 elif [[ ! $ifSkipSilently ]]; then
     echo -e "${YELLOW}Skipping Torrents container deployment.${NC}"
 fi
 
 # Deploy the Ente container using Ansible
 if [[ ! -z $ifDeployEnteContainer ]]; then
-    install-container "ente" || exit 1
+    deploy-container "ente" || exit 1
 elif [[ ! $ifSkipSilently ]]; then
     echo -e "${YELLOW}Skipping Ente container deployment.${NC}"
 fi
@@ -295,22 +296,29 @@ fi
 
 # Deploy the OpenRGB container using Ansible
 if [[ ! -z $ifDeployOpenRGBContainer ]]; then
-    install-container "openrgb" || exit 1
+    deploy-container "openrgb" || exit 1
 elif [[ ! $ifSkipSilently ]]; then
     echo -e "${YELLOW}Skipping OpenRGB container deployment.${NC}"
 fi
 
 # Deploy the NextCloud container using Ansible
 if [[ ! -z $ifDeployNextCloudContainer ]]; then
-    install-container "nextcloud" || exit 1
+    deploy-container "nextcloud" || exit 1
 elif [[ ! $ifSkipSilently ]]; then
     echo -e "${YELLOW}Skipping NextCloud container deployment.${NC}"
+fi
+
+# Deploy the Mailcow VM using Ansible
+if [[ ! -z $ifDeployMailcowVM ]]; then
+    deploy-vm "mailcow" || exit 1
+elif [[ ! $ifSkipSilently ]]; then
+    echo -e "${YELLOW}Skipping Mailcow Virtual Machine deployment.${NC}"
 fi
 
 # It's recommended to deploy the Proxmox Backup Server container last, so that all other containers are included in the backup plan.
 # Deploy the Proxmox Backup Server container using Ansible
 if [[ ! -z $ifDeployProxmoxBackupServer ]]; then
-    install-container "pbs" || exit 1
+    deploy-container "pbs" || exit 1
 elif [[ ! $ifSkipSilently ]]; then
     echo -e "${YELLOW}Skipping Proxmox Backup Server container deployment.${NC}"
 fi
