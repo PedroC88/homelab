@@ -1,16 +1,16 @@
 - name: Download and install the latest version of a Proxmox virtual machine using Terraform
   hosts: proxmox
   gather_facts: true
-
   tasks:
-    - name: Download file from URL
+    # Downloading and preparing the VM disk image
+    - name: Downloading {{ vm_disk_0_url }} to {{ temp_dir }}
       ansible.builtin.get_url:
         url: "{{ vm_disk_0_url }}"
         dest: "{{ temp_dir }}/{{ vm_disk_0_url | basename }}"
         mode: '0700'  # Only octal notation is supported, 0700 = u+rwx;g=;o=
       delegate_to: localhost
 
-    - name: "Uncompress VM disk image (.xz)"
+    - name: Uncompressing VM disk image (.xz)
       ansible.builtin.command:
         cmd: "xz -d -k {{ temp_dir }}/{{ vm_disk_0_url | basename }}"
       delegate_to: localhost
@@ -18,48 +18,50 @@
         creates: "{{ temp_dir }}/{{ vm_disk_0_url | basename | regex_replace('\\.xz$', '') }}"
       register: uncompress_result
 
-    - name: "Set vm_disk_0_image_name variable"
+    - name: Setting vm_disk_0_image_name variable
       set_fact:
         vm_disk_0_image_name: "{{ vm_disk_0_url | basename | regex_replace('\\.xz$', '') }}"
 
-    - name: "Set vm_disk_0_img_path variable"
+    - name: Setting vm_disk_0_img_path variable
       set_fact:
         vm_disk_0_img_path: "{{ temp_dir }}/{{ vm_disk_0_image_name }}"
 
-    - name: Create Variables Directory
+    # Creating the Terraform variables files for the VM
+    - name: Creating directory {{ terraform_templates_vms_dir }}/variables if it doesn't exist
       ansible.builtin.file:
         path: "{{ terraform_templates_vms_dir }}/variables"
         state: directory
         mode: '0755'
       delegate_to: localhost
 
-    - name: "Generate infrastructure terraform .tfvars file"
+    - name: Generating infrastructure terraform .tfvars file
       template:
         src: "{{ variable_templates_dir }}/proxmox-infrastructure.tfvars.j2"
         dest: "{{ terraform_templates_vms_dir }}/variables/proxmox-infrastructure-variables.tfvars"
         backup: no
       delegate_to: localhost
 
-    - name: "Generate VM-specific terraform .tfvars file"
+    - name: Generating VM-specific terraform .tfvars file
       template:
         src: "{{ variable_templates_dir }}/virtual-machine-config.tfvars.j2"
         dest: "{{ terraform_templates_vms_dir }}/variables/vm-{{ vm_type }}-variables.tfvars"
         backup: no
       delegate_to: localhost
 
-    - name: "Initialize Terraform in {{ terraform_templates_vms_dir }}/{{ vm_type }}"
+    # Running Terraform to create the VM
+    - name: Initializing Terraform in {{ terraform_templates_vms_dir }}/{{ vm_type }}
       command: terraform init
       args:
         chdir: "{{ terraform_templates_vms_dir }}/{{ vm_type }}"
       delegate_to: localhost
 
-    - name: "Validate Terraform configuration"
+    - name: Validating Terraform configuration
       command: terraform validate
       args:
         chdir: "{{ terraform_templates_vms_dir }}/{{ vm_type }}"
       delegate_to: localhost
 
-    - name: "Create Terraform plan for VM resources only"
+    - name: "Creating Terraform plan for VM {{ vm_id }}: {{ vm_type }}"
       command: >
         terraform plan
         -var-file="{{ terraform_templates_vms_dir }}/variables/proxmox-infrastructure-variables.tfvars"
@@ -71,7 +73,7 @@
         chdir: "{{ terraform_templates_vms_dir }}/{{ vm_type }}"
       delegate_to: localhost
 
-    - name: "Apply Terraform configuration to create VM only"
+    - name: "Deploying VM {{ vm_id }}: {{ vm_type }}"
       command: >
         terraform apply
         -var-file="{{ terraform_templates_vms_dir }}/variables/proxmox-infrastructure-variables.tfvars"
@@ -84,26 +86,39 @@
       delegate_to: localhost
       register: terraform_result
 
-    - name: "Show Terraform apply result"
-      debug:
-        var: terraform_result
+    - name: Showing Terraform apply result
+      ansible.builtin.debug:
+        msg: |
+          {{ terraform_result }}
 
-    - name: "Verify VM disk configuration"
+    # Starting the VM and verifying its status
+    - name: Getting VM configuration
       ansible.builtin.command: "qm config {{ vm_id }}"
       register: vm_config_result
 
-    - name: "Display VM configuration"
-      debug:
-        var: vm_config_result.stdout_lines
+    - name: Displaying VM configuration
+      ansible.builtin.debug:
+        msg: |
+          {{ vm_config_result.stdout_lines }}
 
-    - name: "Verify VM is running"
-      pause:
-        seconds: 10
+    - name: "Waiting for VM {{ vm_id }}: {{ vm_type }} to start"
+      ansible.builtin.pause:
+        seconds: 5
 
-    - name: "Check VM status"
+    - name: Getting VM status
       command: "qm status {{ vm_id }}"
       register: vm_status
 
-    - name: "Display VM status"
-      debug:
-        var: "VM {{ vm_id }} status: {{ vm_status.stdout }}"
+    - name: Displaying VM status
+      ansible.builtin.debug:
+        msg: "VM {{ vm_id }}: {{ vm_type }} status: {{ vm_status.stdout }}"
+
+    - name: Failing if VM started successfully but was expected to remain stopped
+      ansible.builtin.fail:
+        msg: "VM {{ vm_id }}: {{ vm_type }} was wrongfully started"
+      when: "'running' in vm_status.stdout and not vm_start"
+
+    - name: Failing if VM did not start successfully and was expected to start
+      ansible.builtin.fail:
+        msg: "VM {{ vm_id }}: {{ vm_type }} failed to start"
+      when: "'running' not in vm_status.stdout and vm_start"

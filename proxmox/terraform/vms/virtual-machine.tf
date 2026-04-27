@@ -17,6 +17,7 @@ resource "proxmox_virtual_environment_vm" "vm" {
   name           = var.vm_hostname
   description    = var.vm_description
   bios           = var.vm_bios_type
+  machine        = var.vm_machine_type
   operating_system {
     type         = var.vm_os_type
   }
@@ -26,22 +27,14 @@ resource "proxmox_virtual_environment_vm" "vm" {
     cores        = var.vm_cores
   }
   memory {
-    dedicated    = var.vm_memory
-    floating     = var.vm_memory_minimum
+    dedicated    = var.vm_memory_total
+    floating     = var.vm_memory_floating
   }
   network_device {
     bridge       = "vmbr0"
     firewall     = true
     enabled      = true
     disconnected = false
-  }
-  initialization {
-    ip_config {
-      ipv4 {
-        address  = "${var.network_subnet}.${var.vm_id}/${var.network_netmask}"
-        gateway  = var.network_gateway != null ? var.network_gateway : var.network_default_gateway
-      }
-    }
   }
   efi_disk {
     datastore_id = var.vm_storage
@@ -53,7 +46,7 @@ resource "proxmox_virtual_environment_vm" "vm" {
     content {
       datastore_id = var.vm_storage
       import_from  = var.vm_disk_0_mount_as_cdrom ? null : proxmox_virtual_environment_file.vm_template.id
-      file_format  = "raw"
+      file_format  = var.vm_disk_0_file_format
       interface    = var.vm_disk_0_interface
       size         = var.vm_storage_size
     }
@@ -71,5 +64,19 @@ resource "proxmox_virtual_environment_vm" "vm" {
     order = var.vm_startup_order
     up_delay = var.vm_startup_delay
     down_delay = 120 # Time it takes before reporting a shutdown failuter (in seconds)
+  }
+  initialization {
+    datastore_id = var.vm_storage
+    ip_config {
+      ipv4 {
+        address  = "${var.network_subnet}.${var.vm_id}/${var.network_netmask}"
+        gateway  = var.network_gateway != null ? var.network_gateway : var.network_default_gateway
+      }
+    }
+    user_account {
+      username   = var.vm_root_user
+      password   = var.vm_root_password
+      keys       = [trimspace(file(var.vm_root_ssh_key_path))]
+    }
   }
 }

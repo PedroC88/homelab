@@ -18,15 +18,24 @@ vm_storage               = "{{ vm_storage }}"
 vm_storage_size          = "{{ vm_storage_size }}"
 
 # VM Hardware
-vm_memory                = {{ vm_memory }}
+vm_memory_total          = {{ vm_memory_total }}
+vm_memory_floating       = {{ vm_memory_swap }}
 vm_cores                 = {{ vm_cores }}
 vm_disk_0_interface      = "{{ vm_disk_0_interface | lower }}"
 vm_disk_0_img_path       = "{{ vm_disk_0_img_path }}"
 vm_disk_0_mount_as_cdrom = {{ vm_disk_0_mount_as_cdrom | lower}}
 vm_disk_0_content_type   = "{{ vm_disk_0_content_type | lower }}"
+vm_disk_0_file_format    = "{{ vm_disk_0_file_format | lower }}"
 
 {% if network_gateway is defined %}
 # VM Networking
-network_gateway = "{{ network_gateway }}"
+network_gateway          = "{{ network_gateway }}"
+
+{% endif %}
+{% if vm_root_user is defined %}
+# VM Default Account
+vm_root_user             = "{{ vm_root_user }}"
+vm_root_password         = "{{ vm_root_password }}"
+vm_root_ssh_key_path     = "{{ ssh_keys_dir }}/{{ vm_type }}_id_ed25519.pub"
 
 {% endif %}
