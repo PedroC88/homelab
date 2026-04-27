@@ -122,3 +122,18 @@
       ansible.builtin.fail:
         msg: "VM {{ vm_id }}: {{ vm_type }} failed to start"
       when: "'running' not in vm_status.stdout and vm_start"
+
+- name: Generate Inventory file for VM {{ vm_id }}
+  hosts: localhost
+  tasks:
+    - name: Creating directory {{ ansible_inventories_dir }}/vms if it doesn't exist
+      ansible.builtin.file:
+        path: "{{ ansible_inventories_dir }}/vms"
+        state: directory
+        mode: '0755'
+
+    - name: Generating VM inventory file
+      template:
+        src: "{{ variable_templates_dir }}/ansible-inventory.ini.j2"
+        dest: "{{ ansible_inventories_dir }}/vms/{{ vm_type }}-inventory.ini"
+        backup: no

@@ -17,7 +17,6 @@ vm_startup_delay: 0
 # Storage Configuration
 vm_storage: "m2-thin-pool"
 vm_storage_size: 32
-#vm_disk_0_url: "https://cdimage.debian.org/debian-cd/current/amd64/iso-dvd/debian-13.4.0-amd64-DVD-1.iso"
 vm_disk_0_url: "https://cloud.debian.org/images/cloud/trixie/latest/debian-13-generic-amd64.qcow2"
 vm_disk_0_content_type: "import" # Use "import" for raw and qcow2 images; and "iso" for ISO images
 vm_disk_0_file_format: "qcow2" # Specify the file format for imported disk images (e.g., "qcow2", "raw", "iso")
@@ -31,6 +30,3 @@ vm_bios_type: "ovmf"
 # User Accounts
 vm_root_user: "root"
 vm_root_password: "kpY}.aR._H#uuEpS"
-
-#root: kpY}.aR._H#uuEpS
-#pedro: kpY}uuEpS.aR._H#
