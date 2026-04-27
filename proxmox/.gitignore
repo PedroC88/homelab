@@ -2,6 +2,7 @@
 tmp/
 ansible/inventories/nginx-inventory.ini
 ansible/inventories/containers
+ansible/inventories/vms
 terraform/lxc/variables
 terraform/lxc/instances
 terraform/oci/variables
