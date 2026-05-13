@@ -62,15 +62,16 @@ variable "vm_cores" {
   type        = number
 }
 
-variable "vm_memory_minimum" {
-  description = "Minimum memory required for the Virtual Machine in MB"
+variable "vm_memory_total" {
+  description = "Total memory allocated to the Virtual Machine in MB"
   type        = number
-  default     = 1024
+  default     = 512
 }
 
-variable "vm_memory" {
-  description = "Memory allocated to the Virtual Machine in MB"
+variable "vm_memory_floating" {
+  description = "Floating memory allocated to the Virtual Machine in MB"
   type        = number
+  default     = 0
 }
 
 variable "vm_storage" {
@@ -85,6 +86,11 @@ variable "vm_storage_size" {
 
 variable "vm_disk_0_content_type" {
   description = "Content type for the first disk of the Virtual Machine"
+  type        = string
+}
+
+variable "vm_disk_0_file_format" {
+  description = "File format for the first disk of the Virtual Machine (e.g., 'qcow2', 'raw', 'iso')"
   type        = string
 }
 
@@ -134,4 +140,29 @@ variable "vm_os_type" {
 variable "vm_bios_type" {
   description = "BIOS type for the Virtual Machine"
   type        = string
+}
+
+variable "vm_machine_type" {
+  description = "Machine type for the Virtual Machine (e.g., 'q35', 'i440fx')"
+  type        = string
+  default     = "q35"
+}
+
+variable "vm_root_user" {
+  description = "Root user for the Virtual Machine"
+  type        = string
+  default     = null
+}
+
+variable "vm_root_password" {
+  description = "Root password for the Virtual Machine"
+  type        = string
+  sensitive   = true
+  default     = null
+}
+
+variable "vm_root_ssh_key_path" {
+  description = "Path to the SSH key for the root user of the Virtual Machine"
+  type        = string
+  default     = null
 }

@@ -6,7 +6,8 @@ vm_id: 100
 vm_type: "trueNAS"
 vm_hostname: "trueNAS.local"
 vm_description: "TrueNAS virtual machine"
-vm_memory: 8192
+vm_memory_total: 12288 # 12GB
+vm_memory_swap: 4096 # 4GB
 vm_cores: 2
 vm_onboot: true
 vm_start: false

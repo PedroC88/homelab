@@ -316,33 +316,56 @@ validate-paths() {
     fi
 }
 
-install-vm() {
-    vmName=$1
-    if [[ -z "$vmName" ]]; then
+deploy-vm() {
+    vm_name=$1
+    if [[ -z "$vm_name" ]]; then
         echo -e "${RED}VM name is required.${NC}"
         exit 1
     fi
 
-    vm_variables_path="$ansible_vars_relative_path/vms/$vmName-variables.yml"
+    # Set required variables from the VM variables file
+    vm_variables_path="$ansible_vars_relative_path/vms/$vm_name-variables.yml"
     if [[ ! -f "$vm_variables_path" ]]; then
         echo -e "${RED}VM variables file not found at: $vm_variables_path${NC}"
         exit 1
     fi
-
-    vm_description=$(grep -oP 'vm_description: "\K[^"]*' "$vm_variables_path")
+    vm_id=$(grep -oP 'vm_id: \K\d+' "$vm_variables_path")
     vm_type=$(grep -oP 'vm_type: "\K[^"]*' "$vm_variables_path")
+    vm_root_user=$(grep -oP 'vm_root_user: "\K[^"]*' "$vm_variables_path")
+
+    # Generate the SSH Keys for the VM
+    generate-ssh-key "$vm_root_user" "" "${SSH_KEYS_PATH}" "$vm_name" "${PROXMOX_NETWORK_SUBNET}.$vm_id" -no
+
+    # Stage the Terraform scripts for the VM to the default location
     mkdir -p "$terraform_instances_vms_relative_path/$vm_type"
     cp $terraform_templates_vms_relative_path/*.tf $terraform_instances_vms_relative_path/$vm_type/
 
-    echo "Deploying $vmName Virtual Machine using Ansible..."
-
     # Deploy the VM using Terraform
+    echo "Deploying $vm_name VM using Ansible and Terraform..."
     if ! ansible-playbook \
             -i "./ansible/inventories/proxmox-inventory.ini" \
             -e "@./ansible/variables/source-code-variables.yml" \
             -e "@./ansible/variables/proxmox-infrastructure.yml" \
-            -e "@./ansible/variables/vms/$vmName-variables.yml" \
+            -e "@./ansible/variables/vms/$vm_name-variables.yml" \
             ansible/playbooks/vms/install-virtual-machine.yml; then
+        echo -e "$FINAL_MESSAGE_ERROR"
+        exit 1
+    fi
+
+    # Run the VM setup Ansible playbook
+    echo "Configuring $vm_name VM using Ansible..."
+    if ! ansible-playbook \
+            -i "./ansible/inventories/proxmox-inventory.ini" \
+            -i "./ansible/inventories/nas-inventory.ini" \
+            -i "./ansible/inventories/nginx-inventory.ini" \
+            -i "./ansible/inventories/vms/$vm_name-inventory.ini" \
+            -e "@./ansible/variables/source-code-variables.yml" \
+            -e "@./ansible/variables/proxmox-infrastructure.yml" \
+            -e "@./ansible/variables/nas-infrastructure.yml" \
+            -e "@./ansible/variables/public-domain.yml" \
+            -e "@./ansible/variables/containers/nginx-variables.yml" \
+            -e "@./ansible/variables/vms/$vm_name-variables.yml" \
+            ansible/playbooks/vms/$vm_name-setup.yml; then
         echo -e "$FINAL_MESSAGE_ERROR"
         exit 1
     fi
@@ -350,45 +373,62 @@ install-vm() {
 
 configure-vm() {
     # Validate arguments
-    vmName=$1
-    if [[ -z "$vmName" ]]; then
+    vm_name=$1
+    if [[ -z "$vm_name" ]]; then
         echo -e "${RED}VM name is required.${NC}"
         exit 1
     fi
 
-    vm_variables_path="$ansible_vars_relative_path/vms/$vmName-variables.yml"
+    vm_variables_path="$ansible_vars_relative_path/vms/$vm_name-variables.yml"
     if [[ ! -f "$vm_variables_path" ]]; then
         echo -e "${RED}VM variables file not found at: $vm_variables_path${NC}"
         exit 1
     fi
 
-    echo "Configuring VM $vmName..."
-
     # Set required variables from the VM variables file
     vm_id=$(grep -oP 'vm_id: \K\d+' "$vm_variables_path")
-    vm_default_user=$(grep -oP 'vm_default_user: "\K[^"]*' "$vm_variables_path")
+    vm_root_user=$(grep -oP 'vm_root_user: "\K[^"]*' "$vm_variables_path")
 
-    # Generate and install SSH key for the VM
-    generate-ssh-key "$vm_default_user" "" "${SSH_KEYS_PATH}" "$vmName" "${PROXMOX_NETWORK_SUBNET}.$vm_id" -no
-    ssh-copy-id -i "${SSH_KEYS_PATH}/${vmName}_id_ed25519.pub" -o StrictHostKeyChecking=no "$vm_default_user@${PROXMOX_NETWORK_SUBNET}.$vm_id"
+    # THIS ISN'T NEEDED FOR qcow2 IMAGES WITH CLOUD-INIT SUPPORT (LIKE MAILCOW)
+    # BUT I HAVEN'T REMOVED IT BECAUSE IT's NEEDED FOR THE MANUALLY-INSTALLED VMS
+    # Install the SSH keys generated for the VM during the deployment step
+    # ssh-copy-id -i "${SSH_KEYS_PATH}/${vm_name}_id_ed25519.pub" -o StrictHostKeyChecking=no "$vm_root_user@${PROXMOX_NETWORK_SUBNET}.$vm_id"
 
     #Generate a self-signed SSL certificate for the VM
-    generate-self-signed-ssl-certificate "$SSL_CERTIFICATES_PATH" "$vmName" "$PROXMOX_NETWORK_SUBNET.$vm_id"
+    generate-self-signed-ssl-certificate "$SSL_CERTIFICATES_PATH" "$vm_name" "$PROXMOX_NETWORK_SUBNET.$vm_id"
 
     # Run the VM setup Ansible playbook
     if ! ansible-playbook \
             -i "./ansible/inventories/proxmox-inventory.ini" \
-            -i "./ansible/inventories/vms/$vmName-inventory.ini" \
+            -i "./ansible/inventories/vms/$vm_name-inventory.ini" \
             -e "@./ansible/variables/source-code-variables.yml" \
             -e "@./ansible/variables/proxmox-infrastructure.yml" \
-            -e "@./ansible/variables/vms/$vmName-variables.yml" \
-            ansible/playbooks/vms/${vmName}-setup.yml; then
+            -e "@./ansible/variables/vms/$vm_name-variables.yml" \
+            ansible/playbooks/vms/${vm_name}-setup.yml; then
+        echo -e "$FINAL_MESSAGE_ERROR"
+        exit 1
+    fi
+
+    # Run the VM setup Ansible playbook
+    echo "Configuring $vm_name VM using Ansible..."
+    if ! ansible-playbook \
+            -i "./ansible/inventories/proxmox-inventory.ini" \
+            -i "./ansible/inventories/nas-inventory.ini" \
+            -i "./ansible/inventories/nginx-inventory.ini" \
+            -i "./ansible/inventories/containers/$container_name-inventory.ini" \
+            -e "@./ansible/variables/source-code-variables.yml" \
+            -e "@./ansible/variables/proxmox-infrastructure.yml" \
+            -e "@./ansible/variables/nas-infrastructure.yml" \
+            -e "@./ansible/variables/public-domain.yml" \
+            -e "@./ansible/variables/containers/nginx-variables.yml" \
+            -e "@./ansible/variables/containers/$container_name-variables.yml" \
+            ansible/playbooks/containers/${container_name}-setup.yml; then
         echo -e "$FINAL_MESSAGE_ERROR"
         exit 1
     fi
 }
 
-install-container() {
+deploy-container() {
     containerName=$1
     if [[ -z "$containerName" ]]; then
         echo -e "${RED}Container name is required.${NC}"
@@ -425,7 +465,7 @@ install-container() {
     done
 
     # Deploy the container using Terraform
-    echo "Deploying $container_type $container_description using Ansible..."
+    echo "Deploying $container_type $container_description using Ansible and Terraform..."
     if ! ansible-playbook \
             -i "./ansible/inventories/proxmox-inventory.ini" \
             -e "@./ansible/variables/source-code-variables.yml" \

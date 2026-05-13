@@ -6,7 +6,8 @@ vm_id: 110
 vm_type: "hass"
 vm_hostname: "hass.local"
 vm_description: "Home Assistant virtual machine"
-vm_memory: 4096
+vm_memory_total: 4096 # 4GB
+vm_memory_swap: 2048 # 2GB
 vm_cores: 2
 vm_onboot: true
 vm_start: true

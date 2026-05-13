@@ -16,6 +16,7 @@ container_start        = {{ container_start | lower }}
 
 # Container hardware
 container_memory       = {{ container_memory }}
+container_swap         = {% if container_swap is defined %} {{ container_swap }} {% else %} 0
 container_cores        = {{ container_cores }}
 container_storage      = "{{ container_storage }}"
 container_storage_size = "{{ container_storage_size }}"

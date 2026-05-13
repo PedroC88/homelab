@@ -79,6 +79,12 @@ variable "container_memory" {
   default     = 0
 }
 
+variable "container_swap" {
+  description = "Container swap memory in MB"
+  type        = number
+  default     = 0
+}
+
 variable "container_cores" {
   description = "Container CPU cores"
   type        = number
