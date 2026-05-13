@@ -30,3 +30,7 @@ vm_bios_type: "ovmf"
 # User Accounts
 vm_root_user: "root"
 vm_root_password: "kpY}.aR._H#uuEpS"
+vm_default_user: "mailcow"
+vm_default_user_group: "mailcow"
+vm_default_user_password: "kpY}.aR._H#uuEpS"
+vm_default_user_home_path: "/var/lib/mailcow"
