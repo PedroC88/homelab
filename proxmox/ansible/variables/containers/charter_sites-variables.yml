@@ -1,0 +1,30 @@
+# Charter Sites Container Configuration
+# This file contains the configuration for a Charter Sites container in Proxmox.
+
+# Charter Sites Container Hardware Details
+container_type: "lxc"
+container_id: 150
+container_name: "charter_sites"
+container_hostname: "charter.sites.local"
+container_description: "Charter Sites container"
+container_memory: 512
+container_swap: 2048
+container_cores: 2
+container_unprivileged: true
+container_nesting: true
+container_onboot: true
+container_start: true
+container_storage: "m2-thin-pool"
+container_storage_size: 6
+container_template: "debian-13-standard_13.1-2_amd64.tar.zst"
+container_mac_address: "BC:24:11:14:34:13" # Specify MAC Address in format XX:XX:XX:XX:XX:XX (usefull for redeploying with the same MAC for DHCP reservations)
+
+# Charter Sites Container Standard Details
+container_default_user_group: "charter_sites"
+container_default_user: "charter_sites"
+container_default_user_home_path: "/var/lib/charter_sites"
+container_default_install_root_ca: false
+
+# Charter Sites Container Specific Variables
+corredores_charter_git_repository: "https://pedroc88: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@github.com/pedroc88/charter-website.git"
+corredores_charter_port: 44301
