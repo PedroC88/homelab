@@ -3,12 +3,13 @@
   vars:
     ansible_user: root
   tasks:
-    - name: Upgrade System Packages
+    # Install and configure Nginx Dependencies and update system
+    - name: Updating LXC container
       ansible.builtin.apt:
         update_cache: yes
         upgrade: dist
 
-    - name: Updating LXC container and installing dependencies
+    - name: Installing dependencies
       ansible.builtin.apt:
         name:
           - ca-certificates
@@ -20,6 +21,7 @@
         update_cache: yes
         cache_valid_time: 3600
 
+    # Adding Nginx GPG key and repository
     - name: Creating the keyring directory for Nginx GPG key
       ansible.builtin.file:
         path: "/usr/share/keyrings"
@@ -31,6 +33,12 @@
     - name: Adding Nginx's official GPG key
       ansible.builtin.shell: |
         curl https://nginx.org/keys/nginx_signing.key | gpg --dearmor | tee /usr/share/keyrings/nginx-archive-keyring.gpg >/dev/null
+
+    - name: Initializing GPG home directory
+      ansible.builtin.file:
+        path: "/root/.gnupg"
+        state: directory
+        mode: '0700'
 
     - name: Retrieving the hash of the Nginx GPG key
       ansible.builtin.shell: |
@@ -49,12 +57,22 @@
         repo: "deb [signed-by=/usr/share/keyrings/nginx-archive-keyring.gpg] https://nginx.org/packages/debian {{ ansible_distribution_release }} nginx"
         state: present
 
-    - name: Installing Nginx
+    - name: Pinning Nginx packages to the official Nginx repository
+      ansible.builtin.copy:
+        dest: /etc/apt/preferences.d/nginx
+        content: |
+          Package: *
+          Pin: origin nginx.org
+          Pin-Priority: 1001
+        owner: "{{ container_default_user }}"
+        group: "{{ container_default_user_group }}"
+        mode: '0644'
+
+    # Installing Nginx
+    - name: Updating LXC container and installing dependencies
       ansible.builtin.apt:
         name: nginx
         state: latest
-        update_cache: yes
-        cache_valid_time: 3600
 
     - name: Creating the Nginx custom sites directories
       ansible.builtin.file:
@@ -99,6 +117,7 @@
         path: "{{ nginx_config_directory }}/default.conf"
         state: absent
 
+    # Start and enable Nginx service
     - name: Starting Nginx service
       ansible.builtin.service:
         name: nginx
@@ -148,51 +167,9 @@
         src: "{{ proxmox_network_subnet }}.0/24"
         comment: Allow port 22 traffic from local network
 
-    - name: Apply changes and enable UFW
+    - name: Enable UFW
       community.general.ufw:
         state: enabled
-
-# Configure Cloudflare Daemon
-- name: Configure container {{ container_id }} - {{ container_name }} Cloudflare Daemon
-  hosts: nginx
-  vars:
-    ansible_user: root
-  tasks:
-    - name: Adding Cloudflare Daemon official GPG key
-      ansible.builtin.shell: |
-        curl -fsSL https://pkg.cloudflare.com/cloudflare-main.gpg | gpg --dearmor | tee /usr/share/keyrings/cloudflare-main.gpg >/dev/null
-
-    - name: Adding Cloudflare repository to APT sources
-      ansible.builtin.apt_repository:
-        repo: "deb [signed-by=/usr/share/keyrings/cloudflare-main.gpg] https://pkg.cloudflare.com/cloudflared any main"
-        state: present
-
-    - name: Installing Cloudflare Daemon
-      ansible.builtin.apt:
-        name: cloudflared
-        state: latest
-        update_cache: yes
-        cache_valid_time: 3600
-
-    - name: Configuring Cloudflare Daemon to run as a service
-      ansible.builtin.shell: |
-        cloudflared service install {{ public_domain_provider_tunnel_installer_token }}
-
-    - name: Validating Cloudflare Daemon service status
-      ansible.builtin.shell: |
-        systemctl status cloudflared
-      register: cloudflared_status
-      changed_when: false
-
-    - name: Showing Cloudflare Daemon service status
-      ansible.builtin.debug:
-        var: cloudflared_status.stdout
-
-    - name: Configuring Cloudflare Daemon to start on boot
-      ansible.builtin.service:
-        name: cloudflared
-        enabled: yes
-        state: started
 
 # Restart Container
 - name: Start/Stop container {{ container_id }} - {{ container_name }} as per settings

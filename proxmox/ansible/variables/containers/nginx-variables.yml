@@ -3,11 +3,12 @@
 
 # Nginx Proxy Container Hardware Details
 container_type: "lxc"
-container_id: 104
+container_id: 103
 container_name: "nginx"
 container_hostname: "nginx.local"
 container_description: "Nginx Proxy container"
-container_memory: 4096
+container_memory: 1024
+container_swap: 1024
 container_cores: 2
 container_unprivileged: true
 container_nesting: true
@@ -15,11 +16,11 @@ container_onboot: true
 container_start: true
 container_storage: "m2-thin-pool"
 container_storage_size: 6
-container_template: "debian-12-standard_12.12-1_amd64.tar.zst"
+container_template: "debian-13-standard_13.1-2_amd64.tar.zst"
 
 # Nginx Proxy Container Standard Details
 container_default_user_group: "nginx"
-container_default_user: "pedro"
+container_default_user: "nginx"
 container_default_user_home_path: "/var/lib/nginx"
 container_default_install_root_ca: true
 

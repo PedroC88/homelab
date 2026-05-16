@@ -7,6 +7,7 @@ updateProxmoxDataCenterSettings: no
 deployTrueNasVM: no
 enableProxmoxHardwareMonitoring: no
 deployNginxProxy: no
+deployCloudflare: no
 deployOpenVpnVM: no
 deployGetHomepageContainer: no
 deployHassVM: no

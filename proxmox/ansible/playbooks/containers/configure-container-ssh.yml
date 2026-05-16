@@ -1,11 +1,11 @@
 - name: Generate SSH key pair
   hosts: localhost
   tasks:
-    - name: "Remove existing SSH keys"
+    - name: "Removing existing SSH keys"
       ansible.builtin.shell: |
         ssh-keygen -R "{{ proxmox_network_subnet }}.{{ container_id }}" || true
 
-    - name: Generate SSH key pair
+    - name: "Generating SSH key pair"
       ansible.builtin.openssh_keypair:
         path: "{{ ssh_keys_dir }}/{{ container_name }}_id_ed25519"
         type: ed25519
@@ -13,13 +13,13 @@
         force: true
       register: ssh_keypair
 
-    - name: Create container inventory directory if it doesn't exist
+    - name: Creating container inventory directory if it doesn't exist
       ansible.builtin.file:
         path: "{{ ansible_inventories_dir }}/containers"
         state: directory
         mode: '0770'
 
-    - name: "Generate container inventory file"
+    - name: "Generating container inventory file"
       template:
         src: "{{ variable_templates_dir }}/ansible-inventory.ini.j2"
         dest: "{{ ansible_inventories_dir }}/containers/{{ container_name }}-inventory.ini"
@@ -29,24 +29,24 @@
   hosts: proxmox
   become: yes
   tasks:
-    - name: "Start container if not already running"
+    - name: "Starting container if not already running"
       ansible.builtin.shell: |
         if ! pct status {{ container_id }} | grep -q "status: running"; then
           pct start {{ container_id }}
         fi
       changed_when: false
 
-    - name: Determine OS Type of container {{ container_id }}
+    - name: "Determining OS type of container {{ container_id }}"
       ansible.builtin.shell: |
         pct config {{ container_id }} | grep -oP "(?<=ostype: ).*"
       register: container_os_type
       changed_when: false
 
-    - name: Output OS Type of container {{ container_id }}
+    - name: "Outputting OS type of container {{ container_id }}"
       ansible.builtin.debug:
         msg: "Container {{ container_id }} is running OS type: {{ container_os_type.stdout }}"
 
-    - name: Generate Update Command for container {{ container_id }}
+    - name: "Generating update command for container {{ container_id }}"
       ansible.builtin.set_fact:
         update_command: >
           {% if container_os_type.stdout == 'debian' or container_os_type.stdout == 'ubuntu' %}
@@ -57,11 +57,12 @@
             echo "Unsupported OS type: {{ container_os_type.stdout }}" && exit 1
           {% endif %}
 
-    - name: Update container {{ container_id }}
+
+    - name: "Updating container {{ container_id }}"
       ansible.builtin.shell: |
         pct exec {{ container_id }} -- bash -c '{{ update_command }}'
 
-    - name: Generate Install SSH Command for container {{ container_id }}
+    - name: "Generating install SSH command for container {{ container_id }}"
       ansible.builtin.set_fact:
         install_ssh_command: >
           {% if container_os_type.stdout == 'debian' or container_os_type.stdout == 'ubuntu' %}
@@ -72,11 +73,11 @@
             echo "Unsupported OS type: {{ container_os_type.stdout }}" && exit 1
           {% endif %}
 
-    - name: Install/update openssh-server
+    - name: "Installing/updating openssh-server"
       ansible.builtin.shell: |
         pct exec {{ container_id }} -- bash -c '{{ install_ssh_command }}'
 
-    - name: Create default user and group for container
+    - name: "Creating default user and group for container"
       ansible.builtin.shell: |
         pct exec {{ container_id }} -- bash -c '
         groupadd -f {{ container_default_user_group }}
@@ -98,27 +99,27 @@
         '
       when: container_type == "lxc"
 
-    - name: Create Temp directory for SSH keys
+    - name: "Creating Temp directory for SSH keys"
       ansible.builtin.file:
         path: /tmp/ssh-keys/
         state: directory
         mode: '0700'
 
-    - name: Copy SSH Key to Proxmox temp directory
+    - name: "Copying SSH Key to Proxmox temp directory"
       ansible.builtin.copy:
         src: "{{ ssh_keys_dir }}/{{ container_name }}_id_ed25519.pub"
         dest: "/tmp/ssh-keys/{{ container_name }}_id_ed25519.pub"
         mode: '0700'
         force: true
 
-    - name: Push SSH key to container
+    - name: "Pushing SSH key to container"
       ansible.builtin.shell: |
         pct exec {{ container_id }} -- bash -c 'mkdir -p /tmp'
         pct push {{ container_id }} \
         /tmp/ssh-keys/{{ container_name }}_id_ed25519.pub \
         /tmp/{{ container_name }}_id_ed25519.pub
 
-    - name: Install SSH keys on container and (re)start SSH service
+    - name: "Installing SSH keys on container and (re)starting SSH service"
       ansible.builtin.shell: |
         pct exec {{ container_id }} -- bash -c "
           # Remove any existing authorized_keys directory and create proper structure
@@ -144,7 +145,7 @@
           systemctl restart ssh"
 
     #TODO: This key must be cleaned, it's only used during ansible deployments
-    - name: Copy SSH Key to Containers root user
+    - name: "Copying SSH Key to Containers root user"
       ansible.builtin.shell: |
           pct exec {{ container_id }} -- bash -c "
           mkdir -p /root/.ssh

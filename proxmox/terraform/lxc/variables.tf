@@ -40,6 +40,16 @@ variable "network_netmask" {
   }
 }
 
+variable "container_mac_address" {
+  description = "MAC address for the container's network interface"
+  type        = string
+  default     = null
+  validation {
+    condition     = var.container_mac_address == null || can(regex("^([0-9A-Fa-f]{2}[:]){5}([0-9A-Fa-f]{2})$", var.container_mac_address))
+    error_message = "Container MAC address must be null or a valid MAC address in the format 'XX:XX:XX:XX:XX:XX'."
+  }
+}
+
 variable "network_default_gateway" {
   description = "Default network gateway for containers (overriden with network_gateway if set)"
   type        = string

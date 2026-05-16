@@ -17,6 +17,7 @@ ifUpdateProxmoxDataCenterSettings=$(grep -E '^updateProxmoxDataCenterSettings: y
 ifDeployTrueNasVM=$(grep -E '^deployTrueNasVM: yes' "$deploymentSettings")
 ifEnableProxmoxHardwareMonitoring=$(grep -E '^enableProxmoxHardwareMonitoring: yes' "$deploymentSettings")
 ifDeployNginxProxy=$(grep -E '^deployNginxProxy: yes' "$deploymentSettings")
+ifDeployCloudflare=$(grep -E '^deployCloudflare: yes' "$deploymentSettings")
 ifDeployOpenVpnVM=$(grep -E '^deployOpenVpnVM: yes' "$deploymentSettings")
 ifDeployGetHomepageContainer=$(grep -E '^deployGetHomepageContainer: yes' "$deploymentSettings")
 ifDeployHassVM=$(grep -E '^deployHassVM: yes' "$deploymentSettings")
@@ -179,6 +180,13 @@ if [[ ! -z $ifDeployNginxProxy ]]; then
     deploy-container "nginx" || exit 1
 elif [[ ! $ifSkipSilently ]]; then
     echo -e "${YELLOW}Skipping Nginx Proxy container deployment.${NC}"
+fi
+
+# Deploy the Cloudflare container using Ansible
+if [[ ! -z $ifDeployCloudflare ]]; then
+    deploy-container "cloudflare" || exit 1
+elif [[ ! $ifSkipSilently ]]; then
+    echo -e "${YELLOW}Skipping Cloudflare container deployment.${NC}"
 fi
 
 # Deploy the OpenVPN VM using Ansible

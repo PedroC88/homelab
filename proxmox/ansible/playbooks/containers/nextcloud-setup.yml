@@ -241,6 +241,7 @@
     ansible_user: root
     service_name: "{{ container_name }}"
     service_port: "{{ nextcloud_APACHE_PORT }}"
+    service_container_id: "{{ public_domain_tunnel_container_id }}"
   tasks:
     - name: "Creating temporary directory for Nginx configuration file generation"
       ansible.builtin.file:
@@ -259,8 +260,8 @@
       ansible.builtin.copy:
         src: "{{ temp_dir }}/{{ container_name }}/nginx.conf"
         dest: "{{ nginx_config_directory }}/{{ container_name }}.conf"
-        owner: "pedro" # SHOULD'T BE HARD-CODED
-        group: "nginx" # SHOULD'T BE HARD-CODED
+        owner: "nginx" # SHOULD'T BE HARD-CODED BUT CONTAINER_USER REFERENCES THE CURRENT CONTAINER USER, NOT THE USER ON THE NGINX HOST
+        group: "nginx" # SHOULD'T BE HARD-CODED BUT CONTAINER_USER_GROUP REFERENCES THE CURRENT CONTAINER USER GROUP, NOT THE USER GROUP ON THE NGINX HOST
         mode: '0660'
 
     - name: Restarting Nginx to apply new configuration
@@ -294,6 +295,20 @@
           Folow the steps and make note of the admin username and password at the end of the setup process, but don't login
           Validate that you can get to the login screen after completing the setup, but do not login yet
           Press Enter AFTER completing NextCloud setup to continue with the playbook and login when it's done
+
+    # Configure Firewall to allow access to NextCloud setup page only from the public domain tunnel container
+    - name: Allow incoming traffic on port {{ service_port }} from domain container
+      community.general.ufw:
+        rule: allow
+        to_port: "{{ service_port }}"
+        protocol: any
+        direction: in
+        src: "{{ proxmox_network_subnet }}.{{ public_domain_tunnel_container_id }}"
+        comment: Allow port {{ service_port }} traffic from domain container
+
+    - name: Apply changes and enable UFW
+      community.general.ufw:
+        state: reloaded
 
     - name: Pausing playbook execution until user confirms NextCloud setup is complete
       ansible.builtin.pause:
