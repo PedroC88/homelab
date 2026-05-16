@@ -1,0 +1,122 @@
+- name: Configure container {{ container_id }} - {{ container_name }}
+  hosts: cloudflare
+  vars:
+    ansible_user: root
+  tasks:
+    # Install and configure Cloudflare Daemon
+    - name: Updating LXC container
+      ansible.builtin.apt:
+        update_cache: yes
+        upgrade: dist
+
+    - name: Installing dependencies
+      ansible.builtin.apt:
+        name:
+          - ca-certificates
+          - curl
+          - gnupg2
+          - debian-archive-keyring
+          - ufw
+        state: latest
+
+    # Adding Cloudflare GPG key and repository
+    - name: Creating the keyring directory for Cloudflare GPG key
+      ansible.builtin.file:
+        path: "/usr/share/keyrings"
+        state: directory
+        owner: "{{ container_default_user }}"
+        group: "{{ container_default_user_group }}"
+        mode: '0755'
+
+    - name: Adding Cloudflare Daemon official GPG key
+      ansible.builtin.shell: |
+        curl -fsSL https://pkg.cloudflare.com/cloudflare-main.gpg | gpg --dearmor | tee /usr/share/keyrings/cloudflare-main.gpg >/dev/null
+
+    - name: Adding Cloudflare repository to APT sources
+      ansible.builtin.apt_repository:
+        repo: "deb [signed-by=/usr/share/keyrings/cloudflare-main.gpg] https://pkg.cloudflare.com/cloudflared any main"
+        state: present
+
+    # Installing and Starting Cloudflare Daemon
+    - name: Installing Cloudflare Daemon
+      ansible.builtin.apt:
+        name: cloudflared
+        state: latest
+        update_cache: yes
+        cache_valid_time: 3600
+
+    - name: Configuring Cloudflare Daemon to run as a service
+      ansible.builtin.shell: |
+        cloudflared service install {{ public_domain_provider_tunnel_installer_token }}
+
+    - name: Validating Cloudflare Daemon service status
+      ansible.builtin.shell: |
+        systemctl status cloudflared
+      register: cloudflared_status
+      changed_when: false
+
+    - name: Showing Cloudflare Daemon service status
+      ansible.builtin.debug:
+        var: cloudflared_status.stdout
+
+    - name: Configuring Cloudflare Daemon to start on boot
+      ansible.builtin.service:
+        name: cloudflared
+        enabled: yes
+        state: started
+
+# Configure Firewall
+- name: Configure container {{ container_id }} - {{ container_name }} firewall rules
+  hosts: cloudflare
+  vars:
+    ansible_user: root
+  tasks:
+    - name: Reset UFW to clear existing rules
+      community.general.ufw:
+        state: reset
+
+    - name: Temporarily disable UFW to apply new rules
+      community.general.ufw:
+        state: disabled
+
+    - name: Setting default UFW policies
+      community.general.ufw:
+        default: "{{ item.action }}"
+        protocol: any
+        direction: "{{ item.direction }}"
+        comment: "{{ item.comment }}"
+      loop:
+        - { action: deny, direction: incoming, comment: Deny all incoming traffic by default }
+        - { action: allow, direction: outgoing, comment: Allow all outgoing traffic by default }
+
+    - name: Allow incoming traffic on port 22 from local network
+      community.general.ufw:
+        rule: allow
+        to_port: 22
+        protocol: any
+        direction: in
+        src: "{{ proxmox_network_subnet }}.0/24"
+        comment: Allow port 22 traffic from local network
+
+    - name: Apply changes and enable UFW
+      community.general.ufw:
+        state: enabled
+
+# Restart Container
+- name: Start/Stop container {{ container_id }} - {{ container_name }} as per settings
+  hosts: proxmox
+  become: yes
+  tasks:
+    - name: "Stopping container when requested"
+      ansible.builtin.shell:
+        cmd: pct stop {{ container_id }}
+      when: not (container_start | default(false))
+
+    - name: "Getting container status"
+      ansible.builtin.command:
+        cmd: pct status {{ container_id }}
+      register: container_status
+
+    - name: "Displaying container status"
+      debug:
+        msg: "Container {{ container_id }} status: {{ container_status.stdout }}"

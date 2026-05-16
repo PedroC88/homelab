@@ -35,6 +35,7 @@ resource "proxmox_virtual_environment_container" "container" {
   network_interface {
     name     = "eth0"
     bridge   = "vmbr0"
+    mac_address = var.container_mac_address
     enabled  = true
     firewall = true
   }

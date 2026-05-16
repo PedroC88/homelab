@@ -1,0 +1,25 @@
+# Cloudflare Container Configuration
+# This file contains the configuration for a Cloudflare container in Proxmox.
+
+# Cloudflare Container Hardware Details
+container_type: "lxc"
+container_id: 104
+container_name: "cloudflare"
+container_hostname: "cloudflare.local"
+container_description: "Cloudflare container"
+container_memory: 1024
+container_swap: 1024
+container_cores: 2
+container_unprivileged: true
+container_nesting: true
+container_onboot: true
+container_start: true
+container_storage: "m2-thin-pool"
+container_storage_size: 6
+container_template: "debian-13-standard_13.1-2_amd64.tar.zst"
+
+# Cloudflare Container Standard Details
+container_default_user_group: "cloudflare"
+container_default_user: "cloudflare"
+container_default_user_home_path: "/var/lib/cloudflare"
+container_default_install_root_ca: true
