@@ -1,5 +1,5 @@
 - name: Configure container {{ container_id }} - {{ container_name }}
-  hosts: charter_sites
+  hosts: chartin_sites
   vars:
     ansible_user: root
     ssl_certs_path: "/etc/caddy/.ssl"
@@ -50,7 +50,6 @@
         name: caddy
         state: latest
         update_cache: yes
-        cache_valid_time: 3600
 
     # Deploy Caddyfiles for websites
     - name: Creating Caddyfile directory for container {{ container_id }} - {{ container_name }}
@@ -97,8 +96,8 @@
         group: caddy
         mode: '0755'
       loop:
-        - charter_sites.crt
-        - charter_sites.key
+        - "{{ container_name }}.crt"
+        - "{{ container_name }}.key"
 
     # Deploy Corredores Charter website and Caddyfile
     - name: Clearing the Corredores Charter website directory if it exists
@@ -114,7 +113,7 @@
     - name: Deploying Caddyfile for Corredores Charter website
       ansible.builtin.copy:
         content: |
-          {{ proxmox_network_subnet }}.{{ container_id }}:{{ corredores_charter_port }} {
+          :{{ corredores_charter_port }} {
               root * {{ caddy_path }}/sites/corredores_charter
               file_server
 

@@ -29,7 +29,7 @@ ifDeployEntePostInstallSetup=$(grep -E '^deployEntePostInstallSetup: yes' "$depl
 ifDeployOpenRGBContainer=$(grep -E '^deployOpenRGBContainer: yes' "$deploymentSettings")
 ifDeployNextCloudContainer=$(grep -E '^deployNextCloudContainer: yes' "$deploymentSettings")
 ifDeployMailcowVM=$(grep -E '^deployMailcowVM: yes' "$deploymentSettings")
-ifDeployCharterSites=$(grep -E '^deployCharterSites: yes' "$deploymentSettings")
+ifDeployChartinSites=$(grep -E '^deployChartinSites: yes' "$deploymentSettings")
 ifDeployProxmoxBackupServer=$(grep -E '^deployProxmoxBackupServer: yes' "$deploymentSettings")
 
 if [[ ! -z $ifUpdateSystem ]]; then
@@ -324,11 +324,11 @@ elif [[ ! $ifSkipSilently ]]; then
     echo -e "${YELLOW}Skipping Mailcow Virtual Machine deployment.${NC}"
 fi
 
-# Deploy the Charter Sites using Ansible
-if [[ ! -z $ifDeployCharterSites ]]; then
-    deploy-container "charter_sites" || exit 1
+# Deploy the Chartin Sites using Ansible
+if [[ ! -z $ifDeployChartinSites ]]; then
+    deploy-container "chartin_sites" || exit 1
 elif [[ ! $ifSkipSilently ]]; then
-    echo -e "${YELLOW}Skipping Charter Sites container deployment.${NC}"
+    echo -e "${YELLOW}Skipping Chartin Sites container deployment.${NC}"
 fi
 
 # It's recommended to deploy the Proxmox Backup Server container last, so that all other containers are included in the backup plan.
