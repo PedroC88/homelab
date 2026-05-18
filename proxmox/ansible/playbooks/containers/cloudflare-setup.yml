@@ -3,7 +3,7 @@
   vars:
     ansible_user: root
   tasks:
-    # Install and configure Cloudflare Daemon
+    # Update container and install dependencies
     - name: Updating LXC container
       ansible.builtin.apt:
         update_cache: yes
@@ -18,6 +18,8 @@
           - debian-archive-keyring
           - ufw
         state: latest
+        update_cache: yes
+        cache_valid_time: 3600
 
     # Adding Cloudflare GPG key and repository
     - name: Creating the keyring directory for Cloudflare GPG key
@@ -37,7 +39,7 @@
         repo: "deb [signed-by=/usr/share/keyrings/cloudflare-main.gpg] https://pkg.cloudflare.com/cloudflared any main"
         state: present
 
-    # Installing and Starting Cloudflare Daemon
+    # Installing and Configuring Cloudflare Daemon
     - name: Installing Cloudflare Daemon
       ansible.builtin.apt:
         name: cloudflared

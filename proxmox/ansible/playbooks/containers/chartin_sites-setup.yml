@@ -1,0 +1,211 @@
+- name: Configure container {{ container_id }} - {{ container_name }}
+  hosts: chartin_sites
+  vars:
+    ansible_user: root
+    ssl_certs_path: "/etc/caddy/.ssl"
+    caddy_path: "/etc/caddy"
+  tasks:
+    # Update container and install dependencies
+    - name: Updating LXC container
+      ansible.builtin.apt:
+        update_cache: yes
+        upgrade: dist
+
+    - name: Installing dependencies
+      ansible.builtin.apt:
+        name:
+          - ca-certificates
+          - curl
+          - gnupg2
+          - debian-keyring
+          - debian-archive-keyring
+          - apt-transport-https
+          - git
+          - ufw
+        state: latest
+        update_cache: yes
+        cache_valid_time: 3600
+
+    # Adding Caddy GPG key and repository
+    - name: Creating the keyring directory for Caddy GPG key
+      ansible.builtin.file:
+        path: "/usr/share/keyrings"
+        state: directory
+        owner: "{{ container_default_user }}"
+        group: "{{ container_default_user_group }}"
+        mode: '0755'
+
+    - name: Adding Caddy official GPG key
+      ansible.builtin.shell: |
+        curl -fsSL https://dl.cloudsmith.io/public/caddy/stable/gpg.key | gpg --dearmor | tee /usr/share/keyrings/caddy-stable.gpg >/dev/null
+
+    - name: Adding Caddy repository to APT sources
+      ansible.builtin.apt_repository:
+        repo: "deb [signed-by=/usr/share/keyrings/caddy-stable.gpg] https://dl.cloudsmith.io/public/caddy/stable/deb/debian any-version main"
+        state: present
+
+    # Install and configure Caddy
+    - name: Installing Caddy
+      ansible.builtin.apt:
+        name: caddy
+        state: latest
+        update_cache: yes
+
+    # Deploy Caddyfiles for websites
+    - name: Creating Caddyfile directory for container {{ container_id }} - {{ container_name }}
+      ansible.builtin.file:
+        path: "{{ caddy_path }}/Caddyfile.d"
+        state: directory
+        owner: "caddy"
+        group: "caddy"
+        mode: '0755'
+
+    - name: Generating new main Caddyfile with import statement
+      ansible.builtin.copy:
+        content: |
+          # Main Caddyfile for container {{ container_id }} - {{ container_name }}
+          # This file imports all Caddyfiles from the Caddyfile.d directory.
+
+          # The Caddyfile is an easy way to configure your Caddy web server.
+          # Unless the file starts with a global options block, the first
+          # uncommented line is always the address of your site.
+
+          # Importing Caddyfiles from Caddyfile.d
+          import {{ caddy_path }}/Caddyfile.d/*.caddyfile
+        dest: "{{ caddy_path }}/Caddyfile"
+        owner: "caddy"
+        group: "caddy"
+        mode: '0644'
+        backup: true
+
+    # Configure SSL Certificates for server websites
+    - name: Creating the .ssl directory for Caddy websites
+      ansible.builtin.file:
+        path: "{{ ssl_certs_path }}"
+        state: directory
+        owner: caddy
+        group: caddy
+        mode: '0755'
+
+    - name: Copying the certificates to {{ ssl_certs_path }}
+      ansible.builtin.copy:
+        src: "{{ container_default_user_home_path }}/{{ item }}"
+        dest: "{{ ssl_certs_path }}/{{ item }}"
+        remote_src: yes
+        owner: caddy
+        group: caddy
+        mode: '0755'
+      loop:
+        - "{{ container_name }}.crt"
+        - "{{ container_name }}.key"
+
+    # Deploy Corredores Charter website and Caddyfile
+    - name: Clearing the Corredores Charter website directory if it exists
+      ansible.builtin.file:
+        path: "{{ caddy_path }}/sites/corredores_charter"
+        state: absent
+
+    - name: Deploying Corredores Charter website
+      ansible.builtin.git:
+        repo: "{{ corredores_charter_git_repository }}"
+        dest: "{{ caddy_path }}/sites/corredores_charter"
+
+    - name: Deploying Caddyfile for Corredores Charter website
+      ansible.builtin.copy:
+        content: |
+          :{{ corredores_charter_port }} {
+              root * {{ caddy_path }}/sites/corredores_charter
+              file_server
+
+              tls {{ ssl_certs_path }}/{{ container_name }}.crt {{ ssl_certs_path }}/{{ container_name }}.key
+          }
+        dest: "{{ caddy_path }}/Caddyfile.d/corredores_charter.caddyfile"
+        owner: "caddy"
+        group: "caddy"
+        mode: '0644'
+
+    # Restart Caddy to apply changes and validate that the service is running
+    - name: Restarting Caddy to apply changes
+      ansible.builtin.service:
+        name: caddy
+        state: restarted
+
+    - name: Validating Caddy service status
+      ansible.builtin.shell: |
+        systemctl status caddy
+      register: caddy_status
+      changed_when: false
+
+    - name: Showing Caddy service status
+      debug:
+        var: caddy_status.stdout
+
+    - name: Failing if Caddy service is not running
+      ansible.builtin.fail:
+        msg: "Caddy service is not running after restart. Please check the service status and logs for more details."
+      when: "'running' not in caddy_status.stdout"
+
+# # Configure Firewall
+# - name: Configure container {{ container_id }} - {{ container_name }} firewall rules
+#   hosts: cloudflare
+#   vars:
+#     ansible_user: root
+#   tasks:
+#     - name: Reset UFW to clear existing rules
+#       community.general.ufw:
+#         state: reset
+
+#     - name: Temporarily disable UFW to apply new rules
+#       community.general.ufw:
+#         state: disabled
+
+#     - name: Setting default UFW policies
+#       community.general.ufw:
+#         default: "{{ item.action }}"
+#         protocol: any
+#         direction: "{{ item.direction }}"
+#         comment: "{{ item.comment }}"
+#       loop:
+#         - { action: deny, direction: incoming, comment: Deny all incoming traffic by default }
+#         - { action: allow, direction: outgoing, comment: Allow all outgoing traffic by default }
+
+#     - name: Allow incoming traffic on port 22 from local network
+#       community.general.ufw:
+#         rule: allow
+#         to_port: 22
+#         protocol: any
+#         direction: in
+#         src: "{{ proxmox_network_subnet }}.0/24"
+#         comment: Allow port 22 traffic from local network
+
+#     - name: Allow Incoming traffic on port {{ corredores_charter_port }} from local proxy container for https://corredorescharter.com
+#       community.general.ufw:
+#         rule: allow
+#         to_port: "{{ corredores_charter_port }}"
+#         protocol: tcp
+#         direction: in
+#         src: "{{ proxmox_network_subnet }}.{{ REVIEW_THIS_VARIABLE }}/24"
+#         comment: Allow port {{ corredores_charter_port }} traffic from local proxy container
+
+#     - name: Apply changes and enable UFW
+#       community.general.ufw:
+#         state: enabled
+
+# Restart Container
+- name: Start/Stop container {{ container_id }} - {{ container_name }} as per settings
+  hosts: proxmox
+  become: yes
+  tasks:
+    - name: "Stopping container when requested"
+      ansible.builtin.shell:
+        cmd: pct stop {{ container_id }}
+      when: not (container_start | default(false))
+
+    - name: "Getting container status"
+      ansible.builtin.command:
+        cmd: pct status {{ container_id }}
+      register: container_status
+
+    - name: "Displaying container status"
+      debug:
+        msg: "Container {{ container_id }} status: {{ container_status.stdout }}"
