@@ -10,3 +10,14 @@ layout:
   Personal Services:
     style: row
     columns: 1
+    tab: Personal
+
+  Support Services:
+    style: row
+    columns: 1
+    tab: Personal
+
+  Corredores Charter:
+    style: row
+    columns: 1
+    tab: Chartin

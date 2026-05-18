@@ -71,3 +71,16 @@
         icon: rustfs
         description: http://192.168.4.100:3200
         siteMonitor: http://192.168.4.100:3200
+
+- Corredores Charter:
+    - Corredores Charter (Public Website):
+        href: https://corredorescharter.com
+        icon: cloudflare
+        description: https://corredorescharter.com
+        siteMonitor: https://corredorescharter.com
+
+    - Corredores Charter (Internal Website):
+        href: https://192.168.4.150:44301
+        icon: mdi-ip
+        description: https://192.168.4.150:44301
+        siteMonitor: https://192.168.4.150:44301
