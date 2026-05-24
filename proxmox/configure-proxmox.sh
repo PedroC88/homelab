@@ -30,6 +30,7 @@ ifDeployOpenRGBContainer=$(grep -E '^deployOpenRGBContainer: yes' "$deploymentSe
 ifDeployNextCloudContainer=$(grep -E '^deployNextCloudContainer: yes' "$deploymentSettings")
 ifDeployMailcowVM=$(grep -E '^deployMailcowVM: yes' "$deploymentSettings")
 ifDeployChartinSites=$(grep -E '^deployChartinSites: yes' "$deploymentSettings")
+ifDeployCharterNextCloud=$(grep -E '^deployCharterNextCloud: yes' "$deploymentSettings")
 ifDeployProxmoxBackupServer=$(grep -E '^deployProxmoxBackupServer: yes' "$deploymentSettings")
 
 if [[ ! -z $ifUpdateSystem ]]; then
@@ -329,6 +330,13 @@ if [[ ! -z $ifDeployChartinSites ]]; then
     deploy-container "chartin_sites" || exit 1
 elif [[ ! $ifSkipSilently ]]; then
     echo -e "${YELLOW}Skipping Chartin Sites container deployment.${NC}"
+fi
+
+# Deploy the Charter NextCloud using Ansible
+if [[ ! -z $ifDeployCharterNextCloud ]]; then
+    deploy-container "charter_nextcloud" || exit 1
+elif [[ ! $ifSkipSilently ]]; then
+    echo -e "${YELLOW}Skipping Charter NextCloud container deployment.${NC}"
 fi
 
 # It's recommended to deploy the Proxmox Backup Server container last, so that all other containers are included in the backup plan.

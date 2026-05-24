@@ -23,7 +23,7 @@
         description: http://192.168.4.115:3000
         siteMonitor: http://192.168.4.115:3000
 
-- Support Services:
+- Personal Support Services:
     - Proxmox:
         href: https://192.168.4.99:8006
         icon: proxmox
@@ -81,6 +81,25 @@
 
     - Corredores Charter (Internal Website):
         href: https://192.168.4.150:44301
-        icon: mdi-ip
+        icon: nginx
         description: https://192.168.4.150:44301
         siteMonitor: https://192.168.4.150:44301
+
+    - Charter NextCloud:
+        href: https://nextcloud.corredorescharter.com
+        icon: nextcloud
+        description: http://192.168.4.151:15100
+        siteMonitor: https://nextcloud.corredorescharter.com
+
+- Chartin Support Services:
+    - Charter Nextcloud (RustFS Console):
+        href: http://192.168.4.100:15101
+        icon: rustfs
+        description: http://192.168.4.100:15101
+        siteMonitor: http://192.168.4.100:15101
+
+    - Charter Nextcloud (RustFS API):
+        href: http://192.168.4.100:15102
+        icon: rustfs
+        description: http://192.168.4.100:15102
+        siteMonitor: http://192.168.4.100:15102

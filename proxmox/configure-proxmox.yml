@@ -20,6 +20,7 @@ deployOpenRGBContainer: no
 deployNextCloudContainer: no
 deployMailcowVM: no
 deployChartinSites: no
+deployCharterNextCloud: no
 #It's recommended to deploy the Proxmox Backup Server container last, so that all other containers are included in the backup plan.
 #But the order in this file does not matter, as the playbook will deploy the containers in the correct order.
 deployProxmoxBackupServer: no
