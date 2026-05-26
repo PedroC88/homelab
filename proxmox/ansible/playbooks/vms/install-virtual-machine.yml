@@ -10,17 +10,46 @@
         mode: '0700'  # Only octal notation is supported, 0700 = u+rwx;g=;o=
       delegate_to: localhost
 
+    - name: Determining if the downloaded file is a compressed archive
+      set_fact:
+        downloaded_file_extension: "{{ vm_disk_0_url | basename | regex_search('((tar\\.)?(gz|bz2|xz)|zip|7z)$') | default('none') }}"
+      register: file_extension_result
+
+    - name: Outputting the downloaded file extension
+      ansible.builtin.debug:
+        msg: "Downloaded file extension: {{ downloaded_file_extension }}"
+
     - name: Uncompressing VM disk image (.xz)
+      when: downloaded_file_extension == 'xz'
       ansible.builtin.command:
         cmd: "xz -d -k {{ temp_dir }}/{{ vm_disk_0_url | basename }}"
       delegate_to: localhost
       args:
-        creates: "{{ temp_dir }}/{{ vm_disk_0_url | basename | regex_replace('\\.xz$', '') }}"
+        creates: "{{ temp_dir }}/{{ vm_disk_0_url | basename | regex_replace('xz$', vm_disk_0_file_format) }}"
+      register: uncompress_result
+
+    - name: Uncompressing VM disk image (.7z)
+      when: downloaded_file_extension == '7z'
+      ansible.builtin.command:
+        cmd: "7z x -aoa {{ temp_dir }}/{{ vm_disk_0_url | basename }} -o{{ temp_dir }}"
+      delegate_to: localhost
+      args:
+        creates: "{{ temp_dir }}/{{ vm_disk_0_url | basename | regex_replace('7z$', vm_disk_0_file_format) }}"
       register: uncompress_result
 
     - name: Setting vm_disk_0_image_name variable
+      when: downloaded_file_extension != 'none'
       set_fact:
-        vm_disk_0_image_name: "{{ vm_disk_0_url | basename | regex_replace('\\.xz$', '') }}"
+        vm_disk_0_image_name: "{{ vm_disk_0_url | basename | regex_replace(downloaded_file_extension ~ '$', vm_disk_0_file_format) }}"
+
+    - name: Setting vm_disk_0_image_name variable to the original filename if it's not a compressed archive
+      when: downloaded_file_extension == 'none'
+      set_fact:
+        vm_disk_0_image_name: "{{ vm_disk_0_url | basename }}"
+
+    - name: Outputting image path and name after uncompression
+      ansible.builtin.debug:
+        msg: "VM disk image path after uncompression: {{ temp_dir }}/{{ vm_disk_0_image_name }}"
 
     - name: Setting vm_disk_0_img_path variable
       set_fact:

@@ -12,6 +12,7 @@ vm_os_type               = "{{ vm_os_type | lower }}"
 vm_bios_type             = "{{ vm_bios_type | lower }}"
 vm_onboot                = {{ vm_onboot | lower }}
 vm_start                 = {{ vm_start | lower }}
+vm_qemu_agent_enabled    = {{ vm_qemu_agent_enabled | lower }}
 vm_startup_order         = {{ vm_startup_order }}
 vm_startup_delay         = {{ vm_startup_delay }}
 vm_storage               = "{{ vm_storage }}"
@@ -26,6 +27,7 @@ vm_disk_0_img_path       = "{{ vm_disk_0_img_path }}"
 vm_disk_0_mount_as_cdrom = {{ vm_disk_0_mount_as_cdrom | lower}}
 vm_disk_0_content_type   = "{{ vm_disk_0_content_type | lower }}"
 vm_disk_0_file_format    = "{{ vm_disk_0_file_format | lower }}"
+vm_network_mac_address   = {% if vm_network_mac_address is defined %}"{{ vm_network_mac_address | lower }}"{% else %}null{% endif +%}
 
 {% if network_gateway is defined %}
 # VM Networking

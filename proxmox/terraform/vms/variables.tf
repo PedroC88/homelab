@@ -42,6 +42,12 @@ variable "network_default_gateway" {
   type        = string
 }
 
+variable "vm_network_mac_address" {
+  description = "MAC address for the Virtual Machine's network interface"
+  type        = string
+  nullable    = true
+}
+
 variable "vm_hostname" {
   description = "Virtual Machine hostname"
   type        = string
@@ -130,6 +136,12 @@ variable "vm_startup_delay" {
   description = "Startup delay for the Virtual Machine in seconds"
   type        = number
   default     = 0
+}
+
+variable "vm_qemu_agent_enabled" {
+  description = "Whether to enable QEMU Guest Agent for the Virtual Machine"
+  type        = bool
+  default     = false
 }
 
 variable "vm_os_type" {

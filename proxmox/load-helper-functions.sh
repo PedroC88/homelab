@@ -318,6 +318,7 @@ validate-paths() {
 
 deploy-vm() {
     vm_name=$1
+    configure_vm=$2
     if [[ -z "$vm_name" ]]; then
         echo -e "${RED}VM name is required.${NC}"
         exit 1
@@ -353,21 +354,23 @@ deploy-vm() {
     fi
 
     # Run the VM setup Ansible playbook
-    echo "Configuring $vm_name VM using Ansible..."
-    if ! ansible-playbook \
-            -i "./ansible/inventories/proxmox-inventory.ini" \
-            -i "./ansible/inventories/nas-inventory.ini" \
-            -i "./ansible/inventories/nginx-inventory.ini" \
-            -i "./ansible/inventories/vms/$vm_name-inventory.ini" \
-            -e "@./ansible/variables/source-code-variables.yml" \
-            -e "@./ansible/variables/proxmox-infrastructure.yml" \
-            -e "@./ansible/variables/nas-infrastructure.yml" \
-            -e "@./ansible/variables/public-domain.yml" \
-            -e "@./ansible/variables/containers/nginx-variables.yml" \
-            -e "@./ansible/variables/vms/$vm_name-variables.yml" \
-            ansible/playbooks/vms/$vm_name-setup.yml; then
-        echo -e "$FINAL_MESSAGE_ERROR"
-        exit 1
+    if [[ $configure_vm == true ]]; then
+        echo "Configuring $vm_name VM using Ansible..."
+        if ! ansible-playbook \
+                -i "./ansible/inventories/proxmox-inventory.ini" \
+                -i "./ansible/inventories/nas-inventory.ini" \
+                -i "./ansible/inventories/nginx-inventory.ini" \
+                -i "./ansible/inventories/vms/$vm_name-inventory.ini" \
+                -e "@./ansible/variables/source-code-variables.yml" \
+                -e "@./ansible/variables/proxmox-infrastructure.yml" \
+                -e "@./ansible/variables/nas-infrastructure.yml" \
+                -e "@./ansible/variables/public-domain.yml" \
+                -e "@./ansible/variables/containers/nginx-variables.yml" \
+                -e "@./ansible/variables/vms/$vm_name-variables.yml" \
+                ansible/playbooks/vms/$vm_name-setup.yml; then
+            echo -e "$FINAL_MESSAGE_ERROR"
+            exit 1
+        fi
     fi
 }
 

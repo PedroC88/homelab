@@ -12,15 +12,21 @@ resource "proxmox_virtual_environment_file" "vm_template" {
 }
 
 resource "proxmox_virtual_environment_vm" "vm" {
+  # === VM IDENTITY AND SETTINGS ===
   node_name      = var.proxmox_node
   vm_id          = var.vm_id
   name           = var.vm_hostname
   description    = var.vm_description
   bios           = var.vm_bios_type
   machine        = var.vm_machine_type
+  agent {
+    enabled      = var.vm_qemu_agent_enabled
+  }
   operating_system {
     type         = var.vm_os_type
   }
+
+  # === CPU, MEMORY AND NETWORK ===
   cpu {
     type         = "x86-64-v2-AES"
     sockets      = 1
@@ -35,20 +41,25 @@ resource "proxmox_virtual_environment_vm" "vm" {
     firewall     = true
     enabled      = true
     disconnected = false
+    mac_address  = var.vm_network_mac_address
   }
+
+  # === DISKS ===
   efi_disk {
     datastore_id = var.vm_storage
-    type         = "4m"
     file_format  = "raw"
+    type         = "4m"
+    pre_enrolled_keys = false
   }
+
   dynamic "disk" {
     for_each = [1]
     content {
       datastore_id = var.vm_storage
-      import_from  = var.vm_disk_0_mount_as_cdrom ? null : proxmox_virtual_environment_file.vm_template.id
-      file_format  = var.vm_disk_0_file_format
       interface    = var.vm_disk_0_interface
       size         = var.vm_storage_size
+      import_from  = var.vm_disk_0_mount_as_cdrom ? null : proxmox_virtual_environment_file.vm_template.id
+      file_format  = var.vm_disk_0_mount_as_cdrom ? null : var.vm_disk_0_file_format
     }
   }
 
@@ -58,6 +69,8 @@ resource "proxmox_virtual_environment_vm" "vm" {
       file_id      = proxmox_virtual_environment_file.vm_template.id
     }
   }
+
+  # === BOOT AND STARTUP ===
   on_boot        = var.vm_onboot
   started        = var.vm_start
   startup {

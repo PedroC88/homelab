@@ -22,10 +22,12 @@ vm_disk_0_content_type: "import" # Use "import" for raw and qcow2 images; and "i
 vm_disk_0_file_format: "qcow2" # Specify the file format for imported disk images (e.g., "qcow2", "raw", "iso")
 vm_disk_0_interface: "virtio0"
 vm_disk_0_mount_as_cdrom: false
+#vm_network_mac_address: "" # Optional. Specify MAC Address in format XX:XX:XX:XX:XX:XX (usefull for redeploying with the same MAC for DHCP reservations)
 
 # System Configuration
 vm_os_type: "l26"
 vm_bios_type: "ovmf"
+vm_qemu_agent_enabled: false
 
 # User Accounts
 vm_root_user: "root"

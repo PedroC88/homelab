@@ -17,6 +17,7 @@ deployTorrentsContainer: no
 deployEnteContainer: no
 deployEntePostInstallSetup: no
 deployOpenRGBContainer: no
+deployKaliVM: no
 deployNextCloudContainer: no
 deployMailcowVM: no
 deployChartinSites: no

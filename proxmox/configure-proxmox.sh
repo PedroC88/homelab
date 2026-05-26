@@ -27,6 +27,7 @@ ifDeployTorrentsContainer=$(grep -E '^deployTorrentsContainer: yes' "$deployment
 ifDeployEnteContainer=$(grep -E '^deployEnteContainer: yes' "$deploymentSettings")
 ifDeployEntePostInstallSetup=$(grep -E '^deployEntePostInstallSetup: yes' "$deploymentSettings")
 ifDeployOpenRGBContainer=$(grep -E '^deployOpenRGBContainer: yes' "$deploymentSettings")
+ifDeployKaliVM=$(grep -E '^deployKaliVM: yes' "$deploymentSettings")
 ifDeployNextCloudContainer=$(grep -E '^deployNextCloudContainer: yes' "$deploymentSettings")
 ifDeployMailcowVM=$(grep -E '^deployMailcowVM: yes' "$deploymentSettings")
 ifDeployChartinSites=$(grep -E '^deployChartinSites: yes' "$deploymentSettings")
@@ -316,6 +317,13 @@ if [[ ! -z $ifDeployNextCloudContainer ]]; then
     deploy-container "nextcloud" || exit 1
 elif [[ ! $ifSkipSilently ]]; then
     echo -e "${YELLOW}Skipping NextCloud container deployment.${NC}"
+fi
+
+# Deploy the Kali VM using Ansible
+if [[ ! -z $ifDeployKaliVM ]]; then
+    deploy-vm "kali" true || exit 1
+elif [[ ! $ifSkipSilently ]]; then
+    echo -e "${YELLOW}Skipping Kali Virtual Machine deployment.${NC}"
 fi
 
 # Deploy the Mailcow VM using Ansible
