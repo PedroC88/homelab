@@ -1,7 +1,6 @@
 - name: Pre-configure container {{ container_id }} for monitoring stack
   hosts: proxmox
   become: yes
-
   tasks:
     - name: "Starting container {{ container_id }} if not running"
       ansible.builtin.shell: |
@@ -20,7 +19,6 @@
   hosts: monitor
   vars:
     ansible_user: "root"
-
   tasks:
     # Update System and Install Required Packages
     - name: Updating system packages
@@ -472,7 +470,6 @@
 - name: Start/Stop container {{ container_id }} - {{ container_name }} as per settings
   hosts: proxmox
   become: yes
-
   tasks:
     - name: "Stopping container when requested"
       ansible.builtin.shell:
