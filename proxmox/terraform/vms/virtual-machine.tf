@@ -58,6 +58,7 @@ resource "proxmox_virtual_environment_vm" "vm" {
       datastore_id = var.vm_storage
       interface    = var.vm_disk_0_interface
       size         = var.vm_storage_size
+      discard      = true
       import_from  = var.vm_disk_0_mount_as_cdrom ? null : proxmox_virtual_environment_file.vm_template.id
       file_format  = var.vm_disk_0_mount_as_cdrom ? null : var.vm_disk_0_file_format
     }
