@@ -24,7 +24,9 @@ container_default_user_group: "chartin_sites"
 container_default_user: "chartin_sites"
 container_default_user_home_path: "/var/lib/chartin_sites"
 container_default_install_root_ca: false
+file_upload_size_limit: "2M"
 
 # Chartin Sites Container Specific Variables
 corredores_charter_git_repository: "https://pedroc88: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@github.com/pedroc88/charter-website.git"
-corredores_charter_port: 44301
+corredores_charter_port: "{{ container_id}}01"
+corredores_charter_domain: "corredorescharter.com"

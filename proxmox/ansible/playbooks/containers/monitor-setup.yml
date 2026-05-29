@@ -1,15 +1,14 @@
 - name: Pre-configure container {{ container_id }} for monitoring stack
   hosts: proxmox
   become: yes
-
   tasks:
-    - name: "Start container {{ container_id }} if not running"
+    - name: "Starting container {{ container_id }} if not running"
       ansible.builtin.shell: |
         if pct status {{ container_id }} | grep -q "status: stopped"; then
           pct start {{ container_id }}
         fi
 
-    - name: Wait for container to be ready
+    - name: Waiting for container to be ready
       ansible.builtin.wait_for:
         port: 22
         delay: 10
@@ -20,14 +19,34 @@
   hosts: monitor
   vars:
     ansible_user: "root"
-
+    apt_keyring_dir: /etc/apt/keyrings
   tasks:
-    - name: Update system packages
+    # Configure APT Repositories and GPG Keys
+    - name: Creating keyrings directory
+      ansible.builtin.file:
+        path: /etc/apt/keyrings
+        state: directory
+        mode: '0755'
+
+    - name: Adding Grafana GPG keys
+      ansible.builtin.get_url:
+        url: https://apt.grafana.com/gpg.key
+        dest: "{{ apt_keyring_dir }}/grafana.asc"
+        mode: '0644'
+
+    - name: Adding Grafana APT repository
+      ansible.builtin.apt_repository:
+        repo: "deb [signed-by={{ apt_keyring_dir }}/grafana.asc] https://apt.grafana.com stable main"
+        state: present
+        filename: grafana
+
+    # Update System and Install Pre-requisites
+    - name: Updating system packages
       ansible.builtin.apt:
         update_cache: yes
         upgrade: dist
 
-    - name: Install required system packages
+    - name: Installing required system packages
       ansible.builtin.apt:
         name:
           - wget
@@ -43,14 +62,13 @@
           - lsb-release
         state: present
 
-    # SSL User Group Setup
-    - name: Create ssluser group
+    # Setup SSL
+    - name: Creating ssluser group
       ansible.builtin.group:
         name: ssluser
         state: present
 
-    # SSL Certificate Setup
-    - name: Create SSL certificates directory
+    - name: Creating SSL certificates directory
       ansible.builtin.file:
         path: /etc/ssl/certs/monitor
         state: directory
@@ -58,7 +76,7 @@
         group: ssluser
         mode: '0750'
 
-    - name: Create SSL private key directory
+    - name: Creating SSL private key directory
       ansible.builtin.file:
         path: /etc/ssl/private
         state: directory
@@ -66,7 +84,7 @@
         group: ssluser
         mode: '0750'
 
-    - name: Copy SSL certificate to container
+    - name: Copying SSL certificate to container
       ansible.builtin.copy:
         src: "{{ ssl_certs_dir }}/{{ container_name }}.crt"
         dest: /etc/ssl/certs/monitor/monitor.crt
@@ -74,7 +92,7 @@
         group: ssluser
         mode: '0640'
 
-    - name: Copy SSL private key to container
+    - name: Copying SSL private key to container
       ansible.builtin.copy:
         src: "{{ ssl_certs_dir }}/{{ container_name }}.key"
         dest: /etc/ssl/private/monitor.key
@@ -82,8 +100,8 @@
         group: ssluser
         mode: '0640'
 
-    # Prometheus Installation
-    - name: Create prometheus system user
+    # Install Prometheus
+    - name: Creating prometheus system user
       ansible.builtin.user:
         name: prometheus
         system: yes
@@ -91,7 +109,7 @@
         home: /var/lib/prometheus
         create_home: no
 
-    - name: Create prometheus directories
+    - name: Creating prometheus directories
       ansible.builtin.file:
         path: "{{ item }}"
         state: directory
@@ -104,7 +122,7 @@
         - /var/lib/prometheus
         - /etc/prometheus/rules
 
-    - name: Download and extract Prometheus
+    - name: Downloading and extracting Prometheus
       ansible.builtin.unarchive:
         src: "https://github.com/prometheus/prometheus/releases/download/v{{ prometheus_version }}/prometheus-{{ prometheus_version }}.linux-amd64.tar.gz"
         dest: /tmp
@@ -112,7 +130,7 @@
         owner: prometheus
         group: prometheus
 
-    - name: Copy Prometheus binaries
+    - name: Copying Prometheus binaries
       ansible.builtin.copy:
         src: "/tmp/prometheus-{{ prometheus_version }}.linux-amd64/{{ item }}"
         dest: "/usr/local/bin/{{ item }}"
@@ -124,7 +142,7 @@
         - prometheus
         - promtool
 
-    - name: Create Prometheus configuration file
+    - name: Creating Prometheus configuration file
       ansible.builtin.copy:
         content: |
           global:
@@ -164,7 +182,7 @@
         group: prometheus
         mode: '0644'
 
-    - name: Create Prometheus web configuration for SSL
+    - name: Creating Prometheus web configuration for SSL
       ansible.builtin.copy:
         content: |
           tls_server_config:
@@ -175,7 +193,7 @@
         group: prometheus
         mode: '0644'
 
-    - name: Create Prometheus systemd service
+    - name: Creating Prometheus systemd service
       ansible.builtin.copy:
         content: |
           [Unit]
@@ -201,81 +219,8 @@
         dest: /etc/systemd/system/prometheus.service
         mode: '0644'
 
-    # Grafana Installation
-    - name: Create keyrings directory
-      ansible.builtin.file:
-        path: /etc/apt/keyrings
-        state: directory
-        mode: '0755'
-
-    - name: Add Grafana GPG key
-      ansible.builtin.get_url:
-        url: https://apt.grafana.com/gpg.key
-        dest: /etc/apt/keyrings/grafana.asc
-        mode: '0644'
-
-    - name: Add Grafana repository
-      ansible.builtin.apt_repository:
-        repo: "deb [signed-by=/etc/apt/keyrings/grafana.asc] https://apt.grafana.com stable main"
-        state: present
-        filename: grafana
-
-    - name: Install Grafana
-      ansible.builtin.apt:
-        name: grafana
-        state: present
-        update_cache: yes
-
-    - name: Configure Grafana to listen on all interfaces
-      ansible.builtin.lineinfile:
-        path: /etc/grafana/grafana.ini
-        regexp: '^;?http_addr'
-        line: 'http_addr = 0.0.0.0'
-        backup: yes
-
-    - name: Configure Grafana port
-      ansible.builtin.lineinfile:
-        path: /etc/grafana/grafana.ini
-        regexp: '^;?http_port'
-        line: 'http_port = {{ grafana_port }}'
-        backup: yes
-
-    - name: Configure Grafana domain
-      ansible.builtin.lineinfile:
-        path: /etc/grafana/grafana.ini
-        regexp: '^;?domain'
-        line: 'domain = {{ container_hostname }}'
-        backup: yes
-
-    - name: Enable Grafana HTTPS protocol
-      ansible.builtin.lineinfile:
-        path: /etc/grafana/grafana.ini
-        regexp: '^;?protocol'
-        line: 'protocol = https'
-        insertafter: '^\[server\]'
-        firstmatch: true
-        backup: yes
-
-    - name: Configure Grafana SSL certificate
-      ansible.builtin.lineinfile:
-        path: /etc/grafana/grafana.ini
-        regexp: '^;?cert_file'
-        line: 'cert_file = /etc/ssl/certs/monitor/monitor.crt'
-        insertafter: '^\[server\]'
-        firstmatch: true
-        backup: yes
-
-    - name: Configure Grafana SSL private key
-      ansible.builtin.lineinfile:
-        path: /etc/grafana/grafana.ini
-        regexp: '^;?cert_key'
-        line: 'cert_key = /etc/ssl/private/monitor.key'
-        insertafter: '^\[server\]'
-        firstmatch: true
-        backup: yes
-
     # Configure Prometheus Datasource
-    - name: Create Grafana provisioning directories
+    - name: Creating Grafana provisioning directories
       ansible.builtin.file:
         path: "{{ item }}"
         state: directory
@@ -285,9 +230,9 @@
       loop:
         - /etc/grafana/provisioning
         - /etc/grafana/provisioning/datasources
-        - /etc/grafana/provisioning/dashboards
+        - "{{ grafana_dashboards_dir }}"
 
-    - name: Configure Prometheus datasource for Grafana
+    - name: Configuring Prometheus datasource for Grafana
       ansible.builtin.copy:
         content: |
           apiVersion: 1
@@ -308,7 +253,89 @@
         group: grafana
         mode: '0644'
 
-    - name: Configure dashboard provisioning
+    # Install Loki and create datasource
+    - name: Installing Loki
+      ansible.builtin.apt:
+       name: loki
+       state: present
+       update_cache: yes
+
+    - name: Enabling and starting Loki service
+      ansible.builtin.systemd:
+        name: loki
+        enabled: yes
+        state: started
+
+    - name: Configuring Loki datasource for Grafana
+      ansible.builtin.grafana_datasource:
+        state: present
+        url: "https://localhost:{{ grafana_port }}"
+        grafana_api_key: "{{ grafana_edit_token }}"
+        name: "{{ grafana_loki_datasource }}"
+        ds_type: loki
+        access: proxy
+        ds_url: http://localhost:3100
+        is_default: false
+        validate_certs: false
+
+    # Install Grafana
+    - name: Installing Grafana
+      ansible.builtin.apt:
+        name: grafana
+        state: present
+        update_cache: yes
+
+    # Configure Grafana
+    - name: Configuring Grafana to listen on all interfaces
+      ansible.builtin.lineinfile:
+        path: /etc/grafana/grafana.ini
+        regexp: '^;?http_addr'
+        line: 'http_addr = 0.0.0.0'
+        backup: yes
+
+    - name: Configuring Grafana port
+      ansible.builtin.lineinfile:
+        path: /etc/grafana/grafana.ini
+        regexp: '^;?http_port'
+        line: 'http_port = {{ grafana_port }}'
+        backup: yes
+
+    - name: Configuring Grafana domain
+      ansible.builtin.lineinfile:
+        path: /etc/grafana/grafana.ini
+        regexp: '^;?domain'
+        line: 'domain = {{ container_hostname }}'
+        backup: yes
+
+    - name: Enabling Grafana HTTPS protocol
+      ansible.builtin.lineinfile:
+        path: /etc/grafana/grafana.ini
+        regexp: '^;?protocol'
+        line: 'protocol = https'
+        insertafter: '^\[server\]'
+        firstmatch: true
+        backup: yes
+
+    - name: Configuring Grafana SSL certificate
+      ansible.builtin.lineinfile:
+        path: /etc/grafana/grafana.ini
+        regexp: '^;?cert_file'
+        line: 'cert_file = /etc/ssl/certs/monitor/monitor.crt'
+        insertafter: '^\[server\]'
+        firstmatch: true
+        backup: yes
+
+    - name: Configuring Grafana SSL private key
+      ansible.builtin.lineinfile:
+        path: /etc/grafana/grafana.ini
+        regexp: '^;?cert_key'
+        line: 'cert_key = /etc/ssl/private/monitor.key'
+        insertafter: '^\[server\]'
+        firstmatch: true
+        backup: yes
+
+    # Configure Grafana Dashboards
+    - name: Configuring dashboard provisioning
       ansible.builtin.copy:
         content: |
           apiVersion: 1
@@ -322,16 +349,16 @@
               updateIntervalSeconds: 10
               allowUiUpdates: true
               options:
-                path: /etc/grafana/provisioning/dashboards
-        dest: /etc/grafana/provisioning/dashboards/dashboard.yml
+                path: {{ grafana_dashboards_dir }}
+        dest: "{{ grafana_dashboards_dir }}/dashboard.yml"
         owner: grafana
         group: grafana
         mode: '0644'
 
-    - name: Download Grafana dashboards from grafana.com
+    - name: Downloading Grafana dashboards from grafana.com
       ansible.builtin.get_url:
         url: "https://grafana.com/api/dashboards/{{ item.id }}/revisions/{{ item.revision }}/download"
-        dest: "/etc/grafana/provisioning/dashboards/{{ item.name }}.json"
+        dest: "{{ grafana_dashboards_dir }}/{{ item.name }}.json"
         owner: grafana
         group: grafana
         mode: '0644'
@@ -341,9 +368,9 @@
         label: "{{ item.name }} (ID: {{ item.id }}, Rev: {{ item.revision }})"
       when: item.id != "custom"
 
-    - name: Update datasource references in downloaded dashboards
+    - name: Updating datasource references in downloaded dashboards
       ansible.builtin.replace:
-        path: "/etc/grafana/provisioning/dashboards/{{ item.name }}.json"
+        path: "{{ grafana_dashboards_dir }}/{{ item.name }}.json"
         regexp: '"datasource":\s*"[^"]*"'
         replace: '"datasource": "Prometheus"'
       loop: "{{ grafana_dashboards }}"
@@ -351,9 +378,9 @@
         label: "{{ item.name }} (Updating datasource)"
       when: item.id != "custom"
 
-    - name: Update datasource uid references in downloaded dashboards
+    - name: Updating datasource uid references in downloaded dashboards
       ansible.builtin.replace:
-        path: "/etc/grafana/provisioning/dashboards/{{ item.name }}.json"
+        path: "{{ grafana_dashboards_dir }}/{{ item.name }}.json"
         regexp: '"datasource":\s*{\s*"type":\s*"[^"]*",\s*"uid":\s*"[^"]*"\s*}'
         replace: '"datasource": "Prometheus"'
       loop: "{{ grafana_dashboards }}"
@@ -361,10 +388,10 @@
         label: "{{ item.name }} (Updating datasource uid)"
       when: item.id != "custom"
 
-    - name: Copy custom Grafana dashboards
+    - name: Copying custom Grafana dashboards
       ansible.builtin.copy:
         src: "{{ ansible_playbooks_dir }}/containers/support-files/{{ item.source_file }}"
-        dest: "/etc/grafana/provisioning/dashboards/{{ item.name }}.json"
+        dest: "{{ grafana_dashboards_dir }}/{{ item.name }}.json"
         owner: grafana
         group: grafana
         mode: '0644'
@@ -373,7 +400,7 @@
         label: "{{ item.name }} (Custom: {{ item.source_file }})"
 
     # Add all users to SSL group
-    - name: Add users to ssluser group
+    - name: Adding users to ssluser group
       ansible.builtin.user:
         name: "{{ item }}"
         groups: ssluser
@@ -384,11 +411,12 @@
         - prometheus
         - grafana
 
-    - name: Reload systemd daemon
+    # Restart, enable and verify services
+    - name: Reloading systemd daemon
       ansible.builtin.systemd:
         daemon_reload: yes
 
-    - name: Enable and start Prometheus and Grafana services
+    - name: Enabling and starting Prometheus and Grafana services
       ansible.builtin.systemd:
         name: "{{ item }}"
         enabled: yes
@@ -397,33 +425,33 @@
         - prometheus
         - grafana-server
 
-    - name: Wait for Prometheus to be ready
+    - name: Waiting for Prometheus to be ready
       ansible.builtin.wait_for:
         port: "{{ prometheus_port }}"
         delay: 10
         timeout: 60
         msg: "Prometheus not ready after 60 seconds"
 
-    - name: Wait for Grafana to be ready
+    - name: Waiting for Grafana to be ready
       ansible.builtin.wait_for:
         port: "{{ grafana_port }}"
         delay: 10
         timeout: 60
         msg: "Grafana not ready after 60 seconds"
 
-    - name: Check Prometheus service status
+    - name: Checking Prometheus service status
       ansible.builtin.command:
         cmd: systemctl is-active prometheus
       register: prometheus_status
       failed_when: false
 
-    - name: Check Grafana service status
+    - name: Checking Grafana service status
       ansible.builtin.command:
         cmd: systemctl is-active grafana-server
       register: grafana_status
       failed_when: false
 
-    - name: Display services status
+    - name: Displaying services status
       ansible.builtin.debug:
         msg: |
           Monitoring Stack Status:
@@ -436,7 +464,7 @@
           Prometheus: https://{{ proxmox_network_subnet }}.{{ container_id }}:{{ prometheus_port }}
           Grafana: https://{{ proxmox_network_subnet }}.{{ container_id }}:{{ grafana_port }} (admin/admin)
 
-    - name: Test Prometheus version and build info
+    - name: Testing Prometheus version and build info
       ansible.builtin.uri:
         url: "https://localhost:{{ prometheus_port }}/api/v1/status/buildinfo"
         method: GET
@@ -444,7 +472,7 @@
       register: prometheus_buildinfo
       failed_when: false
 
-    - name: Display Prometheus version information
+    - name: Displaying Prometheus version information
       ansible.builtin.debug:
         msg: |
           Prometheus Build Info:
@@ -454,7 +482,7 @@
           Go Version: {{ prometheus_buildinfo.json.data.goVersion | default('Unknown') }}
       when: prometheus_buildinfo.status == 200
 
-    - name: Test Prometheus targets
+    - name: Testing Prometheus targets
       ansible.builtin.uri:
         url: "https://localhost:{{ prometheus_port }}/api/v1/targets"
         method: GET
@@ -462,30 +490,29 @@
       register: prometheus_targets
       failed_when: false
 
-    - name: Display Prometheus targets status
+    - name: Displaying Prometheus targets status
       ansible.builtin.debug:
         msg: "Prometheus targets endpoint accessible: {{ 'Yes' if prometheus_targets.status == 200 else 'No' }}"
 
 - name: Start/Stop container {{ container_id }} - {{ container_name }} as per settings
   hosts: proxmox
   become: yes
-
   tasks:
-    - name: "Stop container when requested"
+    - name: "Stopping container when requested"
       ansible.builtin.shell:
         cmd: pct stop {{ container_id }}
       when: not (container_start | default(false))
 
-    - name: "Get container status"
+    - name: "Getting container status"
       ansible.builtin.command:
         cmd: pct status {{ container_id }}
       register: container_status
 
-    - name: "Display container status"
+    - name: "Displaying container status"
       ansible.builtin.debug:
         msg: "Container {{ container_id }} status: {{ container_status.stdout }}"
 
-    - name: Display final monitoring stack information
+    - name: Displaying final monitoring stack information
       ansible.builtin.debug:
         msg: |
           Monitoring Stack Deployment Complete!

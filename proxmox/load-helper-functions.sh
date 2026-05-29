@@ -455,7 +455,7 @@ deploy-container() {
     mkdir -p "$ansible_inventories_relative_path"
     chmod 770 "$ansible_inventories_relative_path"
 
-    shared_containers=("nginx")
+    shared_containers=("nginx" "monitor")
     for shared_container in "${shared_containers[@]}"; do
         if ! ansible-playbook \
                 -e "@./ansible/variables/source-code-variables.yml" \
@@ -519,12 +519,14 @@ deploy-container() {
             -i "./ansible/inventories/proxmox-inventory.ini" \
             -i "./ansible/inventories/nas-inventory.ini" \
             -i "./ansible/inventories/nginx-inventory.ini" \
+            -i "./ansible/inventories/monitor-inventory.ini" \
             -i "./ansible/inventories/containers/$container_name-inventory.ini" \
             -e "@./ansible/variables/source-code-variables.yml" \
             -e "@./ansible/variables/proxmox-infrastructure.yml" \
             -e "@./ansible/variables/nas-infrastructure.yml" \
             -e "@./ansible/variables/public-domain.yml" \
             -e "@./ansible/variables/containers/nginx-variables.yml" \
+            -e "@./ansible/variables/containers/monitor-variables.yml" \
             -e "@./ansible/variables/containers/$container_name-variables.yml" \
             ansible/playbooks/containers/${container_name}-setup.yml; then
         echo -e "$FINAL_MESSAGE_ERROR"
