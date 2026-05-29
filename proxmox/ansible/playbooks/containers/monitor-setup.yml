@@ -19,8 +19,28 @@
   hosts: monitor
   vars:
     ansible_user: "root"
+    apt_keyring_dir: /etc/apt/keyrings
   tasks:
-    # Update System and Install Required Packages
+    # Configure APT Repositories and GPG Keys
+    - name: Creating keyrings directory
+      ansible.builtin.file:
+        path: /etc/apt/keyrings
+        state: directory
+        mode: '0755'
+
+    - name: Adding Grafana GPG keys
+      ansible.builtin.get_url:
+        url: https://apt.grafana.com/gpg.key
+        dest: "{{ apt_keyring_dir }}/grafana.asc"
+        mode: '0644'
+
+    - name: Adding Grafana APT repository
+      ansible.builtin.apt_repository:
+        repo: "deb [signed-by={{ apt_keyring_dir }}/grafana.asc] https://apt.grafana.com stable main"
+        state: present
+        filename: grafana
+
+    # Update System and Install Pre-requisites
     - name: Updating system packages
       ansible.builtin.apt:
         update_cache: yes
@@ -233,25 +253,20 @@
         group: grafana
         mode: '0644'
 
+    # Install Loki
+    - name: Installing Loki
+      ansible.builtin.apt:
+       name: loki
+       state: present
+       update_cache: yes
+
+    - name: Enabling and starting Loki service
+      ansible.builtin.systemd:
+        name: loki
+        enabled: yes
+        state: started
+
     # Install Grafana
-    - name: Creating keyrings directory
-      ansible.builtin.file:
-        path: /etc/apt/keyrings
-        state: directory
-        mode: '0755'
-
-    - name: Adding Grafana GPG key
-      ansible.builtin.get_url:
-        url: https://apt.grafana.com/gpg.key
-        dest: /etc/apt/keyrings/grafana.asc
-        mode: '0644'
-
-    - name: Adding Grafana repository
-      ansible.builtin.apt_repository:
-        repo: "deb [signed-by=/etc/apt/keyrings/grafana.asc] https://apt.grafana.com stable main"
-        state: present
-        filename: grafana
-
     - name: Installing Grafana
       ansible.builtin.apt:
         name: grafana
