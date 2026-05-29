@@ -1,6 +1,7 @@
 *.retry
 tmp/
 ansible/inventories/nginx-inventory.ini
+ansible/inventories/monitor-inventory.ini
 ansible/inventories/containers
 ansible/inventories/vms
 terraform/lxc/variables

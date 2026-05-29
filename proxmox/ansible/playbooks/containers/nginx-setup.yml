@@ -1,409 +1,303 @@
-# - name: Configure container {{ container_id }} - {{ container_name }}
-#   hosts: nginx
-#   vars:
-#     ansible_user: root
-#   tasks:
-#     # Update container and install dependencies
-#     - name: Updating LXC container
-#       ansible.builtin.apt:
-#         update_cache: yes
-#         upgrade: dist
+- name: Configure container {{ container_id }} - {{ container_name }}
+  hosts: nginx
+  vars:
+    ansible_user: root
+  tasks:
+    # Update container and install dependencies
+    - name: Updating LXC container
+      ansible.builtin.apt:
+        update_cache: yes
+        upgrade: dist
 
-#     - name: Installing dependencies
-#       ansible.builtin.apt:
-#         name:
-#           - ca-certificates
-#           - curl
-#           - gnupg2
-#           - debian-archive-keyring
-#           - ufw
-#         state: latest
-#         update_cache: yes
-#         cache_valid_time: 3600
+    - name: Installing dependencies
+      ansible.builtin.apt:
+        name:
+          - ca-certificates
+          - curl
+          - gnupg2
+          - debian-archive-keyring
+          - ufw
+        state: latest
+        update_cache: yes
+        cache_valid_time: 3600
 
-#     # Add GPG keys and repositories for Nginx and Grafana
-#     - name: Creating the keyring directory for GPG keys
-#       ansible.builtin.file:
-#         path: "/usr/share/keyrings"
-#         state: directory
-#         owner: "{{ container_default_user }}"
-#         group: "{{ container_default_user_group }}"
-#         mode: '0755'
+    # Add GPG keys and repositories for Nginx and Grafana
+    - name: Creating the keyring directory for GPG keys
+      ansible.builtin.file:
+        path: "/usr/share/keyrings"
+        state: directory
+        owner: "{{ container_default_user }}"
+        group: "{{ container_default_user_group }}"
+        mode: '0755'
 
-#     - name: Initializing GPG home directory
-#       ansible.builtin.file:
-#         path: "/root/.gnupg"
-#         state: directory
-#         mode: '0700'
+    - name: Initializing GPG home directory
+      ansible.builtin.file:
+        path: "/root/.gnupg"
+        state: directory
+        mode: '0700'
 
-#     - name: Adding Nginx's official GPG key
-#       ansible.builtin.shell: |
-#         curl https://nginx.org/keys/nginx_signing.key | gpg --dearmor | tee /usr/share/keyrings/nginx-archive-keyring.gpg >/dev/null
+    - name: Adding Nginx's official GPG key
+      ansible.builtin.shell: |
+        curl https://nginx.org/keys/nginx_signing.key | gpg --dearmor | tee /usr/share/keyrings/nginx-archive-keyring.gpg >/dev/null
 
-#     - name: Retrieving the hash of the Nginx GPG key
-#       ansible.builtin.shell: |
-#         gpg --dry-run --quiet --no-keyring --import --import-options import-show /usr/share/keyrings/nginx-archive-keyring.gpg
-#       register: nginx_gpg_key_validation
-#       changed_when: false
+    - name: Retrieving the hash of the Nginx GPG key
+      ansible.builtin.shell: |
+        gpg --dry-run --quiet --no-keyring --import --import-options import-show /usr/share/keyrings/nginx-archive-keyring.gpg
+      register: nginx_gpg_key_validation
+      changed_when: false
 
-#     - name: Comparing the retrieved Nginx GPG key with the expected key
-#       ansible.builtin.assert:
-#         that:
-#           - "nginx_gpg_key in nginx_gpg_key_validation.stdout"
-#         fail_msg: "The retrieved Nginx GPG key does not match the expected key. Expected: {{ nginx_gpg_key }}. Retrieved: {{ nginx_gpg_key_validation.stdout }}"
+    - name: Comparing the retrieved Nginx GPG key with the expected key
+      ansible.builtin.assert:
+        that:
+          - "nginx_gpg_key in nginx_gpg_key_validation.stdout"
+        fail_msg: "The retrieved Nginx GPG key does not match the expected key. Expected: {{ nginx_gpg_key }}. Retrieved: {{ nginx_gpg_key_validation.stdout }}"
 
-#     - name: Adding Nginx repository to APT sources
-#       ansible.builtin.apt_repository:
-#         repo: "deb [signed-by=/usr/share/keyrings/nginx-archive-keyring.gpg] https://nginx.org/packages/debian {{ ansible_distribution_release }} nginx"
-#         state: present
+    - name: Adding Nginx repository to APT sources
+      ansible.builtin.apt_repository:
+        repo: "deb [signed-by=/usr/share/keyrings/nginx-archive-keyring.gpg] https://nginx.org/packages/debian {{ ansible_distribution_release }} nginx"
+        state: present
 
-#     - name: Pinning Nginx packages to the official Nginx repository
-#       ansible.builtin.copy:
-#         dest: /etc/apt/preferences.d/nginx
-#         content: |
-#           Package: *
-#           Pin: origin nginx.org
-#           Pin-Priority: 1001
-#         owner: "{{ container_default_user }}"
-#         group: "{{ container_default_user_group }}"
-#         mode: '0644'
+    - name: Pinning Nginx packages to the official Nginx repository
+      ansible.builtin.copy:
+        dest: /etc/apt/preferences.d/nginx
+        content: |
+          Package: *
+          Pin: origin nginx.org
+          Pin-Priority: 1001
+        owner: "{{ container_default_user }}"
+        group: "{{ container_default_user_group }}"
+        mode: '0644'
 
-#     - name: Adding Grafana's official GPG key
-#       ansible.builtin.get_url:
-#         url: "https://apt.grafana.com/gpg-full.key"
-#         dest: "/usr/share/keyrings/grafana.asc"
-#         mode: '0644'
+    - name: Adding Grafana's official GPG key
+      ansible.builtin.get_url:
+        url: "https://apt.grafana.com/gpg-full.key"
+        dest: "/usr/share/keyrings/grafana.asc"
+        mode: '0644'
 
-#     - name: Adding Grafana APT repository
-#       ansible.builtin.apt_repository:
-#         repo: "deb [signed-by=/usr/share/keyrings/grafana.asc] https://apt.grafana.com stable main"
-#         state: present
-#         filename: grafana
+    - name: Adding Grafana APT repository
+      ansible.builtin.apt_repository:
+        repo: "deb [signed-by=/usr/share/keyrings/grafana.asc] https://apt.grafana.com stable main"
+        state: present
+        filename: grafana
 
-#     # Install Nginx and Alloy
-#     - name: Updating LXC container and installing dependencies
-#       ansible.builtin.apt:
-#         name:
-#         - nginx
-#         - alloy
-#         update_cache: yes
-#         state: latest
+    # Install Nginx and Alloy
+    - name: Updating LXC container and installing dependencies
+      ansible.builtin.apt:
+        name:
+        - nginx
+        - alloy
+        update_cache: yes
+        state: latest
 
-#     # Configure Nginx
-#     - name: Creating the Nginx custom sites directories
-#       ansible.builtin.file:
-#         path: "{{ container_default_user_home_path }}/sites"
-#         state: directory
-#         owner: "{{ container_default_user }}"
-#         group: "{{ container_default_user_group }}"
-#         mode: '0660'
-#       register: nginx_sites_directory
+    # Configure Nginx
+    - name: Creating the Nginx custom sites directories
+      ansible.builtin.file:
+        path: "{{ container_default_user_home_path }}/sites"
+        state: directory
+        owner: "{{ container_default_user }}"
+        group: "{{ container_default_user_group }}"
+        mode: '0660'
+      register: nginx_sites_directory
 
-#     # # See nextcloud-setup.yml on how to implement this on the Ente setup yml
-#     # # Then remove these sections
-#     # - name: Creating the Nginx config file from j2 template
-#     #   vars:
-#     #     service_id: 115
-#     #     service_name: "ente"
-#     #     service_port: 2283
-#     #   ansible.builtin.template:
-#     #     src: "{{ variable_templates_dir }}/nginx-sites-ente.conf.j2"
-#     #     dest: "{{ nginx_sites_directory.path }}/ente.conf"
-#     #     owner: "{{ container_default_user }}"
-#     #     group: "{{ container_default_user_group }}"
-#     #     mode: '0660'
+    # # See nextcloud-setup.yml on how to implement this on the Ente setup yml
+    # # Then remove these sections
+    # - name: Creating the Nginx config file from j2 template
+    #   vars:
+    #     service_id: 115
+    #     service_name: "ente"
+    #     service_port: 2283
+    #   ansible.builtin.template:
+    #     src: "{{ variable_templates_dir }}/nginx-sites-ente.conf.j2"
+    #     dest: "{{ nginx_sites_directory.path }}/ente.conf"
+    #     owner: "{{ container_default_user }}"
+    #     group: "{{ container_default_user_group }}"
+    #     mode: '0660'
 
-#     # - name: Enabling the Nginx site configuration
-#     #   ansible.builtin.file:
-#     #     src: "{{ nginx_sites_directory.path }}/ente.conf"
-#     #     dest: "{{ nginx_sites_config_directory }}/ente.conf"
-#     #     state: link
-#     #     owner: "{{ container_default_user }}"
-#     #     group: "{{ container_default_user_group }}"
-#     #     mode: '0660'
+    # - name: Enabling the Nginx site configuration
+    #   ansible.builtin.file:
+    #     src: "{{ nginx_sites_directory.path }}/ente.conf"
+    #     dest: "{{ nginx_sites_config_directory }}/ente.conf"
+    #     state: link
+    #     owner: "{{ container_default_user }}"
+    #     group: "{{ container_default_user_group }}"
+    #     mode: '0660'
 
-#     # Configure Nginx
-#     - name: Backing up Nginx default config files
-#       ansible.builtin.copy:
-#         src: "/etc/nginx/nginx.conf"
-#         dest: "/etc/nginx/nginx.conf.bak"
-#         remote_src: yes
+    # Configure Nginx
+    - name: Backing up Nginx default config files
+      ansible.builtin.copy:
+        src: "/etc/nginx/nginx.conf"
+        dest: "/etc/nginx/nginx.conf.bak"
+        remote_src: yes
 
-#     # Enabling nginx_stub_status configuration and json logs for Alloy
-#     - name: Creating configuration directories for Nginx
-#       ansible.builtin.file:
-#         path: "{{ item }}"
-#         state: directory
-#       loop:
-#         - "{{ nginx_server_config_directory }}"
-#         - "{{ nginx_sites_config_directory }}"
+    # Enabling nginx_stub_status configuration and json logs for Alloy
+    - name: Creating configuration directories for Nginx
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+      loop:
+        - "{{ nginx_server_config_directory }}"
+        - "{{ nginx_sites_config_directory }}"
 
-#     - name: Updating nginx.conf file for Nginx
-#       ansible.builtin.copy:
-#         content: |
-#           user  nginx;
-#           worker_processes  auto;
+    - name: Updating nginx.conf file for Nginx
+      ansible.builtin.copy:
+        content: |
+          user  nginx;
+          worker_processes  auto;
 
-#           error_log  /var/log/nginx/error.log notice;
-#           pid        /run/nginx.pid;
+          error_log  /var/log/nginx/error.log notice;
+          pid        /run/nginx.pid;
 
-#           events {
-#               worker_connections  1024;
-#           }
+          events {
+              worker_connections  1024;
+          }
 
-#           http {
-#               include       /etc/nginx/mime.types;
-#               default_type  application/octet-stream;
+          http {
+              include       /etc/nginx/mime.types;
+              default_type  application/octet-stream;
 
-#               log_format  main  '$remote_addr - $remote_user [$time_local] "$request" '
-#                                 '$status $body_bytes_sent "$http_referer" '
-#                                 '"$http_user_agent" "$http_x_forwarded_for"';
+              log_format  main  '$remote_addr - $remote_user [$time_local] "$request" '
+                                '$status $body_bytes_sent "$http_referer" '
+                                '"$http_user_agent" "$http_x_forwarded_for"';
 
-#               access_log  /var/log/nginx/access.log  main;
+              access_log  /var/log/nginx/access.log  main;
 
-#               sendfile        on;
-#               #tcp_nopush     on;
+              sendfile        on;
+              #tcp_nopush     on;
 
-#               keepalive_timeout  65;
+              keepalive_timeout  65;
 
-#               #gzip  on;
+              #gzip  on;
 
-#               include /etc/nginx/conf.sites.d/*.conf;
-#               include /etc/nginx/conf.server.d/*.conf;
-#           }
-#         dest: "/etc/nginx/nginx.conf"
-#         backup: true
+              include /etc/nginx/conf.sites.d/*.conf;
+              include /etc/nginx/conf.server.d/*.conf;
+          }
+        dest: "/etc/nginx/nginx.conf"
+        backup: true
 
-#     - name: Updating nginx_stub.conf configuration file for Nginx
-#       ansible.builtin.copy:
-#         content: |
-#           server {
-#               listen {{ container_id }}00;
-#               location /nginx_status {
-#                   stub_status;
-#                   allow {{ proxmox_network_subnet }}.{{ container_id }}/32;
-#                   deny all;
-#               }
-#           }
-#         dest: "{{ nginx_server_config_directory }}/nginx_stub.conf"
-#         owner: "{{ container_default_user }}"
-#         group: "{{ container_default_user_group }}"
-#         mode: '0660'
+    - name: Updating nginx_stub.conf configuration file for Nginx
+      ansible.builtin.copy:
+        content: |
+          server {
+              listen {{ container_id }}00;
+              location /nginx_status {
+                  stub_status;
+                  allow {{ proxmox_network_subnet }}.{{ container_id }}/32;
+                  deny all;
+              }
+          }
+        dest: "{{ nginx_server_config_directory }}/nginx_stub.conf"
+        owner: "{{ container_default_user }}"
+        group: "{{ container_default_user_group }}"
+        mode: '0660'
 
-#     # Enable JSON logging in Nginx for Alloy
-#     - name: Updating Nginx configuration to enable JSON logging for Alloy
-#       ansible.builtin.copy:
-#         content: |
-#               log_format json_analytics escape=json
-#               '{'
-#                   '"proxy_protocol_addr": "$proxy_protocol_addr",'
-#                   '"remote_user": "$remote_user",'
-#                   '"remote_addr": "$remote_addr",'
-#                   '"time_local": "$time_local",'
-#                   '"request" : "$request",'
-#                   '"status": "$status",'
-#                   '"body_bytes_sent": "$body_bytes_sent",'
-#                   '"http_referer": "$http_referer",'
-#                   '"http_user_agent": "$http_user_agent",'
-#                   '"http_x_forwarded_for": "$http_x_forwarded_for",'
-#                   '"proxy_add_x_forwarded_for": "$proxy_add_x_forwarded_for",'
-#                   '"host": "host",'
-#                   '"server_name": "$server_name",'
-#                   '"request_length" : "$request_length",'
-#                   '"request_time" : "$request_time",'
-#                   '"proxy_host": "$proxy_host",'
-#                   '"upstream_addr": "$upstream_addr",'
-#                   '"upstream_response_length": "$upstream_response_length",'
-#                   '"upstream_response_time": "$upstream_response_time",'
-#                   '"upstream_status": "$upstream_status",'
-#                   '"CF-Connecting-IP": "$http_cf_connecting_ip"'
-#               '}';
+    # Enable JSON logging in Nginx for Alloy
+    - name: Updating Nginx configuration to enable JSON logging for Alloy
+      ansible.builtin.copy:
+        content: |
+              log_format json_analytics escape=json
+              '{'
+                  '"proxy_protocol_addr": "$proxy_protocol_addr",'
+                  '"remote_user": "$remote_user",'
+                  '"remote_addr": "$remote_addr",'
+                  '"time_local": "$time_local",'
+                  '"request" : "$request",'
+                  '"status": "$status",'
+                  '"body_bytes_sent": "$body_bytes_sent",'
+                  '"http_referer": "$http_referer",'
+                  '"http_user_agent": "$http_user_agent",'
+                  '"http_x_forwarded_for": "$http_x_forwarded_for",'
+                  '"proxy_add_x_forwarded_for": "$proxy_add_x_forwarded_for",'
+                  '"host": "host",'
+                  '"server_name": "$server_name",'
+                  '"request_length" : "$request_length",'
+                  '"request_time" : "$request_time",'
+                  '"proxy_host": "$proxy_host",'
+                  '"upstream_addr": "$upstream_addr",'
+                  '"upstream_response_length": "$upstream_response_length",'
+                  '"upstream_response_time": "$upstream_response_time",'
+                  '"upstream_status": "$upstream_status",'
+                  '"CF-Connecting-IP": "$http_cf_connecting_ip"'
+              '}';
 
-#               # Apply the format to your access log
-#               access_log /var/log/nginx/access.json json_analytics;
-#         dest: "{{ nginx_server_config_directory }}/nginx_json_logging.conf"
+              # Apply the format to your access log
+              access_log /var/log/nginx/access.json json_analytics;
+        dest: "{{ nginx_server_config_directory }}/nginx_json_logging.conf"
 
-#     # Configure Alloy
-#     - name: Configuring Alloy to read Nginx access logs
-#       ansible.builtin.copy:
-#         content: |
-#           // 1. Match ngingx logs
-#           local.file_match "nginx_system_errors" {
-#               path_targets = [{
-#                   __path__ = "/var/log/nginx/error.log",
-#                   category = "system.errors",
-#               }]
-#           }
+    # Configure Alloy
+    - name: Configuring Alloy to read Nginx access logs
+      ansible.builtin.copy:
+        content: |
+          // 1. Match ngingx logs
+          local.file_match "nginx_system_errors" {
+              path_targets = [{
+                  __path__ = "/var/log/nginx/error.log",
+                  category = "system.errors",
+              }]
+          }
 
-#           local.file_match "nginx_requests" {
-#               path_targets = [{
-#                   __path__ = "/var/log/nginx/access.json",
-#                   category = "requests",
-#               }]
-#           }
+          local.file_match "nginx_requests" {
+              path_targets = [{
+                  __path__ = "/var/log/nginx/access.json",
+                  category = "requests",
+              }]
+          }
 
-#           // 2. Scrape the logs and forward to the relabel stage
-#           loki.source.file "nginx_system_error_scrape" {
-#               targets    = local.file_match.nginx_system_errors.targets
-#               forward_to = [loki.relabel.nginx_labels.receiver]
-#           }
+          // 2. Scrape the logs and forward to the relabel stage
+          loki.source.file "nginx_system_error_scrape" {
+              targets    = local.file_match.nginx_system_errors.targets
+              forward_to = [loki.relabel.nginx_labels.receiver]
+          }
 
-#           loki.source.file "nginx_requests_scrape" {
-#               targets    = local.file_match.nginx_requests.targets
-#               forward_to = [loki.relabel.nginx_labels.receiver]
-#           }
+          loki.source.file "nginx_requests_scrape" {
+              targets    = local.file_match.nginx_requests.targets
+              forward_to = [loki.relabel.nginx_labels.receiver]
+          }
 
-#           // 3. Add labels (job, instance) to the scraped logs
-#           loki.relabel "nginx_labels" {
-#               forward_to = [loki.write.loki_service.receiver]
+          // 3. Add labels (job, instance) to the scraped logs
+          loki.relabel "nginx_labels" {
+              forward_to = [loki.write.loki_service.receiver]
 
-#               rule {
-#                   target_label = "job"
-#                   replacement  = "nginx"
-#               }
-#               rule {
-#                   target_label = "instance"
-#                   replacement  = constants.hostname
-#               }
-#           }
+              rule {
+                  target_label = "job"
+                  replacement  = "nginx"
+              }
+              rule {
+                  target_label = "instance"
+                  replacement  = constants.hostname
+              }
+          }
 
-#           // 4. Define where to send the logs (Loki)
-#           loki.write "loki_service" {
-#               endpoint {
-#                   url = "http://{{ proxmox_network_subnet }}:3100/loki/api/v1/push"
-#               }
-#           }
-#         dest: "/etc/alloy/config.yml"
-#         backup: true
+          // 4. Define where to send the logs (Loki)
+          loki.write "loki_service" {
+              endpoint {
+                  url = "http://{{ proxmox_network_subnet }}:3100/loki/api/v1/push"
+              }
+          }
+        dest: "/etc/alloy/config.yml"
+        backup: true
 
-#     - name: Enabling and starting Alloy service
-#       ansible.builtin.service:
-#         name: alloy
-#         state: started
-#         enabled: yes
+    - name: Enabling and starting Alloy service
+      ansible.builtin.service:
+        name: alloy
+        state: started
+        enabled: yes
 
-#     # Start and enable Nginx service
-#     - name: Starting Nginx service
-#       ansible.builtin.service:
-#         name: nginx
-#         state: started
-#         enabled: yes
+    # Start and enable Nginx service
+    - name: Starting Nginx service
+      ansible.builtin.service:
+        name: nginx
+        state: started
+        enabled: yes
 
-#     - name: Getting Nginx service status
-#       ansible.builtin.shell: |
-#         systemctl status nginx
-#       register: nginx_status
-#       changed_when: false
+    - name: Getting Nginx service status
+      ansible.builtin.shell: |
+        systemctl status nginx
+      register: nginx_status
+      changed_when: false
 
-#     - name: Showing Nginx service status
-#       ansible.builtin.debug:
-#         var: nginx_status.stdout
-
-# # # # # # Deploy Grafana Dashboard
-# # # # # - name: Deploy Grafana dashboard for Nginx
-# # # # #   hosts: monitor
-# # # # #   vars:
-# # # # #     ansible_user: root
-# # # # #   tasks:
-# # # # #     - name: Retrieving the Loki Datasource UID from Grafana
-# # # # #       ansible.builtin.uri:
-# # # # #         url: "https://localhost:{{ grafana_port }}/api/datasources/name/{{ grafana_loki_datasource }}-manual"
-# # # # #         method: GET
-# # # # #         headers:
-# # # # #           Authorization: "Bearer {{ grafana_edit_token }}"
-# # # # #         return_content: yes
-# # # # #         validate_certs: false
-# # # # #       register: loki_datasource_info
-
-# # # # #     - name: Extracting the Loki Datasource UID
-# # # # #       ansible.builtin.set_fact:
-# # # # #         loki_datasource_uid: "{{ loki_datasource_info.json.uid }}"
-
-# # # # #     - name: Displaying the retrieved Loki Datasource UID
-# # # # #       ansible.builtin.debug:
-# # # # #         msg: "Retrieved Loki Datasource UID: {{ loki_datasource_uid }}"
-
-# # # # #     - name: Creating temporary {{ container_name }} directory if not exists
-# # # # #       ansible.builtin.file:
-# # # # #         path: "{{ temp_dir }}/{{ container_name }}"
-# # # # #         state: directory
-# # # # #         mode: '0755'
-# # # # #       delegate_to: localhost
-
-# # # # #     - name: Updating and staging the Grafana dashboard for {{ container_name }} with the retrieved Loki Datasource UID
-# # # # #       ansible.builtin.copy:
-# # # # #         content: "{{ lookup('ansible.builtin.file', ansible_playbooks_dir + '/containers/support-files/grafana-nginx-dashboard.yml') | replace(\"'{{ loki_datasource_uid }}'\", loki_datasource_uid) | replace(\"'{{ container_name }}'\", container_name) }}"
-# # # # #         dest: "{{ temp_dir }}/{{ container_name }}/grafana-dashboard.yml"
-# # # # #         force: true
-# # # # #         mode: '0644'
-# # # # #       delegate_to: localhost
-
-# # # # #     - name: Reading the content of the staged Grafana dashboard file for {{ container_name }}
-# # # # #       ansible.builtin.slurp:
-# # # # #         src: "{{ temp_dir }}/{{ container_name }}/grafana-dashboard.yml"
-# # # # #       register: staged_dashboard_content
-# # # # #       delegate_to: localhost
-
-# # # # #     - name: Displaying the content of the staged Grafana dashboard file for {{ container_name }}
-# # # # #       ansible.builtin.debug:
-# # # # #         msg: "Content of the staged Grafana dashboard file for {{ container_name }}:\n{{ staged_dashboard_content.content | b64decode }}"
-# # # # #       delegate_to: localhost
-
-# # # # #     - name: Reading the staged Grafana dashboard file
-# # # # #       ansible.builtin.slurp:
-# # # # #         src: "{{ temp_dir }}/{{ container_name }}/grafana-dashboard.yml"
-# # # # #       register: dashboard_file_content
-# # # # #       delegate_to: localhost
-
-# # # # #     - name: Checking if Grafana dashboard for {{ container_name }} already exists
-# # # # #       ansible.builtin.uri:
-# # # # #         url: "https://localhost:{{ grafana_port }}/apis/dashboard.grafana.app/{{ grafana_api_version }}/namespaces/default/dashboards/{{ container_name }}"
-# # # # #         method: GET
-# # # # #         headers:
-# # # # #           Authorization: "Bearer {{ grafana_edit_token }}"
-# # # # #         validate_certs: false
-# # # # #         status_code: [200, 404]
-# # # # #       register: existing_dashboard
-
-# # # # #     - name: Creating Grafana dashboard for {{ container_name }}
-# # # # #       ansible.builtin.uri:
-# # # # #         url: "https://localhost:{{ grafana_port }}/apis/dashboard.grafana.app/{{ grafana_api_version }}/namespaces/default/dashboards"
-# # # # #         method: POST
-# # # # #         headers:
-# # # # #           Authorization: "Bearer {{ grafana_edit_token }}"
-# # # # #           Content-Type: "application/json"
-# # # # #         body:
-# # # # #           apiVersion: "dashboard.grafana.app/{{ grafana_api_version }}"
-# # # # #           kind: Dashboard
-# # # # #           metadata:
-# # # # #             name: "{{ container_name }}"
-# # # # #           spec: "{{ (dashboard_file_content.content | b64decode | from_yaml).spec }}"
-# # # # #         body_format: json
-# # # # #         validate_certs: false
-# # # # #         status_code: [200, 201]
-# # # # #       when: existing_dashboard.status == 404
-
-# # # # #     - name: Updating Grafana dashboard for {{ container_name }}
-# # # # #       ansible.builtin.uri:
-# # # # #         url: "https://localhost:{{ grafana_port }}/apis/dashboard.grafana.app/{{ grafana_api_version }}/namespaces/default/dashboards/{{ container_name }}"
-# # # # #         method: PUT
-# # # # #         headers:
-# # # # #           Authorization: "Bearer {{ grafana_edit_token }}"
-# # # # #           Content-Type: "application/json"
-# # # # #         body:
-# # # # #           apiVersion: "dashboard.grafana.app/{{ grafana_api_version }}"
-# # # # #           kind: Dashboard
-# # # # #           metadata:
-# # # # #             name: "{{ container_name }}"
-# # # # #             resourceVersion: "{{ existing_dashboard.json.metadata.resourceVersion }}"
-# # # # #           spec: "{{ (dashboard_file_content.content | b64decode | from_yaml).spec }}"
-# # # # #         body_format: json
-# # # # #         validate_certs: false
-# # # # #         status_code: [200, 201]
-# # # # #       when: existing_dashboard.status == 200
-
-
-
+    - name: Showing Nginx service status
+      ansible.builtin.debug:
+        var: nginx_status.stdout
 
 # Deploy Grafana Dashboard
 - name: Deploy Grafana dashboard for Nginx
@@ -428,33 +322,12 @@
     - name: Displaying the retrieved Loki Datasource UID
       ansible.builtin.debug:
         msg: "Retrieved Loki Datasource UID: {{ loki_datasource_uid }}"
-
-    # - name: Creating temporary {{ container_name }} directory if not exists
-    #   ansible.builtin.file:
-    #     path: "{{ temp_dir }}/{{ container_name }}"
-    #     state: directory
-    #     mode: '0755'
-    #   delegate_to: localhost
-
     - name: Updating and staging the Grafana dashboard for {{ container_name }} with the retrieved Loki Datasource UID
       ansible.builtin.copy:
         content: "{{ lookup('ansible.builtin.file', ansible_playbooks_dir + '/containers/support-files/grafana-nginx-dashboard.json') | replace('{{ loki_datasource_uid }}', loki_datasource_uid) | replace('{{ container_name }}', container_name) }}"
-        # dest: "{{ temp_dir }}/{{ container_name }}/grafana-dashboard.json"
         dest: "{{ grafana_dashboards_dir }}/nginx-dashboard.json"
         force: true
         mode: '0644'
-      # delegate_to: localhost
-
-    # - name: Reading the content of the staged Grafana dashboard file for {{ container_name }}
-    #   ansible.builtin.slurp:
-    #     src: "{{ temp_dir }}/{{ container_name }}/grafana-dashboard.json"
-    #   register: staged_dashboard_content
-    #   delegate_to: localhost
-
-    # - name: Displaying the content of the staged Grafana dashboard file for {{ container_name }}
-    #   ansible.builtin.debug:
-    #     msg: "Content of the staged Grafana dashboard file for {{ container_name }}:\n{{ staged_dashboard_content.content | b64decode }}"
-    #   delegate_to: localhost
 
     - name: Deploying the Grafana dashboard for {{ container_name }}
       ansible.builtin.grafana_dashboard:
@@ -465,141 +338,67 @@
         path: "{{ grafana_dashboards_dir }}/nginx-dashboard.json"
         overwrite: true
 
-    # - name: Checking if Grafana dashboard for {{ container_name }} already exists
-    #   ansible.builtin.uri:
-    #     url: "https://localhost:{{ grafana_port }}/apis/dashboard.grafana.app/{{ grafana_api_version }}/namespaces/default/dashboards/{{ container_name }}"
-    #     method: GET
-    #     headers:
-    #       Authorization: "Bearer {{ grafana_edit_token }}"
-    #     validate_certs: false
-    #     status_code: [200, 404]
-    #   register: existing_dashboard
+# Configure Firewall
+- name: Configure container {{ container_id }} - {{ container_name }} firewall rules
+  hosts: nginx
+  vars:
+    ansible_user: root
+  tasks:
+    - name: Reset UFW to clear existing rules
+      community.general.ufw:
+        state: reset
 
-    # - name: Creating Grafana dashboard for {{ container_name }}
-    #   ansible.builtin.uri:
-    #     url: "https://localhost:{{ grafana_port }}/apis/dashboard.grafana.app/{{ grafana_api_version }}/namespaces/default/dashboards"
-    #     method: POST
-    #     headers:
-    #       Authorization: "Bearer {{ grafana_edit_token }}"
-    #       Content-Type: "application/json"
-    #     body:
-    #       apiVersion: "dashboard.grafana.app/{{ grafana_api_version }}"
-    #       kind: Dashboard
-    #       metadata:
-    #         name: "{{ container_name }}"
-    #       spec: "{{ (dashboard_file_content.content | b64decode | from_yaml).spec }}"
-    #     body_format: json
-    #     validate_certs: false
-    #     status_code: [200, 201]
-    #   when: existing_dashboard.status == 404
+    - name: Temporarily disable UFW to apply new rules
+      community.general.ufw:
+        state: disabled
 
-    # - name: Updating Grafana dashboard for {{ container_name }}
-    #   ansible.builtin.uri:
-    #     url: "https://localhost:{{ grafana_port }}/apis/dashboard.grafana.app/{{ grafana_api_version }}/namespaces/default/dashboards/{{ container_name }}"
-    #     method: PUT
-    #     headers:
-    #       Authorization: "Bearer {{ grafana_edit_token }}"
-    #       Content-Type: "application/json"
-    #     body:
-    #       apiVersion: "dashboard.grafana.app/{{ grafana_api_version }}"
-    #       kind: Dashboard
-    #       metadata:
-    #         name: "{{ container_name }}"
-    #         resourceVersion: "{{ existing_dashboard.json.metadata.resourceVersion }}"
-    #       spec: "{{ (dashboard_file_content.content | b64decode | from_yaml).spec }}"
-    #     body_format: json
-    #     validate_certs: false
-    #     status_code: [200, 201]
-    #   when: existing_dashboard.status == 200
+    - name: Setting default UFW policies
+      community.general.ufw:
+        default: "{{ item.action }}"
+        protocol: any
+        direction: "{{ item.direction }}"
+        comment: "{{ item.comment }}"
+      loop:
+        - { action: deny, direction: incoming, comment: Deny all incoming traffic by default }
+        - { action: allow, direction: outgoing, comment: Allow all outgoing traffic by default }
 
+    - name: Allow incoming traffic on port 22 from local network
+      community.general.ufw:
+        rule: allow
+        to_port: 22
+        protocol: any
+        direction: in
+        src: "{{ proxmox_network_subnet }}.0/24"
+        comment: Allow port 22 traffic from local network
 
+    - name: Allowing incoming traffic from Cloudflare tunnel
+      community.general.ufw:
+        rule: allow
+        #to_port: "10000-25499" THIS MUST ENABLED BUT CHARTIN SITES MUST BE UPDATED FROM PORT 44301 TO 15001 AND APACHE PORT FOR NEXTCLOUD MUST ALSO BE REVIEWED
+        protocol: tcp
+        direction: in
+        src: "{{ proxmox_network_subnet }}.{{ public_domain_tunnel_container_id }}/32"
+        comment: Allow incoming traffic from Cloudflare tunnel on Nextcloud Apache port
 
+    - name: Enable UFW
+      community.general.ufw:
+        state: enabled
 
+# Restart Container
+- name: Start/Stop container {{ container_id }} - {{ container_name }} as per settings
+  hosts: proxmox
+  become: yes
+  tasks:
+    - name: "Stopping container when requested"
+      ansible.builtin.shell:
+        cmd: pct stop {{ container_id }}
+      when: not (container_start | default(false))
 
+    - name: "Getting container status"
+      ansible.builtin.command:
+        cmd: pct status {{ container_id }}
+      register: container_status
 
-    # - name: Restarting the Grafana service to apply the new dashboard
-    #   ansible.builtin.service:
-    #     name: grafana-server
-    #     state: restarted
-
-    # - name: Creating Grafana dashboard directory
-    #   ansible.builtin.grafana_dashboards:
-    #     state: present
-    #     url: "https://localhost:{{ grafana_port }}"
-    #     grafana_api_key: "{{ grafana_edit_token }}"
-    #     overwrite: true
-    #     path: "{{ ansible_playbooks_dir }}/containers/support-files/grafana-nginx-dashboard.json"
-
-
-# - name: Deploy Grafana dashboard for Nginx
-#   hosts: monitor
-#   vars:
-#     ansible_user: root
-#   tasks:
-#     - name: Creating Grafana dashboard directory
-#       ansible.builtin.grafana_dashboards:
-
-# # Configure Firewall
-# - name: Configure container {{ container_id }} - {{ container_name }} firewall rules
-#   hosts: nginx
-#   vars:
-#     ansible_user: root
-#   tasks:
-#     - name: Reset UFW to clear existing rules
-#       community.general.ufw:
-#         state: reset
-
-#     - name: Temporarily disable UFW to apply new rules
-#       community.general.ufw:
-#         state: disabled
-
-#     - name: Setting default UFW policies
-#       community.general.ufw:
-#         default: "{{ item.action }}"
-#         protocol: any
-#         direction: "{{ item.direction }}"
-#         comment: "{{ item.comment }}"
-#       loop:
-#         - { action: deny, direction: incoming, comment: Deny all incoming traffic by default }
-#         - { action: allow, direction: outgoing, comment: Allow all outgoing traffic by default }
-
-#     - name: Allow incoming traffic on port 22 from local network
-#       community.general.ufw:
-#         rule: allow
-#         to_port: 22
-#         protocol: any
-#         direction: in
-#         src: "{{ proxmox_network_subnet }}.0/24"
-#         comment: Allow port 22 traffic from local network
-
-#     - name: Allowing incoming traffic from Cloudflare tunnel
-#       community.general.ufw:
-#         rule: allow
-#         #to_port: "10000-25499" THIS MUST ENABLED BUT CHARTIN SITES MUST BE UPDATED FROM PORT 44301 TO 15001 AND APACHE PORT FOR NEXTCLOUD MUST ALSO BE REVIEWED
-#         protocol: tcp
-#         direction: in
-#         src: "{{ proxmox_network_subnet }}.{{ public_domain_tunnel_container_id }}/32"
-#         comment: Allow incoming traffic from Cloudflare tunnel on Nextcloud Apache port
-
-#     - name: Enable UFW
-#       community.general.ufw:
-#         state: enabled
-
-# # Restart Container
-# - name: Start/Stop container {{ container_id }} - {{ container_name }} as per settings
-#   hosts: proxmox
-#   become: yes
-#   tasks:
-#     - name: "Stopping container when requested"
-#       ansible.builtin.shell:
-#         cmd: pct stop {{ container_id }}
-#       when: not (container_start | default(false))
-
-#     - name: "Getting container status"
-#       ansible.builtin.command:
-#         cmd: pct status {{ container_id }}
-#       register: container_status
-
-#     - name: "Displaying container status"
-#       debug:
-#         msg: "Container {{ container_id }} status: {{ container_status.stdout }}"
+    - name: "Displaying container status"
+      debug:
+        msg: "Container {{ container_id }} status: {{ container_status.stdout }}"
