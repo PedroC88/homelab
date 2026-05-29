@@ -29,3 +29,6 @@ container_default_install_root_ca: true
 nginx_gpg_key: 573BFD6B3D8FBC641079A6ABABF5BD827BD9BF62
 nginx_sites_config_directory: "/etc/nginx/conf.sites.d"
 nginx_server_config_directory: "/etc/nginx/conf.server.d"
+
+# Grafana Settings Configuration
+grafana_api_version: "v2alpha1"

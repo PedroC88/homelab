@@ -230,7 +230,7 @@
       loop:
         - /etc/grafana/provisioning
         - /etc/grafana/provisioning/datasources
-        - /etc/grafana/provisioning/dashboards
+        - "{{ grafana_dashboards_dir }}"
 
     - name: Configuring Prometheus datasource for Grafana
       ansible.builtin.copy:
@@ -253,7 +253,7 @@
         group: grafana
         mode: '0644'
 
-    # Install Loki
+    # Install Loki and create datasource
     - name: Installing Loki
       ansible.builtin.apt:
        name: loki
@@ -265,6 +265,18 @@
         name: loki
         enabled: yes
         state: started
+
+    - name: Configuring Loki datasource for Grafana
+      ansible.builtin.grafana_datasource:
+        state: present
+        url: "https://localhost:{{ grafana_port }}"
+        grafana_api_key: "{{ grafana_edit_token }}"
+        name: "{{ grafana_loki_datasource }}"
+        ds_type: loki
+        access: proxy
+        ds_url: http://localhost:3100
+        is_default: false
+        validate_certs: false
 
     # Install Grafana
     - name: Installing Grafana
@@ -337,8 +349,8 @@
               updateIntervalSeconds: 10
               allowUiUpdates: true
               options:
-                path: /etc/grafana/provisioning/dashboards
-        dest: /etc/grafana/provisioning/dashboards/dashboard.yml
+                path: {{ grafana_dashboards_dir }}
+        dest: "{{ grafana_dashboards_dir }}/dashboard.yml"
         owner: grafana
         group: grafana
         mode: '0644'
@@ -346,7 +358,7 @@
     - name: Downloading Grafana dashboards from grafana.com
       ansible.builtin.get_url:
         url: "https://grafana.com/api/dashboards/{{ item.id }}/revisions/{{ item.revision }}/download"
-        dest: "/etc/grafana/provisioning/dashboards/{{ item.name }}.json"
+        dest: "{{ grafana_dashboards_dir }}/{{ item.name }}.json"
         owner: grafana
         group: grafana
         mode: '0644'
@@ -358,7 +370,7 @@
 
     - name: Updating datasource references in downloaded dashboards
       ansible.builtin.replace:
-        path: "/etc/grafana/provisioning/dashboards/{{ item.name }}.json"
+        path: "{{ grafana_dashboards_dir }}/{{ item.name }}.json"
         regexp: '"datasource":\s*"[^"]*"'
         replace: '"datasource": "Prometheus"'
       loop: "{{ grafana_dashboards }}"
@@ -368,7 +380,7 @@
 
     - name: Updating datasource uid references in downloaded dashboards
       ansible.builtin.replace:
-        path: "/etc/grafana/provisioning/dashboards/{{ item.name }}.json"
+        path: "{{ grafana_dashboards_dir }}/{{ item.name }}.json"
         regexp: '"datasource":\s*{\s*"type":\s*"[^"]*",\s*"uid":\s*"[^"]*"\s*}'
         replace: '"datasource": "Prometheus"'
       loop: "{{ grafana_dashboards }}"
@@ -379,7 +391,7 @@
     - name: Copying custom Grafana dashboards
       ansible.builtin.copy:
         src: "{{ ansible_playbooks_dir }}/containers/support-files/{{ item.source_file }}"
-        dest: "/etc/grafana/provisioning/dashboards/{{ item.name }}.json"
+        dest: "{{ grafana_dashboards_dir }}/{{ item.name }}.json"
         owner: grafana
         group: grafana
         mode: '0644'
