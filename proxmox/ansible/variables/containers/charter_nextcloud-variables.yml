@@ -29,3 +29,4 @@ nextcloud_s3_console_port: "{{ container_id }}01"
 nextcloud_s3_api_port: "{{ container_id }}02"
 nextcloud_s3_storage_buckets:
   - nc-primary # The first entry must be the primary bucket used for Nextcloud's default storage
+nextcloud_charter_domain: "corredorescharter.com"

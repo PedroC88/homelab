@@ -145,51 +145,25 @@
         msg: "Caddy service is not running after restart. Please check the service status and logs for more details."
       when: "'running' not in caddy_status.stdout"
 
-# # Configure Firewall
-# - name: Configure container {{ container_id }} - {{ container_name }} firewall rules
-#   hosts: cloudflare
-#   vars:
-#     ansible_user: root
-#   tasks:
-#     - name: Reset UFW to clear existing rules
-#       community.general.ufw:
-#         state: reset
+# Configure Nginx Proxy
+- name: Configure Nginx Proxy for {{ container_id }} - {{ container_name }}
+  hosts: nginx
+  vars:
+    ansible_user: root
+    service_name: www
+    service_port: "{{ corredores_charter_port }}"
+    service_container_id: "{{ public_domain_tunnel_container_id }}"
+    domain_name: "{{ corredores_charter_domain }}"
+    origin_protocol: "https"
+  tasks:
+    # Configure Nginx server for NextCloud container
+    - name: Include Nginx server configuration tasks
+      ansible.builtin.include_tasks: templates/nginx-server-add.yml
 
-#     - name: Temporarily disable UFW to apply new rules
-#       community.general.ufw:
-#         state: disabled
+    # Configure Firewall to allow access to NextCloud setup page only from the public domain tunnel container
+    - name: Allow incoming traffic on port {{ service_port }} from domain container
+      ansible.builtin.include_tasks: templates/nginx-firewall-allow.yml
 
-#     - name: Setting default UFW policies
-#       community.general.ufw:
-#         default: "{{ item.action }}"
-#         protocol: any
-#         direction: "{{ item.direction }}"
-#         comment: "{{ item.comment }}"
-#       loop:
-#         - { action: deny, direction: incoming, comment: Deny all incoming traffic by default }
-#         - { action: allow, direction: outgoing, comment: Allow all outgoing traffic by default }
-
-#     - name: Allow incoming traffic on port 22 from local network
-#       community.general.ufw:
-#         rule: allow
-#         to_port: 22
-#         protocol: any
-#         direction: in
-#         src: "{{ proxmox_network_subnet }}.0/24"
-#         comment: Allow port 22 traffic from local network
-
-#     - name: Allow Incoming traffic on port {{ corredores_charter_port }} from local proxy container for https://corredorescharter.com
-#       community.general.ufw:
-#         rule: allow
-#         to_port: "{{ corredores_charter_port }}"
-#         protocol: tcp
-#         direction: in
-#         src: "{{ proxmox_network_subnet }}.{{ REVIEW_THIS_VARIABLE }}/24"
-#         comment: Allow port {{ corredores_charter_port }} traffic from local proxy container
-
-#     - name: Apply changes and enable UFW
-#       community.general.ufw:
-#         state: enabled
 
 # Restart Container
 - name: Start/Stop container {{ container_id }} - {{ container_name }} as per settings
