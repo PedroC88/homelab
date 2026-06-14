@@ -5,6 +5,7 @@ generateProxmoxSshKey: no
 installAnsible: no
 updateProxmoxDataCenterSettings: no
 deployTrueNasVM: no
+configureTrueNasStorage: no
 enableProxmoxHardwareMonitoring: no
 deployNginxProxy: no
 deployCloudflare: no

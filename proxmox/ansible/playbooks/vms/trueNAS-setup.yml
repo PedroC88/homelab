@@ -43,3 +43,163 @@
         nextVirtio=$(( $(qm config {{ vm_id }} | grep -o '^virtio[0-9]\+' | sed 's/virtio//' | sort -n | tail -1) +1))
         ls /dev/disk/by-id | grep "{{ vm_disks_passthrough_search_string }}" | awk '{print "qm set {{ vm_id }} -virtio" NR+$nextVirtio " /dev/disk/by-id/" $0}' | bash
       when: (vm_disks_passthrough_search_string | default("")) != ""
+
+- name: Provision TrueNAS Storage for Proxmox
+  hosts: nas
+  tasks:
+    - name: Querying NAS for dataset {{ nas_thin_storage_dataset }} for Proxmox Thin Storage
+      ansible.builtin.command:
+        cmd: >-
+          midclt -K "{{ nas_app_manager_api_key }}"
+          call pool.dataset.query
+          '[["name","=","{{ nas_thin_storage_dataset }}"]]'
+      register: dataset_query_result
+      changed_when: false
+
+    - name: Creating dataset {{ nas_thin_storage_dataset }} for Proxmox Thin Storage
+      ansible.builtin.command:
+        cmd: >-
+          midclt -K "{{ nas_app_manager_api_key }}"
+          call pool.dataset.create
+          '{"name":"{{ nas_thin_storage_dataset }}","type":"FILESYSTEM","compression":"LZ4", "create_ancestors": true}'
+      when: dataset_query_result.stdout == "[]"
+
+    - name: Granting full dataset filesystem permissions for Proxmox via TrueNAS API
+      ansible.builtin.command:
+        cmd: >-
+          midclt -K "{{ nas_app_manager_api_key }}"
+          call filesystem.setperm
+          '{"path":"/mnt/{{ nas_thin_storage_dataset }}","uid":0,"gid":0,"mode":"777","options":{"stripacl":true,"recursive":false,"traverse":false}}'
+      register: dataset_setperm_job
+      changed_when: (dataset_setperm_job.stdout | trim | length) > 0
+
+    - name: Waiting for dataset permission job to complete
+      ansible.builtin.command:
+        cmd: >-
+          midclt -K "{{ nas_app_manager_api_key }}"
+          call core.job_wait {{ dataset_setperm_job.stdout | trim }}
+      register: dataset_setperm_wait_result
+      changed_when: false
+
+    - name: Reading dataset permission job status
+      ansible.builtin.command:
+        cmd: >-
+          midclt -K "{{ nas_app_manager_api_key }}"
+          call core.get_jobs
+          '[["id","=",{{ dataset_setperm_job.stdout | trim }}]]'
+      register: dataset_setperm_job_status
+      changed_when: false
+
+    - name: Validating dataset permission job succeeded
+      ansible.builtin.assert:
+        that:
+          - (dataset_setperm_job_status.stdout | from_json | length) > 0
+          - ((dataset_setperm_job_status.stdout | from_json | first).state | default('')) == 'SUCCESS'
+        fail_msg: >-
+          filesystem.setperm job {{ dataset_setperm_job.stdout | trim }} did not complete successfully.
+          Job data: {{ dataset_setperm_job_status.stdout }}
+
+    - name: Querying NAS for NFS export for dataset {{ nas_thin_storage_dataset }}
+      ansible.builtin.command:
+        cmd: >-
+          midclt -K "{{ nas_app_manager_api_key }}"
+          call sharing.nfs.query
+          '[["path","=","/mnt/{{ nas_thin_storage_dataset }}"]]'
+      register: nfs_export_query_result
+      changed_when: false
+
+    - name: Creating NFS export for dataset {{ nas_thin_storage_dataset }}
+      ansible.builtin.command:
+        cmd: >-
+          midclt -K "{{ nas_app_manager_api_key }}"
+          call sharing.nfs.create
+          '{"path":"/mnt/{{ nas_thin_storage_dataset }}","hosts":["{{ proxmox_server_ip }}"],"maproot_user":"root","maproot_group":"root","ro":false}'
+      when: nfs_export_query_result.stdout == "[]"
+      register: nfs_export_creation_result
+      changed_when: nfs_export_creation_result.stdout != "[]"
+
+    - name: Querying NAS for NFS export for dataset {{ nas_thin_storage_dataset }} after creation
+      ansible.builtin.command:
+        cmd: >-
+          midclt -K "{{ nas_app_manager_api_key }}"
+          call sharing.nfs.query
+          '[["path","=","/mnt/{{ nas_thin_storage_dataset }}"]]'
+      register: nfs_export_query_after_creation_result
+      changed_when: false
+
+    - name: Displaying NFS export details for dataset {{ nas_thin_storage_dataset }}
+      ansible.builtin.debug:
+        msg: "NFS export for dataset {{ nas_thin_storage_dataset }}: {{ nfs_export_query_after_creation_result.stdout }}"
+
+    - name: Granting permissions to the NFS export for dataset {{ nas_thin_storage_dataset }}
+      ansible.builtin.command:
+        cmd: >-
+          midclt -K "{{ nas_app_manager_api_key }}"
+          call sharing.nfs.update {{ (nfs_export_query_after_creation_result.stdout | from_json | first).id }}
+          '{"hosts":["{{ proxmox_server_ip }}"],"maproot_user":"root","maproot_group":"root","ro":false}'
+      register: nfs_export_permission_update_result
+      changed_when: nfs_export_permission_update_result.stdout != "[]"
+
+- name: Configure TrueNAS Storage
+  hosts: pve1
+  become: yes
+  tasks:
+    - name: Querying Proxmox storage {{ proxmox_thin_storage_name }}
+      ansible.builtin.command:
+        cmd: >-
+          pvesh get /storage/{{ proxmox_thin_storage_name }} --output-format json
+      register: proxmox_storage_query_result
+      failed_when: false
+      changed_when: false
+
+    - name: Creating Proxmox Thin Storage with NFS export from TrueNAS
+      ansible.builtin.command:
+        cmd: >-
+          pvesm add nfs {{ proxmox_thin_storage_name }}
+          --server {{ nas_server_ip }}
+          --export /mnt/{{ nas_thin_storage_dataset }}
+          --options vers=3,proto=tcp
+      when: proxmox_storage_query_result.rc != 0
+      register: proxmox_storage_creation_result
+      changed_when: proxmox_storage_creation_result.rc == 0
+
+    - name: Updating Proxmox NFS storage server/export/options
+      ansible.builtin.command:
+        cmd: >-
+          pvesh set /storage/{{ proxmox_thin_storage_name }}
+          --server {{ nas_server_ip }}
+          --export /mnt/{{ nas_thin_storage_dataset }}
+          --options vers=3,proto=tcp
+      when: proxmox_storage_query_result.rc == 0
+      register: proxmox_storage_update_result
+      changed_when: proxmox_storage_update_result.rc == 0
+
+    - name: Ensuring storage content supports VM and container disks
+      ansible.builtin.command:
+        cmd: >-
+          pvesh set /storage/{{ proxmox_thin_storage_name }} --content images,rootdir
+      register: proxmox_storage_content_result
+      changed_when: proxmox_storage_content_result.rc == 0
+
+    - name: Reading Proxmox storage configuration for validation
+      ansible.builtin.command:
+        cmd: >-
+          pvesh get /storage/{{ proxmox_thin_storage_name }} --output-format json
+      register: proxmox_storage_config_json
+      changed_when: false
+
+    - name: Validating storage content contains images and rootdir
+      ansible.builtin.assert:
+        that:
+          - "'images' in ((proxmox_storage_config_json.stdout | from_json).content | default(''))"
+          - "'rootdir' in ((proxmox_storage_config_json.stdout | from_json).content | default(''))"
+        fail_msg: >-
+          Storage {{ proxmox_thin_storage_name }} does not expose both images and rootdir content.
+
+    - name: Validating Proxmox can write to NFS storage directories
+      ansible.builtin.command:
+        cmd: >-
+          sh -c "mkdir -p /mnt/pve/{{ proxmox_thin_storage_name }}/images /mnt/pve/{{ proxmox_thin_storage_name }}/private
+          && touch /mnt/pve/{{ proxmox_thin_storage_name }}/images/.ansible-write-test
+          && rm -f /mnt/pve/{{ proxmox_thin_storage_name }}/images/.ansible-write-test"
+      changed_when: false

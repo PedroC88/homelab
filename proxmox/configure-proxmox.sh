@@ -15,6 +15,7 @@ ifGenerateProxmoxSshKey=$(grep -E '^generateProxmoxSshKey: yes' "$deploymentSett
 ifInstallAnsible=$(grep -E '^installAnsible: yes' "$deploymentSettings")
 ifUpdateProxmoxDataCenterSettings=$(grep -E '^updateProxmoxDataCenterSettings: yes' "$deploymentSettings")
 ifDeployTrueNasVM=$(grep -E '^deployTrueNasVM: yes' "$deploymentSettings")
+ifConfigureTrueNasStorage=$(grep -E '^configureTrueNasStorage: yes' "$deploymentSettings")
 ifEnableProxmoxHardwareMonitoring=$(grep -E '^enableProxmoxHardwareMonitoring: yes' "$deploymentSettings")
 ifDeployNginxProxy=$(grep -E '^deployNginxProxy: yes' "$deploymentSettings")
 ifDeployCloudflare=$(grep -E '^deployCloudflare: yes' "$deploymentSettings")
@@ -100,7 +101,7 @@ sed -i -E "s#temp_dir:.*#temp_dir: $scriptRootPath/$TEMP_DIR#" ansible/variables
 sed -i -E "s#ansible_dir:.*#ansible_dir: $scriptRootPath/$ansible_relative_path#" ansible/variables/source-code-variables.yml
 sed -i -E "s#variable_templates_dir:.*#variable_templates_dir: $scriptRootPath/$variables_templates_relative_path#" ansible/variables/source-code-variables.yml
 sed -i -E "s#ansible_inventories_dir:.*#ansible_inventories_dir: $scriptRootPath/$ansible_inventories_relative_path#" ansible/variables/source-code-variables.yml
-sed -i -E "s#ansible_ssh_private_key_file=.*#ansible_ssh_private_key_file=$SSH_KEYS_PATH/proxmox_id_ed25519#" ansible/inventories/proxmox-inventory.ini
+sed -i -E "s#ansible_ssh_private_key_file=.*#ansible_ssh_private_key_file=$SSH_KEYS_PATH/proxmox_id_ed25519#" ansible/inventories/pve1-inventory.ini
 sed -i -E "s#terraform_dir:.*#terraform_dir: $scriptRootPath/$terraform_relative_path#" ansible/variables/source-code-variables.yml
 sed -i -E "s#terraform_templates_vms_dir:.*#terraform_templates_vms_dir: $scriptRootPath/$terraform_instances_vms_relative_path#" ansible/variables/source-code-variables.yml
 
@@ -131,6 +132,31 @@ fi
 if [[ ! -z $ifDeployTrueNasVM ]]; then
     deploy-vm "trueNAS" || exit 1
 
+    vm_id=$(grep -oP 'vm_id: \K\d+' $ansible_vars_relative_path/vms/trueNAS-variables.yml)
+
+    echo -e "${YELLOW}****************************************************************************
+TrueNAS Virtual Machine deployment completed successfully.
+Before continuing, ensure to complete the following steps:
+1. Manually install TrueNAS on the VM
+  1.a The ISO should already be mounted to the VM's CD/DVD drive
+  1.b Follow the official installation guide: https://www.truenas.com/docs/scale/25.10/gettingstarted/install/
+2. Make sure the trueNAS web interface is accessible on the following IP: ${PROXMOX_NETWORK_SUBNET}.$vm_id
+3. Generate an API key for the TrueNAS VM to allow Ansible to manage it (required for automatic storage configuration)
+    3.a Update the nas_app_manager_api_key variable in ansible/variables/nas-infrastructure.yml with the generated API key
+4. Create a default dataset and update the nas_default_pool variable in ansible/variables/nas-infrastructure.yml with the name of that dataset (e.g. NAS)
+5. Create a SMB share called plex (if deploying the Plex or torrents containers)
+6. Create a User called plex with rwx access to the plex share (make note of the user password, you will be prompted for it later)
+7. Optionally configure the TrueNAS VM to use an SSL certificate for secure access (via the web UI)
+   7.a A self-signed certificate is already generated at ${SSL_CERTIFICATES_PATH}
+7. Optionally configure alerts for the TrueNAS VM to notify you of any issues.
+****************************************************************************${NC}"
+
+elif [[ ! $ifSkipSilently ]]; then
+    echo -e "${YELLOW}Skipping TrueNAS Virtual Machine deployment.${NC}"
+fi
+
+# Configure TrueNAS storage using Ansible
+if [[ ! -z $ifConfigureTrueNasStorage ]]; then
     if ! ansible-playbook \
             -i "./ansible/inventories/pve1-inventory.ini" \
             -i "./ansible/inventories/nas-inventory.ini" \
@@ -142,23 +168,6 @@ if [[ ! -z $ifDeployTrueNasVM ]]; then
         echo -e "$FINAL_MESSAGE_ERROR"
         exit 1
     fi
-
-    vm_id=$(grep -oP 'vm_id: \K\d+' $ansible_vars_relative_path/vms/trueNAS-variables.yml)
-
-    echo -e "${YELLOW}****************************************************************************
-TrueNAS Virtual Machine deployment completed successfully.
-Before continuing, ensure to complete the following steps:
-1. Manually install TrueNAS on the VM
-  1.a The ISO should already be mounted to the VM's CD/DVD drive
-  1.b Follow the official installation guide: https://www.truenas.com/docs/scale/25.04/gettingstarted/install/
-2. Configure your storage as desired
-3. Create a SMB share called plex (if deploying the Plex or torrents containers)
-4. Create a User called plex with rwx access to the plex share (make note of the user password, you will be prompted for it later)
-5. Make sure the trueNAS web interface is accessible on the following IP: ${PROXMOX_NETWORK_SUBNET}.$vm_id
-6. Optionally configure the TrueNAS VM to use an SSL certificate for secure access (via the web UI)
-   6.a A self-signed certificate is already generated at ${SSL_CERTIFICATES_PATH}
-7. Optionally configure alerts for the TrueNAS VM to notify you of any issues.
-****************************************************************************${NC}"
 elif [[ ! $ifSkipSilently ]]; then
     echo -e "${YELLOW}Skipping TrueNAS storage configuration.${NC}"
 fi
