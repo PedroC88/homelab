@@ -1,5 +1,5 @@
 - name: Download and install the latest version of a Proxmox container using Terraform
-  hosts: proxmox
+  hosts: pve1
   gather_facts: true
   tasks:
     - name : "Creating Terraform instance directory at {{ terraform_dir }}/{{ container_type }}/instances/{{ container_name }}"
@@ -42,6 +42,9 @@
       loop:
         - .terraform
         - .terraform.lock.hcl
+        - terraform.tfstate
+        - terraform.tfstate.backup
+        - tfplan
       delegate_to: localhost
 
     - name: "Initializing Terraform in {{ terraform_dir }}/{{ container_type }}/instances/{{ container_name }}"
@@ -148,9 +151,20 @@
       when: container_type == 'lxc'
 
 #------- OS SETUP -------
+    - name: Checking if container {{ container_id }} is running
+      ansible.builtin.shell: |
+        pct status {{ container_id }} | grep -oP "status: \K\w+"
+      register: container_status_result
+      failed_when: container_status_result.rc != 0
+      changed_when: false
+
     - name: "Starting container {{ container_id }}"
-      ansible.builtin.shell:
-        cmd: pct start {{ container_id }}
+      ansible.builtin.shell: |
+        pct start {{ container_id }}
+      when: container_status_result.stdout != "running"
+      register: container_start_result
+      failed_when: container_start_result.rc != 0
+      changed_when: container_start_result.rc == 0
 
     - name: "Setting timezone to same as host"
       ansible.builtin.shell: |
@@ -161,5 +175,5 @@
       failed_when: timezone_result.rc != 0
 
     - name: "Stopping container {{ container_id }}"
-      ansible.builtin.shell:
-        cmd: pct stop {{ container_id }}
+      ansible.builtin.shell: |
+        pct stop {{ container_id }}

@@ -10,24 +10,28 @@ vm_memory_total: 12288 # 12GB
 vm_memory_swap: 4096 # 4GB
 vm_cores: 2
 vm_onboot: true
-vm_start: false
-vm_startup_order: 25
+vm_start: true
+vm_startup_order: 10
 vm_startup_delay: 60
 
 # Storage Configuration
 vm_storage: "m2-thin-pool"
 vm_storage_size: 32
-vm_disk_0_url: "https://download.sys.truenas.net/TrueNAS-SCALE-Fangtooth/25.04.1/TrueNAS-SCALE-25.04.1.iso"
-vm_disk_0_content_type: "iso"
+vm_disk_0_url: "https://download.sys.truenas.net/TrueNAS-SCALE-Goldeye/25.10.4/TrueNAS-SCALE-25.10.4.iso"
+vm_disk_0_content_type: "iso" # Use "import" for raw and qcow2 images; and "iso" for ISO images
+vm_disk_0_file_format: "iso" # Specify the file format for imported disk images (e.g., "qcow2", "raw", "iso")
 vm_disk_0_interface: "virtio0"
 vm_disk_0_mount_as_cdrom: true
+vm_vga_type: "virtio"
 vm_disks_passthrough_search_string: "T-FORCE"
-#vm_network_mac_address: "" # Optional. Specify MAC Address in format XX:XX:XX:XX:XX:XX (usefull for redeploying with the same MAC for DHCP reservations)
+vm_network_mac_address: "BC:24:11:50:FF:58" # Optional. Specify MAC Address in format XX:XX:XX:XX:XX:XX (usefull for redeploying with the same MAC for DHCP reservations)
 
 # System Configuration
 vm_os_type: "l26"
 vm_bios_type: "ovmf"
 vm_qemu_agent_enabled: false
 
-#User Configuration
+# User Accounts
+vm_setup_cloud_init: false
+vm_root_user: "truenas_admin"
 vm_default_user: "truenas_admin"

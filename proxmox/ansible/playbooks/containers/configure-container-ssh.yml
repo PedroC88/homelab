@@ -26,7 +26,7 @@
         backup: no
 
 - name: Install and configure SSH for container {{ container_id }}
-  hosts: proxmox
+  hosts: pve1
   become: yes
   tasks:
     - name: "Starting container if not already running"

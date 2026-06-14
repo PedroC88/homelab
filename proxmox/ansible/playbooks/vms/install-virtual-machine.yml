@@ -1,5 +1,5 @@
 - name: Download and install the latest version of a Proxmox virtual machine using Terraform
-  hosts: proxmox
+  hosts: pve1
   gather_facts: true
   tasks:
     # Downloading and preparing the VM disk image

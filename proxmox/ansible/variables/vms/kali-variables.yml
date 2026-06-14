@@ -30,6 +30,7 @@ vm_bios_type: "seabios"
 vm_qemu_agent_enabled: true
 
 # User Accounts
+vm_setup_cloud_init: true
 vm_root_user: "root"
 vm_root_password: "7mK$xQ.nP9_hB2vW@jL"
 vm_default_user: "kali"

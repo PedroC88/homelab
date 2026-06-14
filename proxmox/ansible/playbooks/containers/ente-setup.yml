@@ -463,7 +463,7 @@
         var: ente_status.stdout
 
 - name: Start/Stop container {{ container_id }} - {{ container_name }} as per settings
-  hosts: proxmox
+  hosts: pve1
   become: yes
   tasks:
     - name: "Stop container when requested"

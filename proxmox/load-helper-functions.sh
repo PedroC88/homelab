@@ -344,7 +344,7 @@ deploy-vm() {
     # Deploy the VM using Terraform
     echo "Deploying $vm_name VM using Ansible and Terraform..."
     if ! ansible-playbook \
-            -i "./ansible/inventories/proxmox-inventory.ini" \
+            -i "./ansible/inventories/pve1-inventory.ini" \
             -e "@./ansible/variables/source-code-variables.yml" \
             -e "@./ansible/variables/proxmox-infrastructure.yml" \
             -e "@./ansible/variables/vms/$vm_name-variables.yml" \
@@ -357,7 +357,7 @@ deploy-vm() {
     if [[ $configure_vm == true ]]; then
         echo "Configuring $vm_name VM using Ansible..."
         if ! ansible-playbook \
-                -i "./ansible/inventories/proxmox-inventory.ini" \
+                -i "./ansible/inventories/pve1-inventory.ini" \
                 -i "./ansible/inventories/nas-inventory.ini" \
                 -i "./ansible/inventories/nginx-inventory.ini" \
                 -i "./ansible/inventories/vms/$vm_name-inventory.ini" \
@@ -402,7 +402,7 @@ configure-vm() {
 
     # Run the VM setup Ansible playbook
     if ! ansible-playbook \
-            -i "./ansible/inventories/proxmox-inventory.ini" \
+            -i "./ansible/inventories/pve1-inventory.ini" \
             -i "./ansible/inventories/vms/$vm_name-inventory.ini" \
             -e "@./ansible/variables/source-code-variables.yml" \
             -e "@./ansible/variables/proxmox-infrastructure.yml" \
@@ -415,7 +415,7 @@ configure-vm() {
     # Run the VM setup Ansible playbook
     echo "Configuring $vm_name VM using Ansible..."
     if ! ansible-playbook \
-            -i "./ansible/inventories/proxmox-inventory.ini" \
+            -i "./ansible/inventories/pve1-inventory.ini" \
             -i "./ansible/inventories/nas-inventory.ini" \
             -i "./ansible/inventories/nginx-inventory.ini" \
             -i "./ansible/inventories/containers/$container_name-inventory.ini" \
@@ -470,7 +470,7 @@ deploy-container() {
     # Deploy the container using Terraform
     echo "Deploying $container_type $container_description using Ansible and Terraform..."
     if ! ansible-playbook \
-            -i "./ansible/inventories/proxmox-inventory.ini" \
+            -i "./ansible/inventories/pve1-inventory.ini" \
             -e "@./ansible/variables/source-code-variables.yml" \
             -e "@./ansible/variables/proxmox-infrastructure.yml" \
             -e "@./ansible/variables/nas-infrastructure.yml" \
@@ -483,7 +483,7 @@ deploy-container() {
     # Deploy an SSH key for the container
     echo "Configuring SSH access for $container_type container $container_description..."
     if ! ansible-playbook \
-            -i "./ansible/inventories/proxmox-inventory.ini" \
+            -i "./ansible/inventories/pve1-inventory.ini" \
             -e "@./ansible/variables/source-code-variables.yml" \
             -e "@./ansible/variables/proxmox-infrastructure.yml" \
             -e "@./ansible/variables/containers/$container_name-variables.yml" \
@@ -516,7 +516,7 @@ deploy-container() {
     # Run the container setup Ansible playbook
     echo "Configuring $container_type container $container_description using Ansible..."
     if ! ansible-playbook \
-            -i "./ansible/inventories/proxmox-inventory.ini" \
+            -i "./ansible/inventories/pve1-inventory.ini" \
             -i "./ansible/inventories/nas-inventory.ini" \
             -i "./ansible/inventories/nginx-inventory.ini" \
             -i "./ansible/inventories/monitor-inventory.ini" \

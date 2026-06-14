@@ -344,11 +344,11 @@
   vars:
     ansible_user: root
   tasks:
-    - name: Reset UFW to clear existing rules
+    - name: Resetting UFW to clear existing rules
       community.general.ufw:
         state: reset
 
-    - name: Temporarily disable UFW to apply new rules
+    - name: Temporarily disabling UFW to apply new rules
       community.general.ufw:
         state: disabled
 
@@ -362,7 +362,7 @@
         - { action: deny, direction: incoming, comment: Deny all incoming traffic by default }
         - { action: allow, direction: outgoing, comment: Allow all outgoing traffic by default }
 
-    - name: Allow incoming traffic on port 22 from local network
+    - name: Allowing incoming traffic on port 22 from local network
       community.general.ufw:
         rule: allow
         to_port: 22
@@ -371,14 +371,14 @@
         src: "{{ proxmox_network_subnet }}.0/24"
         comment: Allow port 22 traffic from local network
 
-    - name: Allowing incoming traffic from Cloudflare tunnel
+    - name: Allowing incoming traffic from site-monitor for health checks
       community.general.ufw:
         rule: allow
-        #to_port: "10000-25499" THIS MUST ENABLED BUT CHARTIN SITES MUST BE UPDATED FROM PORT 44301 TO 15001 AND APACHE PORT FOR NEXTCLOUD MUST ALSO BE REVIEWED
+        to_port: any
         protocol: tcp
         direction: in
-        src: "{{ proxmox_network_subnet }}.{{ public_domain_tunnel_container_id }}/32"
-        comment: Allow incoming traffic from Cloudflare tunnel on Nextcloud Apache port
+        src: "192.168.4.109/32"
+        comment: Allow traffic from site-monitor for health checks
 
     - name: Enable UFW
       community.general.ufw:
@@ -386,7 +386,7 @@
 
 # Restart Container
 - name: Start/Stop container {{ container_id }} - {{ container_name }} as per settings
-  hosts: proxmox
+  hosts: pve1
   become: yes
   tasks:
     - name: "Stopping container when requested"

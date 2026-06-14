@@ -17,7 +17,7 @@ container_start: true
 container_storage: "m2-thin-pool"
 container_storage_size: 6
 container_template: "debian-13-standard_13.1-2_amd64.tar.zst"
-#container_mac_address: "" # Specify MAC Address in format XX:XX:XX:XX:XX:XX (usefull for redeploying with the same MAC for DHCP reservations)
+container_mac_address: "BC:24:11:A8:9B:0F" # Specify MAC Address in format XX:XX:XX:XX:XX:XX (usefull for redeploying with the same MAC for DHCP reservations)
 
 # Nginx Proxy Container Standard Details
 container_default_user_group: "nginx"

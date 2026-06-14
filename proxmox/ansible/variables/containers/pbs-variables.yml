@@ -15,7 +15,7 @@ container_onboot: true
 container_start: true
 container_storage: "m2-thin-pool"
 container_storage_size: 32
-container_template: "debian-12-standard_12.7-1_amd64.tar.zst"
+container_template: "debian-12-standard_12.12-1_amd64.tar.zst"
 #container_mac_address: "" # Specify MAC Address in format XX:XX:XX:XX:XX:XX (usefull for redeploying with the same MAC for DHCP reservations)
 
 # Container-Specific Configuration
@@ -28,12 +28,13 @@ container_nas_username: "pbs"
 container_backup_enabled: true
 container_backup_id: 'all-weekly'                                    # The ID of the job, any string is fine, just keep it short
 container_excluded_ids_from_backups:                                 # Currently this is required
-  - "100"  # TrueNAS
-  - "101"  # PBS
+  - "100"                 # TrueNAS
+  - "{{ container_id }}"  # PBS
 container_backup_compression: "zstd"
 container_backup_description: "Weekly backup of VMs and Containers"  # The excluded Ids are automatically appended to the description
 container_backup_mode: "snapshot"                                    # snapshot | suspend | stop
-container_backup_prune_method: "keep-last=4,keep-monthly=2"          # [keep-all=<1|0>] [,keep-daily=<N>] [,keep-hourly=<N>] [,keep-last=<N>] [,keep-monthly=<N>] [,keep-weekly=<N>] [,keep-yearly=<N>]
-container_backup_schedule: "sun 02:00"                               # Weekly backup on Sundays at 2:00 AM. The format is a subset of `systemd` calendar events.
+container_backup_prune_method: "keep-daily=7,keep-weekly=2,keep-monthly=1"          # [keep-all=<1|0>] [,keep-daily=<N>] [,keep-hourly=<N>] [,keep-last=<N>] [,keep-monthly=<N>] [,keep-weekly=<N>] [,keep-yearly=<N>]
+# container_backup_schedule: "sun 02:00"                               # Weekly backup on Sundays at 2:00 AM. The format is a subset of `systemd` calendar events.
+container_backup_schedule: "02:00"                                   # Daily backup at 2:00 AM. The format is a subset of `systemd` calendar events.
 container_backup_storage: "pbs-backups"                              # Backup storage location
 container_backup_immediate: true                                     # Run an immediate backup after the container is created

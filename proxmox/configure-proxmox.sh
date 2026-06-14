@@ -107,7 +107,7 @@ sed -i -E "s#terraform_templates_vms_dir:.*#terraform_templates_vms_dir: $script
 if [[ ! -z $ifUpdateProxmoxDataCenterSettings ]]; then
     echo "Updating Proxmox DataCenter configuration..."
     if ! ansible-playbook \
-            -i "./ansible/inventories/proxmox-inventory.ini" \
+            -i "./ansible/inventories/pve1-inventory.ini" \
             -e "@./ansible/variables/source-code-variables.yml" \
             -e "@./ansible/variables/proxmox-infrastructure.yml" \
             ansible/playbooks/proxmox/configure-storage.yml; then
@@ -116,7 +116,7 @@ if [[ ! -z $ifUpdateProxmoxDataCenterSettings ]]; then
     fi
 
     if ! ansible-playbook \
-            -i "./ansible/inventories/proxmox-inventory.ini" \
+            -i "./ansible/inventories/pve1-inventory.ini" \
             -e "@./ansible/variables/source-code-variables.yml" \
             -e "@./ansible/variables/proxmox-infrastructure.yml" \
             ansible/playbooks/proxmox/enable-passthrough.yml; then
@@ -132,9 +132,11 @@ if [[ ! -z $ifDeployTrueNasVM ]]; then
     deploy-vm "trueNAS" || exit 1
 
     if ! ansible-playbook \
-            -i "./ansible/inventories/proxmox-inventory.ini" \
+            -i "./ansible/inventories/pve1-inventory.ini" \
+            -i "./ansible/inventories/nas-inventory.ini" \
             -e "@./ansible/variables/source-code-variables.yml" \
             -e "@./ansible/variables/proxmox-infrastructure.yml" \
+            -e "@./ansible/variables/nas-infrastructure.yml" \
             -e "@./ansible/variables/vms/trueNAS-variables.yml" \
             ansible/playbooks/vms/trueNAS-setup.yml; then
         echo -e "$FINAL_MESSAGE_ERROR"
@@ -158,14 +160,14 @@ Before continuing, ensure to complete the following steps:
 7. Optionally configure alerts for the TrueNAS VM to notify you of any issues.
 ****************************************************************************${NC}"
 elif [[ ! $ifSkipSilently ]]; then
-    echo -e "${YELLOW}Skipping TrueNAS Virtual Machine deployment.${NC}"
+    echo -e "${YELLOW}Skipping TrueNAS storage configuration.${NC}"
 fi
 
 # Deploy the monitor container using Ansible
 if [[ ! -z $ifEnableProxmoxHardwareMonitoring ]]; then
     echo "Enabling Proxmox hardware monitoring..."
     if ! ansible-playbook \
-            -i "./ansible/inventories/proxmox-inventory.ini" \
+            -i "./ansible/inventories/pve1-inventory.ini" \
             -e "@./ansible/variables/source-code-variables.yml" \
             -e "@./ansible/variables/proxmox-infrastructure.yml" \
             ansible/playbooks/proxmox/enable-hardware-monitoring.yml; then
@@ -215,7 +217,7 @@ if [[ ! -z $ifDeployHassVM ]]; then
     cp $terraform_templates_vms_relative_path/*.tf $terraform_instances_vms_relative_path/$vmName/
 
     if ! ansible-playbook \
-            -i "./ansible/inventories/proxmox-inventory.ini" \
+            -i "./ansible/inventories/pve1-inventory.ini" \
             -e "@./ansible/variables/source-code-variables.yml" \
             -e "@./ansible/variables/proxmox-infrastructure.yml" \
             -e "@./ansible/variables/vms/hass-variables.yml" \
@@ -233,7 +235,7 @@ if [[ ! -z $ifConfigureMountPoints ]]; then
     nas_server_ip=$(grep -oP 'nas_server_ip: "\K[^"]*' "$ansible_vars_relative_path/proxmox-infrastructure.yml")
 
     if ! ansible-playbook \
-            -i "./ansible/inventories/proxmox-inventory.ini" \
+            -i "./ansible/inventories/pve1-inventory.ini" \
             -e "@./ansible/variables/source-code-variables.yml" \
             -e "@./ansible/variables/proxmox-infrastructure.yml" \
             -e "truenas_server_ip=$nas_server_ip" \
@@ -256,7 +258,7 @@ if [[ ! -z $ifDeployPlexContainer ]]; then
     # cp $terraform_templates_containers_relative_path/*.tf $terraform_instances_containers_relative_path/$containerName/
 
     # if ! ansible-playbook \
-    #         -i "./ansible/inventories/proxmox-inventory.ini" \
+    #         -i "./ansible/inventories/pve1-inventory.ini" \
     #         -e "@./ansible/variables/source-code-variables.yml" \
     #         -e "@./ansible/variables/proxmox-infrastructure.yml" \
     #         -e "@./ansible/variables/containers/plex-variables.yml" \
@@ -266,7 +268,7 @@ if [[ ! -z $ifDeployPlexContainer ]]; then
     # fi
 
     # if ! ansible-playbook \
-    #         -i "./ansible/inventories/proxmox-inventory.ini" \
+    #         -i "./ansible/inventories/pve1-inventory.ini" \
     #         -e "@./ansible/variables/source-code-variables.yml" \
     #         -e "@./ansible/variables/proxmox-infrastructure.yml" \
     #         -e "@./ansible/variables/containers/plex-variables.yml" \
@@ -295,7 +297,7 @@ fi
 # Deploy the Ente post-install setup using Ansible
 if [[ ! -z $ifDeployEntePostInstallSetup ]]; then
     ansible-playbook \
-        -i "./ansible/inventories/proxmox-inventory.ini" \
+        -i "./ansible/inventories/pve1-inventory.ini" \
         -i "./ansible/inventories/containers/ente-inventory.ini" \
         -e "@./ansible/variables/source-code-variables.yml" \
         -e "@./ansible/variables/proxmox-infrastructure.yml" \

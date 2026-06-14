@@ -1,5 +1,5 @@
 - name: Mount shares on container {{ container_id }}
-  hosts: proxmox
+  hosts: pve1
   become: yes
   vars:
     smb_credentials_file: "/root/.smbcredentials-pbs"
@@ -9,8 +9,13 @@
       private: true
       confirm: true
       salt_size: 8
-
   tasks:
+    - name: Installing the CIFS utilities for SMB mounts
+      ansible.builtin.apt:
+        name: cifs-utils
+        state: present
+        update_cache: yes
+
     - name: Create the SMB credentials file for PBS
       ansible.builtin.copy:
         content: |
@@ -84,7 +89,6 @@
   hosts: pbs
   vars:
     ansible_user: root
-
   tasks:
     - name: Remove any existing PBS enterprise repositories
       ansible.builtin.file:
@@ -301,14 +305,148 @@
       loop: "{{ service_status.results }}"
       no_log: true
 
-    - name: Initialize Datastore
+    - name: Querying existing PBS datastores
       ansible.builtin.command:
-        cmd: proxmox-backup-manager datastore create backups --path /mnt/smb/backups --comment "PBS Backup Datastore"
+        cmd: proxmox-backup-manager datastore list --output-format json
+      register: datastore_list
+      changed_when: false
+
+    - name: Parsing datastore list entries
+      ansible.builtin.set_fact:
+        datastore_entries: >-
+          {{
+            (datastore_list.stdout | from_json)
+            if ((datastore_list.stdout | from_json) is sequence and (datastore_list.stdout | from_json) is not string)
+            else ((datastore_list.stdout | from_json).data | default([]))
+          }}
+
+    - name: Setting fact - datastore already registered
+      ansible.builtin.set_fact:
+        datastore_registered: >-
+          {{
+            (
+              datastore_entries
+              | selectattr('store', 'defined')
+              | selectattr('store', 'equalto', 'backups')
+              | list
+              | length > 0
+            )
+            or
+            (
+              datastore_entries
+              | selectattr('name', 'defined')
+              | selectattr('name', 'equalto', 'backups')
+              | list
+              | length > 0
+            )
+          }}
+
+    - name: Checking if datastore path has existing PBS data
+      ansible.builtin.stat:
+        path: /mnt/smb/backups/.chunks
+      register: datastore_chunks_dir
+      when: not datastore_registered
+
+    - name: Creating Datastore from scratch (empty path)
+      ansible.builtin.command:
+        cmd: proxmox-backup-manager datastore create backups /mnt/smb/backups --comment "PBS Backup Datastore"
       register: datastore_init
-      failed_when: datastore_init.rc != 0
+      changed_when: datastore_init.rc == 0
+      when:
+        - not datastore_registered
+        - not datastore_chunks_dir.stat.exists
+
+    - name: Importing existing Datastore by registering path in PBS config
+      ansible.builtin.shell: >-
+        if grep -q '^datastore: backups$' /etc/proxmox-backup/datastore.cfg; then
+          echo "exists"
+        else
+          printf '\ndatastore: backups\n\tpath /mnt/smb/backups\n\tcomment PBS Backup Datastore\n' >> /etc/proxmox-backup/datastore.cfg
+          echo "imported"
+        fi
+      when:
+        - not datastore_registered
+        - datastore_chunks_dir.stat.exists
+      register: datastore_import
+      changed_when: "'imported' in datastore_import.stdout"
+
+    - name: Ensuring datastore config file ownership after import
+      ansible.builtin.file:
+        path: /etc/proxmox-backup/datastore.cfg
+        owner: backup
+        group: backup
+        mode: '0640'
+      when:
+        - not datastore_registered
+        - datastore_chunks_dir.stat.exists
+        - datastore_import.changed
+
+    - name: Reloading PBS services after datastore import
+      ansible.builtin.systemd:
+        name: "{{ item }}"
+        state: restarted
+      loop:
+        - proxmox-backup
+        - proxmox-backup-proxy
+      when:
+        - not datastore_registered
+        - datastore_chunks_dir.stat.exists
+        - datastore_import.changed
+
+    - name: Verifying datastore is now registered
+      ansible.builtin.command:
+        cmd: proxmox-backup-manager datastore list --output-format json
+      register: datastore_verify
+      changed_when: false
+
+    - name: Parsing verified datastore list
+      ansible.builtin.set_fact:
+        datastore_verify_entries: >-
+          {{
+            (datastore_verify.stdout | from_json)
+            if ((datastore_verify.stdout | from_json) is sequence and (datastore_verify.stdout | from_json) is not string)
+            else ((datastore_verify.stdout | from_json).data | default([]))
+          }}
+
+    - name: Asserting datastore registration succeeded
+      ansible.builtin.assert:
+        that:
+          - >-
+            (
+              datastore_verify_entries
+              | selectattr('store', 'defined')
+              | selectattr('store', 'equalto', 'backups')
+              | list
+              | length > 0
+            )
+            or
+            (
+              datastore_verify_entries
+              | selectattr('name', 'defined')
+              | selectattr('name', 'equalto', 'backups')
+              | list
+              | length > 0
+            )
+        fail_msg: "Datastore 'backups' is not registered in PBS after setup. Check /etc/proxmox-backup/datastore.cfg and PBS service logs."
+
+    - name: Get PBS server SSL fingerprint
+      ansible.builtin.shell:
+        cmd: proxmox-backup-manager cert info | grep Fingerprint | awk '{print $3}'
+      register: pbs_fingerprint_raw
+      failed_when: pbs_fingerprint_raw.rc != 0
+
+    - name: Clean and format fingerprint
+      ansible.builtin.set_fact:
+        pbs_fingerprint: "{{ pbs_fingerprint_raw.stdout | lower }}"
+
+    - name: Export PBS fingerprint for later plays
+      ansible.builtin.set_fact:
+        pbs_fingerprint_exported: "{{ pbs_fingerprint }}"
+      delegate_to: localhost
+      delegate_facts: true
 
 - name: Start/Stop container {{ container_id }} - {{ container_name }} as per settings
-  hosts: proxmox
+  hosts: pve1
   become: yes
 
   tasks:
@@ -326,18 +464,8 @@
       debug:
         msg: "Container {{ container_id }} status: {{ container_status.stdout }}"
 
-    - name: Get PBS server SSL fingerprint
-      ansible.builtin.shell:
-        cmd: proxmox-backup-manager cert info | grep Fingerprint | awk '{print $3}'
-      register: pbs_fingerprint_raw
-      failed_when: pbs_fingerprint_raw.rc != 0
-
-    - name: Clean and format fingerprint
-      ansible.builtin.set_fact:
-        pbs_fingerprint: "{{ pbs_fingerprint_raw.stdout | lower }}"
-
 - name: Configure Backup Storage in Proxmox Datacenter
-  hosts: proxmox
+  hosts: pve1
   become: yes
   vars_prompt:
     - name: pbs_admin_password
@@ -347,9 +475,19 @@
       salt_size: 8
 
   tasks:
+    - name: Get PBS fingerprint from previous pve1 host fact
+      ansible.builtin.set_fact:
+        pbs_fingerprint_effective: "{{ hostvars['localhost']['pbs_fingerprint_exported'] | default('') | trim }}"
+
+    - name: Ensure PBS fingerprint is available
+      ansible.builtin.assert:
+        that:
+          - pbs_fingerprint_effective | length > 0
+        fail_msg: "PBS fingerprint was not exported to localhost by the PBS play. Ensure the fingerprint task ran successfully before adding storage."
+
     - name: Add Data Storage to Proxmox Datacenter
       ansible.builtin.command:
-        cmd: pvesh create /storage --storage pbs-backups --type pbs --content backup --server {{ proxmox_network_subnet }}.{{ container_id }} --username root@pam --password "{{ pbs_admin_password }}" --datastore backups --fingerprint "{{ hostvars[groups['pbs'][0]]['pbs_fingerprint'] }}"
+        cmd: pvesh create /storage --storage pbs-backups --type pbs --content backup --server {{ proxmox_network_subnet }}.{{ container_id }} --username root@pam --password "{{ pbs_admin_password }}" --datastore backups --fingerprint "{{ pbs_fingerprint_effective }}"
       register: storage_add
       failed_when:
         - storage_add.rc != 0

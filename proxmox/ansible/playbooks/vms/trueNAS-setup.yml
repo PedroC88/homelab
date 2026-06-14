@@ -1,7 +1,42 @@
-- name: Install curl in LXC container using pct
-  hosts: proxmox
-  become: yes
+- name: Halt Script until user confirms TrueNAS installation is complete
+  hosts: localhost
+  tasks:
+    - name: Prompting user to confirm TrueNAS installation is complete
+      ansible.builtin.pause:
+        prompt: |
+         Before continuing, complete the following steps:
 
+         1. Manually install TrueNAS on the VM.
+           1.a The ISO should already be mounted to the VM's CD/DVD drive.
+           1.b Follow the official installation guide:
+              https://www.truenas.com/docs/scale/25.10/gettingstarted/install/
+
+         2. Verify the TrueNAS web interface is accessible at:
+           {{ proxmox_network_subnet }}.{{ vm_id }}
+
+         3. Generate an API key in TrueNAS for Ansible automation.
+           3.a Update `nas_app_manager_api_key` in
+              `ansible/variables/nas-infrastructure.yml`.
+
+         4. Create a default dataset and update `nas_default_pool` in
+           `ansible/variables/nas-infrastructure.yml` (example: `NAS`).
+
+         5. Create an SMB share named `plex` (if deploying Plex or Torrents).
+
+         6. Create a user named `plex` with RWX access to that share.
+           Save the password; you will be prompted for it later.
+
+         7. Optionally configure an SSL certificate for TrueNAS web access.
+           7.a A self-signed certificate is already generated at:
+              {{ ssl_certs_dir | default('your SSL certificates path') }}
+
+         8. Optionally configure TrueNAS alerts.
+
+         9. Press Enter to continue after completing these steps.
+
+- name: Passthrough Drives to TrueNAS
+  hosts: pve1
+  become: yes
   tasks:
     - name: Passthrough Drives to TrueNAS
       shell: |

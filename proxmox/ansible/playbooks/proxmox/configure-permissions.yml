@@ -1,5 +1,5 @@
 - name: Configure Default Security Group for Ansible
-  hosts: proxmox
+  hosts: pve1
   become: true
   tasks:
     - name: Check if Proxmox group '{{ proxmox_admin_group }}' exists
@@ -17,7 +17,7 @@
         pveum acl modify / -group {{ proxmox_admin_group }} -role Administrator
 
 - name: Configure Default Security User for Ansible
-  hosts: proxmox
+  hosts: pve1
   become: true
   tasks:
     - name: Check if Proxmox user '{{ proxmox_ansible_user }}' exists

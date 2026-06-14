@@ -1,5 +1,5 @@
 - name: Configure VM {{ vm_id }} - {{ vm_type }}
-  hosts: proxmox
+  hosts: pve1
   vars:
     ansible_user: root
   tasks:

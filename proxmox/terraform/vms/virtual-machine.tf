@@ -26,7 +26,7 @@ resource "proxmox_virtual_environment_vm" "vm" {
     type         = var.vm_os_type
   }
 
-  # === CPU, MEMORY AND NETWORK ===
+  # === CPU, GPU, MEMORY AND NETWORK ===
   cpu {
     type         = "x86-64-v2-AES"
     sockets      = 1
@@ -43,6 +43,9 @@ resource "proxmox_virtual_environment_vm" "vm" {
     disconnected = false
     mac_address  = var.vm_network_mac_address
   }
+  vga {
+    type         = var.vm_vga_type
+  }
 
   # === DISKS ===
   efi_disk {
@@ -58,7 +61,7 @@ resource "proxmox_virtual_environment_vm" "vm" {
       datastore_id = var.vm_storage
       interface    = var.vm_disk_0_interface
       size         = var.vm_storage_size
-      discard      = true
+      discard      = startswith(var.vm_disk_0_interface, "virtio") ? "on" : "true"
       import_from  = var.vm_disk_0_mount_as_cdrom ? null : proxmox_virtual_environment_file.vm_template.id
       file_format  = var.vm_disk_0_mount_as_cdrom ? null : var.vm_disk_0_file_format
     }
@@ -87,10 +90,13 @@ resource "proxmox_virtual_environment_vm" "vm" {
         gateway  = var.network_gateway != null ? var.network_gateway : var.network_default_gateway
       }
     }
-    user_account {
-      username   = var.vm_root_user
-      password   = var.vm_root_password
-      keys       = [trimspace(file(var.vm_root_ssh_key_path))]
+    dynamic "user_account" {
+      for_each = var.vm_setup_cloud_init ? [1] : []
+      content {
+        username   = var.vm_root_user
+        password   = var.vm_root_password
+        keys       = var.vm_root_ssh_key_path != null ? [trimspace(file(var.vm_root_ssh_key_path))] : null
+      }
     }
   }
 }

@@ -160,6 +160,18 @@ variable "vm_machine_type" {
   default     = "q35"
 }
 
+variable "vm_vga_type" {
+  description = "VGA type for the Virtual Machine (e.g., 'std', 'virtio', 'qxl')"
+  type        = string
+  default     = "std"
+}
+
+variable "vm_setup_cloud_init" {
+  description = "Whether to set up cloud-init for the Virtual Machine"
+  type        = bool
+  default     = false
+}
+
 variable "vm_root_user" {
   description = "Root user for the Virtual Machine"
   type        = string

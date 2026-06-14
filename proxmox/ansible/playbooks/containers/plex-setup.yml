@@ -1,5 +1,5 @@
 - name: Configure container {{ container_id }} for Plex
-  hosts: proxmox
+  hosts: pve1
   become: yes
 
   tasks:

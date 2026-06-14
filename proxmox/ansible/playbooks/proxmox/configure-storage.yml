@@ -1,5 +1,5 @@
 - name: Change Proxmox storage content types using native command
-  hosts: proxmox
+  hosts: pve1
   become: true
   gather_facts: false
   vars:

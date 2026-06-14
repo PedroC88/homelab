@@ -1,15 +1,14 @@
 # This configuration should be done by the individual container playbooks
 - name: Configure mount points for Plex containers
-  hosts: proxmox
+  hosts: pve1
   become: true
   gather_facts: false
   vars:
     truenas_ip: "{{ truenas_server_ip }}"
     fstab_file: "/etc/fstab"
     smbcredentials_plex_file: "/root/.smbcredentials-plex"
-
   tasks:
-    - name: Create mount point directories
+    - name: Creating mount point directories
       ansible.builtin.file:
         path: "{{ item }}"
         state: directory
@@ -19,14 +18,14 @@
         - "{{ proxmox_mount_point_plex_torrents }}"
         - "{{ proxmox_mount_point_ente }}"
 
-    - name: Create backup of current fstab
+    - name: Creating backup of current fstab
       ansible.builtin.copy:
         src: "{{ fstab_file }}"
         dest: "{{ fstab_file }}.backup-{{ lookup('pipe', 'date +%Y%m%d%H%M%S') }}"
         remote_src: true
         backup: false
 
-    - name: Check if Plex SMB mount exists in fstab
+    - name: Checking if Plex SMB mount exists in fstab
       ansible.builtin.lineinfile:
         path: "{{ fstab_file }}"
         regexp: '^//[0-9\.]+/plex '
@@ -34,7 +33,7 @@
         state: present
         backup: false
 
-    - name: Check if Plex torrent bind mount exists in fstab
+    - name: Checking if Plex torrent bind mount exists in fstab
       ansible.builtin.lineinfile:
         path: "{{ fstab_file }}"
         regexp: '.*plex-torrent.*'
@@ -50,16 +49,16 @@
         state: present
         backup: false
 
-    - name: Reload systemd daemon
+    - name: Reloading systemd daemon
       ansible.builtin.systemd:
         daemon_reload: true
 
-    - name: Mount all filesystems from fstab
+    - name: Mounting all filesystems from fstab
       ansible.builtin.command: mount -a
       register: mount_result
       failed_when: mount_result.rc != 0
 
-    - name: Display mount result
+    - name: Displaying mount result
       ansible.builtin.debug:
         msg: "Fstab reloaded and mounts configured successfully"
       when: mount_result.rc == 0

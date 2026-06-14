@@ -27,6 +27,7 @@ vm_disk_0_img_path       = "{{ vm_disk_0_img_path }}"
 vm_disk_0_mount_as_cdrom = {{ vm_disk_0_mount_as_cdrom | lower}}
 vm_disk_0_content_type   = "{{ vm_disk_0_content_type | lower }}"
 vm_disk_0_file_format    = "{{ vm_disk_0_file_format | lower }}"
+vm_vga_type              = "{% if vm_vga_type is defined %}{{ vm_vga_type | lower }}{% else %}std{% endif %}"
 vm_network_mac_address   = {% if vm_network_mac_address is defined %}"{{ vm_network_mac_address | lower }}"{% else %}null{% endif +%}
 
 {% if network_gateway is defined %}
@@ -34,8 +35,9 @@ vm_network_mac_address   = {% if vm_network_mac_address is defined %}"{{ vm_netw
 network_gateway          = "{{ network_gateway }}"
 
 {% endif %}
-{% if vm_root_user is defined %}
+{% if vm_setup_cloud_init is defined and vm_setup_cloud_init %}
 # VM Default Account
+vm_setup_cloud_init      = {{ vm_setup_cloud_init | lower }}
 vm_root_user             = "{{ vm_root_user }}"
 vm_root_password         = "{{ vm_root_password }}"
 vm_root_ssh_key_path     = "{{ ssh_keys_dir }}/{{ vm_type }}_id_ed25519.pub"
