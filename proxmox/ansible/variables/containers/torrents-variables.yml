@@ -19,6 +19,9 @@ container_template: "ubuntu-25.04-standard_25.04-1.1_amd64.tar.zst"
 container_network_gateway: "192.168.4.106"
 #container_mac_address: "" # Specify MAC Address in format XX:XX:XX:XX:XX:XX (usefull for redeploying with the same MAC for DHCP reservations)
 
+# Firewall Variables
+firewall_ipset_name: "ipset_services_torrents"
+
 # Container-Specific Configuration
 container_default_user_group: "qbittorrent"
 container_default_user: "pedro"
