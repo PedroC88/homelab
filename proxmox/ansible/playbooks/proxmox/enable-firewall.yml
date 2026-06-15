@@ -1,0 +1,43 @@
+- name: Configure Proxmox Firewall
+  hosts: pve1
+  tasks:
+    - name: Configuring local_network alias
+      ansible.builtin.shell: |
+        set -euo pipefail
+
+        if pvesh get /cluster/firewall/aliases/local_network >/dev/null 2>&1; then
+          pvesh set /cluster/firewall/aliases/local_network --cidr "{{ proxmox_server_ip }}/32"
+        else
+          pvesh create /cluster/firewall/aliases --name local_network --cidr "{{ proxmox_server_ip }}/32"
+        fi
+      changed_when: true
+
+    - name: Configuring ipset_control_devices
+      ansible.builtin.shell: |
+        set -euo pipefail
+
+        if ! pvesh get /cluster/firewall/ipset/ipset_control_devices >/dev/null 2>&1; then
+          pvesh create /cluster/firewall/ipset --name ipset_control_devices
+        fi
+
+        if ! pvesh get /cluster/firewall/ipset/ipset_control_devices | grep -Fq "{{ proxmox_network_subnet }}.0/{{ proxmox_network_netmask }}"; then
+          pvesh create /cluster/firewall/ipset/ipset_control_devices --cidr "{{ proxmox_network_subnet }}.0/{{ proxmox_network_netmask }}"
+        fi
+      changed_when: true
+
+    - name: Configuring firewall rules
+      ansible.builtin.shell: |
+        set -euo pipefail
+
+        if ! pvesh get /cluster/firewall/rules | grep -Fq "+{{ firewall_ipset_control_devices }}"; then
+          pvesh create /cluster/firewall/rules --type in --action ACCEPT --source +{{ firewall_ipset_control_devices }} --proto tcp --dport 22,8006 --log info
+        fi
+      changed_when: true
+
+    - name: Enabling datacenter firewall options
+      ansible.builtin.command: pvesh set /cluster/firewall/options --enable 1 --policy_in DROP --policy_out ACCEPT
+      changed_when: true
+
+    - name: Enabling node firewall evaluations
+      ansible.builtin.command: pvesh set /nodes/localhost/firewall/options --enable 1
+      changed_when: true

@@ -12,6 +12,7 @@ ifSkipSilently=$(grep -E '^skipSilently: yes' "$deploymentSettings")
 ifUpdateSystem=$(grep -E '^updateSystem: yes' "$deploymentSettings")
 ifGenerateProxmoxSslCert=$(grep -E '^generateProxmoxSslCert: yes' "$deploymentSettings")
 ifGenerateProxmoxSshKey=$(grep -E '^generateProxmoxSshKey: yes' "$deploymentSettings")
+ifEnableProxmoxFirewall=$(grep -E '^enableProxmoxFirewall: yes' "$deploymentSettings")
 ifInstallAnsible=$(grep -E '^installAnsible: yes' "$deploymentSettings")
 ifUpdateProxmoxDataCenterSettings=$(grep -E '^updateProxmoxDataCenterSettings: yes' "$deploymentSettings")
 ifDeployTrueNasVM=$(grep -E '^deployTrueNasVM: yes' "$deploymentSettings")
@@ -80,6 +81,20 @@ if curl -k -s --max-time 10 "https://${PROXMOX_SERVER_IP}:${PROXMOX_SERVER_PORT}
 else
     echo -e "${YELLOW}Web UI may still be starting up. Please wait a moment and try accessing: https://${PROXMOX_SERVER_IP}:${PROXMOX_SERVER_PORT}${NC}"
     exit 1
+fi
+
+if [[ ! -z $ifEnableProxmoxFirewall ]]; then
+    echo "Enabling Proxmox Firewall..."
+    if ! ansible-playbook \
+            -i "./ansible/inventories/pve1-inventory.ini" \
+            -e "@./ansible/variables/source-code-variables.yml" \
+            -e "@./ansible/variables/proxmox-infrastructure.yml" \
+            ansible/playbooks/proxmox/enable-firewall.yml; then
+        echo -e "$FINAL_MESSAGE_ERROR"
+        exit 1
+    fi
+elif [[ ! $ifSkipSilently ]]; then
+    echo -e "${YELLOW}Skipping Proxmox Firewall enablement.${NC}"
 fi
 
 if [[ ! -z $ifInstallAnsible ]]; then
