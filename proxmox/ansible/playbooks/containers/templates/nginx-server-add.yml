@@ -40,17 +40,3 @@
   ansible.builtin.fail:
     msg: "Nginx service failed to start after configuration. Please check the service status and logs for more details."
   when: "'active (running)' not in nginx_status.stdout"
-
-# Configure Firewall to allow access to NextCloud setup page only from the public domain tunnel container
-- name: Allowing incoming traffic on port {{ service_port }} from domain container
-  community.general.ufw:
-    rule: allow
-    to_port: "{{ service_port }}"
-    protocol: any
-    direction: in
-    src: "{{ proxmox_network_subnet }}.{{ public_domain_tunnel_container_id }}"
-    comment: Allow port {{ service_port }} traffic from domain container
-
-- name: Applying changes and enabling UFW
-  community.general.ufw:
-    state: reloaded

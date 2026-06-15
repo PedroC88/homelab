@@ -258,15 +258,11 @@
       ansible.builtin.debug:
         msg: |
           NextCloud AIO has been started.
-          You must now navigate to https://{{ proxmox_network_subnet }}.{{ container_id}}:8080 to setup NextCloud
+          You must now navigate to https://{{ proxmox_network_subnet }}.{{ container_id}}:{{ nextcloud_config_port }} to setup NextCloud
           Make sure to have a public domain pointing to your server's IP and a valid SSL certificate for that domain
           Folow the steps and make note of the admin username and password at the end of the setup process, but don't login
           Validate that you can get to the login screen after completing the setup, but do not login yet
           Press Enter AFTER completing NextCloud setup to continue with the playbook and login when it's done
-
-    # Configure Firewall to allow access to NextCloud setup page only from the public domain tunnel container
-    - name: Allow incoming traffic on port {{ service_port }} from domain container
-      ansible.builtin.include_tasks: templates/nginx-firewall-allow.yml
 
     - name: Pausing playbook execution until user confirms NextCloud setup is complete
       ansible.builtin.pause:

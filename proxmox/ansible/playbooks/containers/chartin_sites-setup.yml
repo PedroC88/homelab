@@ -21,7 +21,6 @@
           - debian-archive-keyring
           - apt-transport-https
           - git
-          - ufw
         state: latest
         update_cache: yes
         cache_valid_time: 3600
@@ -159,11 +158,6 @@
     # Configure Nginx server for NextCloud container
     - name: Include Nginx server configuration tasks
       ansible.builtin.include_tasks: templates/nginx-server-add.yml
-
-    # Configure Firewall to allow access to NextCloud setup page only from the public domain tunnel container
-    - name: Allow incoming traffic on port {{ service_port }} from domain container
-      ansible.builtin.include_tasks: templates/nginx-firewall-allow.yml
-
 
 # Restart Container
 - name: Start/Stop container {{ container_id }} - {{ container_name }} as per settings

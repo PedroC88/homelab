@@ -26,6 +26,23 @@ container_default_user_home_path: "/var/lib/chartin_sites"
 container_default_install_root_ca: false
 file_upload_size_limit: "2M"
 
+# Firewall Variables
+firewall_ipset_name: "ipset_services_websites"
+firewall_rules:
+  - source: "+ipset_services_domain"
+    target_container_id: 103
+    proto: "tcp"
+    dports: "{{ container_id }}01"
+    action: "ACCEPT"
+    log: "info"
+
+  - source: "+ipset_services_proxy"
+    target_container_id: "{{ container_id }}"
+    proto: "tcp"
+    dports: "{{ container_id }}01"
+    action: "ACCEPT"
+    log: "info"
+
 # Chartin Sites Container Specific Variables
 corredores_charter_git_repository: "https://pedroc88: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@github.com/pedroc88/charter-website.git"
 corredores_charter_port: "{{ container_id}}01"

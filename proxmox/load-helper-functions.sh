@@ -475,7 +475,7 @@ deploy-container() {
             -e "@./ansible/variables/proxmox-infrastructure.yml" \
             -e "@./ansible/variables/nas-infrastructure.yml" \
             -e "@./ansible/variables/containers/$container_name-variables.yml" \
-            ansible/playbooks/containers/install-container.yml; then
+            ansible/playbooks/containers/deploy-container.yml; then
         echo -e "$FINAL_MESSAGE_ERROR"
         exit 1
     fi

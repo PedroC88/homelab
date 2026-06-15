@@ -23,3 +23,6 @@ container_default_user_group: "gethomepage"
 container_default_user: "pedro"
 container_default_user_home_path: "/var/lib/gethomepage"
 container_default_gethomepage_git_repo: "https://github.com/gethomepage/homepage.git"
+
+# Firewall Configuration
+firewall_ipset_name: ipset_services_monitor

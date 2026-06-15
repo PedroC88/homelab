@@ -25,6 +25,9 @@ container_default_user: "nginx"
 container_default_user_home_path: "/var/lib/nginx"
 container_default_install_root_ca: true
 
+# Firewall Configuration
+firewall_ipset_name: ipset_services_proxy
+
 # Container-Specific Configuration
 nginx_gpg_key: 573BFD6B3D8FBC641079A6ABABF5BD827BD9BF62
 nginx_sites_config_directory: "/etc/nginx/conf.sites.d"

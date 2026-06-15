@@ -16,7 +16,6 @@
           - curl
           - gnupg2
           - debian-archive-keyring
-          - ufw
         state: latest
         update_cache: yes
         cache_valid_time: 3600
@@ -337,52 +336,6 @@
         grafana_api_key: "{{ grafana_edit_token }}"
         path: "{{ grafana_dashboards_dir }}/nginx-dashboard.json"
         overwrite: true
-
-# Configure Firewall
-- name: Configure container {{ container_id }} - {{ container_name }} firewall rules
-  hosts: nginx
-  vars:
-    ansible_user: root
-  tasks:
-    - name: Resetting UFW to clear existing rules
-      community.general.ufw:
-        state: reset
-
-    - name: Temporarily disabling UFW to apply new rules
-      community.general.ufw:
-        state: disabled
-
-    - name: Setting default UFW policies
-      community.general.ufw:
-        default: "{{ item.action }}"
-        protocol: any
-        direction: "{{ item.direction }}"
-        comment: "{{ item.comment }}"
-      loop:
-        - { action: deny, direction: incoming, comment: Deny all incoming traffic by default }
-        - { action: allow, direction: outgoing, comment: Allow all outgoing traffic by default }
-
-    - name: Allowing incoming traffic on port 22 from local network
-      community.general.ufw:
-        rule: allow
-        to_port: 22
-        protocol: any
-        direction: in
-        src: "{{ proxmox_network_subnet }}.0/24"
-        comment: Allow port 22 traffic from local network
-
-    - name: Allowing incoming traffic from site-monitor for health checks
-      community.general.ufw:
-        rule: allow
-        to_port: any
-        protocol: tcp
-        direction: in
-        src: "192.168.4.109/32"
-        comment: Allow traffic from site-monitor for health checks
-
-    - name: Enable UFW
-      community.general.ufw:
-        state: enabled
 
 # Restart Container
 - name: Start/Stop container {{ container_id }} - {{ container_name }} as per settings

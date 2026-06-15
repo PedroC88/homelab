@@ -286,7 +286,7 @@ if [[ ! -z $ifDeployPlexContainer ]]; then
     #         -e "@./ansible/variables/source-code-variables.yml" \
     #         -e "@./ansible/variables/proxmox-infrastructure.yml" \
     #         -e "@./ansible/variables/containers/plex-variables.yml" \
-    #         ansible/playbooks/containers/install-container.yml; then
+    #         ansible/playbooks/containers/deploy-container.yml; then
     #     echo -e "$FINAL_MESSAGE_ERROR"
     #     exit 1
     # fi
