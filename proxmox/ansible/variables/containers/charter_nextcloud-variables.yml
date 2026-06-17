@@ -31,27 +31,3 @@ nextcloud_s3_api_port: "{{ container_id }}02"
 nextcloud_s3_storage_buckets:
   - nc-primary # The first entry must be the primary bucket used for Nextcloud's default storage
 nextcloud_charter_domain: "corredorescharter.com"
-
-# Firewall Variables
-firewall_ipset_name: ipset_services_charter_nextcloud
-firewall_rules:
-  - source: "+ipset_services_domain"
-    target_container_id: 103
-    proto: "tcp"
-    dports: "{{ nextcloud_APACHE_PORT }}"
-    action: "ACCEPT"
-    log: "info"
-
-  - source: "+ipset_services_proxy"
-    target_container_id: "{{ container_id }}"
-    proto: "tcp"
-    dports: "{{ nextcloud_APACHE_PORT }}"
-    action: "ACCEPT"
-    log: "info"
-
-  - source: "+ipset_control_devices"
-    target_container_id: "{{ container_id }}"
-    proto: "tcp"
-    dports: "{{ nextcloud_config_port }}"
-    action: "ACCEPT"
-    log: "info"

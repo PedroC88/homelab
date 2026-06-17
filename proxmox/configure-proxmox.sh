@@ -12,7 +12,7 @@ ifSkipSilently=$(grep -E '^skipSilently: yes' "$deploymentSettings")
 ifUpdateSystem=$(grep -E '^updateSystem: yes' "$deploymentSettings")
 ifGenerateProxmoxSslCert=$(grep -E '^generateProxmoxSslCert: yes' "$deploymentSettings")
 ifGenerateProxmoxSshKey=$(grep -E '^generateProxmoxSshKey: yes' "$deploymentSettings")
-ifEnableProxmoxFirewall=$(grep -E '^enableProxmoxFirewall: yes' "$deploymentSettings")
+ifDeployFirewalls=$(grep -E '^deployFirewalls: yes' "$deploymentSettings")
 ifInstallAnsible=$(grep -E '^installAnsible: yes' "$deploymentSettings")
 ifUpdateProxmoxDataCenterSettings=$(grep -E '^updateProxmoxDataCenterSettings: yes' "$deploymentSettings")
 ifDeployTrueNasVM=$(grep -E '^deployTrueNasVM: yes' "$deploymentSettings")
@@ -83,18 +83,18 @@ else
     exit 1
 fi
 
-if [[ ! -z $ifEnableProxmoxFirewall ]]; then
-    echo "Enabling Proxmox Firewall..."
+if [[ ! -z $ifDeployFirewalls ]]; then
+    echo "Deploying Proxmox Firewalls..."
     if ! ansible-playbook \
             -i "./ansible/inventories/pve1-inventory.ini" \
             -e "@./ansible/variables/source-code-variables.yml" \
             -e "@./ansible/variables/proxmox-infrastructure.yml" \
-            ansible/playbooks/proxmox/enable-firewall.yml; then
+            ansible/playbooks/proxmox/deploy-firewall.yml; then
         echo -e "$FINAL_MESSAGE_ERROR"
         exit 1
     fi
 elif [[ ! $ifSkipSilently ]]; then
-    echo -e "${YELLOW}Skipping Proxmox Firewall enablement.${NC}"
+    echo -e "${YELLOW}Skipping Proxmox Firewall deployment.${NC}"
 fi
 
 if [[ ! -z $ifInstallAnsible ]]; then

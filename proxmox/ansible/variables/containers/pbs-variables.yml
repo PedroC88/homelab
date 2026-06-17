@@ -24,9 +24,6 @@ container_default_user: "pedro"
 container_default_user_home_path: "/home/pedro"
 container_nas_username: "pbs"
 
-# Firewall Variables
-firewall_ipset_name: "ipset_services_pbs"
-
 # Backup Details for Bakcup jobs Proxmox Backup Server
 container_backup_enabled: true
 container_backup_id: 'all-weekly'                                    # The ID of the job, any string is fine, just keep it short

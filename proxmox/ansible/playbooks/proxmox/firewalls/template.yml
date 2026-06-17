@@ -1,0 +1,72 @@
+- name: "Deploying datacenter IPSET {{ firewall_ipset_name }} with container IP"
+  ansible.builtin.shell: |
+    set -euo pipefail
+
+    if ! pvesh get /cluster/firewall/ipset/{{ firewall_ipset_name }} >/dev/null 2>&1; then
+      pvesh create /cluster/firewall/ipset --name {{ firewall_ipset_name }}
+    fi
+
+    if ! pvesh get /cluster/firewall/ipset/{{ firewall_ipset_name }} | grep -Fq "{{ proxmox_network_subnet }}.{{ container_id }}"; then
+      pvesh create /cluster/firewall/ipset/{{ firewall_ipset_name }} --cidr "{{ proxmox_network_subnet }}.{{ container_id }}"
+    fi
+  changed_when: true
+
+- name: "Enabling container firewall for {{ container_id }}"
+  ansible.builtin.shell: |
+    set -euo pipefail
+
+    if ! pvesh get /nodes/localhost/lxc/{{ container_id }}/firewall >/dev/null 2>&1; then
+      pvesh set /nodes/localhost/lxc/{{ container_id }} --firewall 1
+    fi
+
+    if ! pvesh get /nodes/localhost/lxc/{{ container_id }}/firewall/options | grep -Fq "enable: 1"; then
+      pvesh set /nodes/localhost/lxc/{{ container_id }}/firewall/options --enable 1
+    fi
+  changed_when: true
+
+- name: "Removing all existing firewall rules from container {{ container_id }}"
+  ansible.builtin.shell: |
+    set -euo pipefail
+
+    rules_count=$(pvesh get /nodes/localhost/lxc/{{ container_id }}/firewall/rules --output-format json | grep -o '"pos":[0-9]*' || true)
+
+    if [ -z "$rules_count" ]; then
+      exit 0
+    fi
+
+    # Clean up the string to get just the final position number
+    rules_count=$(echo "$rules_count" | cut -d':' -f2 | tail -n 1)
+
+    while [ $rules_count -ge 0 ]; do
+      pvesh delete /nodes/localhost/lxc/{{ container_id }}/firewall/rules/0
+      rules_count=$((rules_count - 1))
+    done
+  changed_when: true
+
+- name: "Blocking all incoming traffic to container {{ container_id }} by default"
+  ansible.builtin.shell: |
+    set -euo pipefail
+
+    if ! pvesh get /nodes/localhost/lxc/{{ container_id }}/firewall/rules | grep -Fq "default_deny_in_{{ container_id }}"; then
+      pvesh create /nodes/localhost/lxc/{{ container_id }}/firewall/rules --type in --action DROP --enable 1 --log info --comment "default_deny_in_{{ container_id }}"
+    fi
+  changed_when: true
+
+- name: "Allowing SSH to container {{ container_id }} from {{ firewall_ipset_control_devices }}"
+  ansible.builtin.shell: |
+    set -euo pipefail
+
+    if ! pvesh get /nodes/localhost/lxc/{{ container_id }}/firewall/rules | grep -Fq "allow_ssh_{{ container_id }}"; then
+      pvesh create /nodes/localhost/lxc/{{ container_id }}/firewall/rules --type in --action ACCEPT --enable 1 --source +{{ firewall_ipset_control_devices }} --proto tcp --dport 22 --comment "allow_ssh_{{ container_id }}"
+    fi
+  changed_when: true
+
+- name: Deploying specific firewall rules for {{ container_id }} - {{ container_name }}
+  ansible.builtin.shell: |
+    set -euo pipefail
+
+    pvesh create /nodes/localhost/lxc/{{ container_id }}/firewall/rules --type in --action {{ item.action }} --enable 1 --source {{ item.source }} --proto {{ item.proto }} --dport {{ item.dports | string }} --log {{ item.log }} --comment "specific_{{ container_id }}_{{ firewall_rule_index }}"
+  loop: "{{ firewall_rules | default([]) }}"
+  loop_control:
+    index_var: firewall_rule_index
+  changed_when: true

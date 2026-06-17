@@ -42,9 +42,6 @@ grafana_loki_datasource: "Loki"
 # PVE Exporter Configuration
 pve_exporter_port: 9221
 
-# Firewall Variables
-firewall_ipset_name: "ipset_services_metrics"
-
 # Grafana Dashboard Configuration
 grafana_dashboards:
   - id: 21118

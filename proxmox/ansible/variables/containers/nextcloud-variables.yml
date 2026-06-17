@@ -18,9 +18,6 @@ container_storage_size: 32
 container_template: "debian-13-standard_13.1-2_amd64.tar.zst"
 #container_mac_address: "" # Specify MAC Address in format XX:XX:XX:XX:XX:XX (usefull for redeploying with the same MAC for DHCP reservations)
 
-# Firewall Variables
-firewall_ipset_name: "ipset_services_chartin_nextcloud"
-
 # Container-Specific Configuration
 container_default_user_group: "nextcloud"
 container_default_user: "nextcloud"
