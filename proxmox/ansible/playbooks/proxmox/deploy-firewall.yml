@@ -7,6 +7,7 @@
     deploy_proxies_firewall: false  # Set to true to enable the Proxies Firewall deployment
     deploy_charter_nextcloud_firewall: false  # Set to true to enable the Charter Nextcloud Firewall deployment
     deploy_domain_firewall: false  # Set to true to enable the Domain Firewall deployment
+    deploy_services_metrics_firewall: false  # Set to true to enable the Services Metrics Firewall deployment
   tasks:
     - name: Deploy the Proxmox Datacenter Firewall
       ansible.builtin.include_tasks: "firewalls/proxmox.yml"

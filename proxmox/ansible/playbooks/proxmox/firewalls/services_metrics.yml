@@ -1,0 +1,24 @@
+- name: Running container firewall template for 102
+  ansible.builtin.include_tasks: template.yml
+  when: deploy_services_metrics_firewall
+  vars:
+    container_id: "102"
+    firewall_ipset_name: ipset_services_metrics
+    firewall_rules:
+      - source: "+ipset_control_devices"
+        proto: tcp
+        dports: "3000,9090"
+        action: ACCEPT
+        log: info
+
+- name: Allowing metrics ports on Datacenter firewall
+  ansible.builtin.shell: |
+    set -euo pipefail
+
+    if ! pvesh get /cluster/firewall/rules | grep -Fq "+{{ firewall_ipset_name }}"; then
+      pvesh create /cluster/firewall/rules --type in --action ACCEPT --source +{{ firewall_ipset_name }} --proto tcp --dport 9100,9221 --log info --enable 1
+    fi
+  changed_when: true
+  when: deploy_services_metrics_firewall
+  vars:
+    firewall_ipset_name: ipset_services_metrics
