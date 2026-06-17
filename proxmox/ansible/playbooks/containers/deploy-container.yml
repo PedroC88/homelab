@@ -2,179 +2,179 @@
   hosts: pve1
   gather_facts: true
   tasks:
-#     # Deploy container using Terraform
-#     - name : "Creating Terraform instance directory at {{ terraform_dir }}/{{ container_type }}/instances/{{ container_name }}"
-#       ansible.builtin.file:
-#         path: "{{ terraform_dir }}/{{ container_type }}/instances/{{ container_name }}"
-#         state: directory
-#         mode: '0755'
-#       delegate_to: localhost
+    # Deploy container using Terraform
+    - name : "Creating Terraform instance directory at {{ terraform_dir }}/{{ container_type }}/instances/{{ container_name }}"
+      ansible.builtin.file:
+        path: "{{ terraform_dir }}/{{ container_type }}/instances/{{ container_name }}"
+        state: directory
+        mode: '0755'
+      delegate_to: localhost
 
-#     - name: Copying Terraform template files to instance directory
-#       ansible.builtin.copy:
-#         src: "{{ terraform_dir }}/{{ container_type }}/{{ item }}"
-#         dest: "{{ terraform_dir }}/{{ container_type }}/instances/{{ container_name }}/{{ item }}"
-#         mode: '0644'
-#         force: true
-#       loop:
-#         - main.tf
-#         - variables.tf
-#         - container.tf
-#       delegate_to: localhost
+    - name: Copying Terraform template files to instance directory
+      ansible.builtin.copy:
+        src: "{{ terraform_dir }}/{{ container_type }}/{{ item }}"
+        dest: "{{ terraform_dir }}/{{ container_type }}/instances/{{ container_name }}/{{ item }}"
+        mode: '0644'
+        force: true
+      loop:
+        - main.tf
+        - variables.tf
+        - container.tf
+      delegate_to: localhost
 
-#     - name: "Generating infrastructure terraform .tfvars file"
-#       template:
-#         src: "{{ variable_templates_dir }}/proxmox-infrastructure.tfvars.j2"
-#         dest: "{{ terraform_dir }}/{{ container_type }}/instances/{{ container_name }}/proxmox-infrastructure.tfvars"
-#         backup: no
-#       delegate_to: localhost
+    - name: "Generating infrastructure terraform .tfvars file"
+      template:
+        src: "{{ variable_templates_dir }}/proxmox-infrastructure.tfvars.j2"
+        dest: "{{ terraform_dir }}/{{ container_type }}/instances/{{ container_name }}/proxmox-infrastructure.tfvars"
+        backup: no
+      delegate_to: localhost
 
-#     - name: "Generating container-specific terraform .tfvars file"
-#       template:
-#         src: "{{ variable_templates_dir }}/container-config.tfvars.j2"
-#         dest: "{{ terraform_dir }}/{{ container_type }}/instances/{{ container_name }}/{{ container_name }}.tfvars"
-#         backup: no
-#       delegate_to: localhost
+    - name: "Generating container-specific terraform .tfvars file"
+      template:
+        src: "{{ variable_templates_dir }}/container-config.tfvars.j2"
+        dest: "{{ terraform_dir }}/{{ container_type }}/instances/{{ container_name }}/{{ container_name }}.tfvars"
+        backup: no
+      delegate_to: localhost
 
-#     - name: "Cleaning up any previous Terraform state for container {{ container_name }}"
-#       ansible.builtin.file:
-#         path: "{{ terraform_dir }}/{{ container_type }}/instances/{{ container_name }}/{{ item }}"
-#         state: absent
-#       loop:
-#         - .terraform
-#         - .terraform.lock.hcl
-#         - terraform.tfstate
-#         - terraform.tfstate.backup
-#         - tfplan
-#       delegate_to: localhost
+    - name: "Cleaning up any previous Terraform state for container {{ container_name }}"
+      ansible.builtin.file:
+        path: "{{ terraform_dir }}/{{ container_type }}/instances/{{ container_name }}/{{ item }}"
+        state: absent
+      loop:
+        - .terraform
+        - .terraform.lock.hcl
+        - terraform.tfstate
+        - terraform.tfstate.backup
+        - tfplan
+      delegate_to: localhost
 
-#     - name: "Initializing Terraform in {{ terraform_dir }}/{{ container_type }}/instances/{{ container_name }}"
-#       ansible.builtin.command:
-#         cmd: terraform init -upgrade -reconfigure
-#       args:
-#         chdir: "{{ terraform_dir }}/{{ container_type }}/instances/{{ container_name }}"
-#       delegate_to: localhost
+    - name: "Initializing Terraform in {{ terraform_dir }}/{{ container_type }}/instances/{{ container_name }}"
+      ansible.builtin.command:
+        cmd: terraform init -upgrade -reconfigure
+      args:
+        chdir: "{{ terraform_dir }}/{{ container_type }}/instances/{{ container_name }}"
+      delegate_to: localhost
 
-#     - name: "Validating Terraform configuration in {{ terraform_dir }}/{{ container_type }}/instances/{{ container_name }}"
-#       ansible.builtin.command:
-#         cmd: terraform validate
-#       args:
-#         chdir: "{{ terraform_dir }}/{{ container_type }}/instances/{{ container_name }}"
-#       delegate_to: localhost
+    - name: "Validating Terraform configuration in {{ terraform_dir }}/{{ container_type }}/instances/{{ container_name }}"
+      ansible.builtin.command:
+        cmd: terraform validate
+      args:
+        chdir: "{{ terraform_dir }}/{{ container_type }}/instances/{{ container_name }}"
+      delegate_to: localhost
 
-#     - name: "Creating Terraform plan for container resources only"
-#       command: >
-#         terraform plan
-#         -var-file="{{ terraform_dir }}/{{ container_type }}/instances/{{ container_name }}/proxmox-infrastructure.tfvars"
-#         -var-file="{{ terraform_dir }}/{{ container_type }}/instances/{{ container_name }}/{{ container_name }}.tfvars"
-#         -target=proxmox_virtual_environment_download_file.container_template
-#         -target=proxmox_virtual_environment_container.container
-#         -out=tfplan
-#       args:
-#         chdir: "{{ terraform_dir }}/{{ container_type }}/instances/{{ container_name }}"
-#       delegate_to: localhost
+    - name: "Creating Terraform plan for container resources only"
+      command: >
+        terraform plan
+        -var-file="{{ terraform_dir }}/{{ container_type }}/instances/{{ container_name }}/proxmox-infrastructure.tfvars"
+        -var-file="{{ terraform_dir }}/{{ container_type }}/instances/{{ container_name }}/{{ container_name }}.tfvars"
+        -target=proxmox_virtual_environment_download_file.container_template
+        -target=proxmox_virtual_environment_container.container
+        -out=tfplan
+      args:
+        chdir: "{{ terraform_dir }}/{{ container_type }}/instances/{{ container_name }}"
+      delegate_to: localhost
 
-#     - name: "Applying Terraform configuration to create container only"
-#       command: >
-#         terraform apply
-#         -var-file="{{ terraform_dir }}/{{ container_type }}/instances/{{ container_name }}/proxmox-infrastructure.tfvars"
-#         -var-file="{{ terraform_dir }}/{{ container_type }}/instances/{{ container_name }}/{{ container_name }}.tfvars"
-#         -target=proxmox_virtual_environment_download_file.container_template
-#         -target=proxmox_virtual_environment_container.container
-#         -auto-approve
-#       args:
-#         chdir: "{{ terraform_dir }}/{{ container_type }}/instances/{{ container_name }}"
-#       delegate_to: localhost
-#       register: terraform_result
+    - name: "Applying Terraform configuration to create container only"
+      command: >
+        terraform apply
+        -var-file="{{ terraform_dir }}/{{ container_type }}/instances/{{ container_name }}/proxmox-infrastructure.tfvars"
+        -var-file="{{ terraform_dir }}/{{ container_type }}/instances/{{ container_name }}/{{ container_name }}.tfvars"
+        -target=proxmox_virtual_environment_download_file.container_template
+        -target=proxmox_virtual_environment_container.container
+        -auto-approve
+      args:
+        chdir: "{{ terraform_dir }}/{{ container_type }}/instances/{{ container_name }}"
+      delegate_to: localhost
+      register: terraform_result
 
-#     - name: "Showing Terraform apply result summary"
-#       debug:
-#         msg: |
-#           Terraform Apply Summary:
-#           ========================
-#           Status: {{ 'SUCCESS' if terraform_result.rc == 0 else 'FAILED' }}
-#           Duration: {{ terraform_result.delta }}
-#           Return Code: {{ terraform_result.rc }}
+    - name: "Showing Terraform apply result summary"
+      debug:
+        msg: |
+          Terraform Apply Summary:
+          ========================
+          Status: {{ 'SUCCESS' if terraform_result.rc == 0 else 'FAILED' }}
+          Duration: {{ terraform_result.delta }}
+          Return Code: {{ terraform_result.rc }}
 
-#           Key Actions:
-#           {% for line in terraform_result.stdout_lines %}
-#           {% if 'Apply complete!' in line or 'Creation complete' in line or 'Destruction complete' in line %}
-#           - {{ line | regex_replace('\x1b\[[0-9;]*[mGKH]', '') }}
-#           {% endif %}
-#           {% endfor %}
+          Key Actions:
+          {% for line in terraform_result.stdout_lines %}
+          {% if 'Apply complete!' in line or 'Creation complete' in line or 'Destruction complete' in line %}
+          - {{ line | regex_replace('\x1b\[[0-9;]*[mGKH]', '') }}
+          {% endif %}
+          {% endfor %}
 
-#           {% if terraform_result.stderr %}
-#           Errors: {{ terraform_result.stderr }}
-#           {% endif %}
+          {% if terraform_result.stderr %}
+          Errors: {{ terraform_result.stderr }}
+          {% endif %}
 
-#     # Setup Proxmox Host Security for Container
-#     - name: "Adding container user range to subuid"
-#       ansible.builtin.lineinfile:
-#         path: /etc/subuid
-#         line: "root:{{ container_id }}00000:65536"
-#       when: container_type == 'lxc'
+    # Setup Proxmox Host Security for Container
+    - name: "Adding container user range to subuid"
+      ansible.builtin.lineinfile:
+        path: /etc/subuid
+        line: "root:{{ container_id }}00000:65536"
+      when: container_type == 'lxc'
 
-#     - name: "Adding container user range to subgid"
-#       ansible.builtin.lineinfile:
-#         path: /etc/subgid
-#         line: "root:{{ container_id }}00000:65536"
-#       when: container_type == 'lxc'
+    - name: "Adding container user range to subgid"
+      ansible.builtin.lineinfile:
+        path: /etc/subgid
+        line: "root:{{ container_id }}00000:65536"
+      when: container_type == 'lxc'
 
-#     - name: "Adding container root user range to {{ container_id }}.conf"
-#       ansible.builtin.lineinfile:
-#         path: /etc/pve/lxc/{{ container_id }}.conf
-#         line: "lxc.idmap = u 0 {{ container_id }}00000 1000"
-#       when: container_type == 'lxc'
+    - name: "Adding container root user range to {{ container_id }}.conf"
+      ansible.builtin.lineinfile:
+        path: /etc/pve/lxc/{{ container_id }}.conf
+        line: "lxc.idmap = u 0 {{ container_id }}00000 1000"
+      when: container_type == 'lxc'
 
-#     - name: "Adding container root group range to {{ container_id }}.conf"
-#       ansible.builtin.lineinfile:
-#         path: /etc/pve/lxc/{{ container_id }}.conf
-#         line: "lxc.idmap = g 0 {{ container_id }}00000 1000"
-#       when: container_type == 'lxc'
+    - name: "Adding container root group range to {{ container_id }}.conf"
+      ansible.builtin.lineinfile:
+        path: /etc/pve/lxc/{{ container_id }}.conf
+        line: "lxc.idmap = g 0 {{ container_id }}00000 1000"
+      when: container_type == 'lxc'
 
-#     - name: "Adding container other users range to {{ container_id}}.conf"
-#       ansible.builtin.lineinfile:
-#         path: /etc/pve/lxc/{{ container_id }}.conf
-#         line: "lxc.idmap = u 1000 {{ container_id }}01000 64536"
-#       when: container_type == 'lxc'
+    - name: "Adding container other users range to {{ container_id}}.conf"
+      ansible.builtin.lineinfile:
+        path: /etc/pve/lxc/{{ container_id }}.conf
+        line: "lxc.idmap = u 1000 {{ container_id }}01000 64536"
+      when: container_type == 'lxc'
 
-#     - name: "Adding container other groups range to {{ container_id}}.conf"
-#       ansible.builtin.lineinfile:
-#         path: /etc/pve/lxc/{{ container_id }}.conf
-#         line: "lxc.idmap = g 1000 {{ container_id }}01000 64536"
-#       when: container_type == 'lxc'
+    - name: "Adding container other groups range to {{ container_id}}.conf"
+      ansible.builtin.lineinfile:
+        path: /etc/pve/lxc/{{ container_id }}.conf
+        line: "lxc.idmap = g 1000 {{ container_id }}01000 64536"
+      when: container_type == 'lxc'
 
-#     - name: "Granting permission to container root to the container file system"
-#       ansible.builtin.shell: |
-#         pct mount {{ container_id }}
-#         chown -R {{ container_id }}00000:{{ container_id }}00000 /var/lib/lxc/{{ container_id }}/rootfs
-#         pct unmount {{ container_id }}
-#       when: container_type == 'lxc'
+    - name: "Granting permission to container root to the container file system"
+      ansible.builtin.shell: |
+        pct mount {{ container_id }}
+        chown -R {{ container_id }}00000:{{ container_id }}00000 /var/lib/lxc/{{ container_id }}/rootfs
+        pct unmount {{ container_id }}
+      when: container_type == 'lxc'
 
-#       # Setup OS options
-#     - name: Checking if container {{ container_id }} is running
-#       ansible.builtin.shell: |
-#         pct status {{ container_id }} | grep -oP "status: \K\w+"
-#       register: container_status_result
-#       failed_when: container_status_result.rc != 0
-#       changed_when: false
+      # Setup OS options
+    - name: Checking if container {{ container_id }} is running
+      ansible.builtin.shell: |
+        pct status {{ container_id }} | grep -oP "status: \K\w+"
+      register: container_status_result
+      failed_when: container_status_result.rc != 0
+      changed_when: false
 
-#     - name: "Starting container {{ container_id }}"
-#       ansible.builtin.shell: |
-#         pct start {{ container_id }}
-#       when: container_status_result.stdout != "running"
-#       register: container_start_result
-#       failed_when: container_start_result.rc != 0
-#       changed_when: container_start_result.rc == 0
+    - name: "Starting container {{ container_id }}"
+      ansible.builtin.shell: |
+        pct start {{ container_id }}
+      when: container_status_result.stdout != "running"
+      register: container_start_result
+      failed_when: container_start_result.rc != 0
+      changed_when: container_start_result.rc == 0
 
-#     - name: "Setting timezone to same as host"
-#       ansible.builtin.shell: |
-#         hostTimeZone=$(timedatectl | grep -oP "Time zone: \K[^ ]*")
-#         pct exec {{ container_id }} -- bash -c "timedatectl set-timezone $hostTimeZone"
-#       register: timezone_result
-#       when: container_type == 'lxc'
-#       failed_when: timezone_result.rc != 0
+    - name: "Setting timezone to same as host"
+      ansible.builtin.shell: |
+        hostTimeZone=$(timedatectl | grep -oP "Time zone: \K[^ ]*")
+        pct exec {{ container_id }} -- bash -c "timedatectl set-timezone $hostTimeZone"
+      register: timezone_result
+      when: container_type == 'lxc'
+      failed_when: timezone_result.rc != 0
 
-#     - name: "Stopping container {{ container_id }}"
-#       ansible.builtin.shell: |
-#         pct stop {{ container_id }}
+    - name: "Stopping container {{ container_id }}"
+      ansible.builtin.shell: |
+        pct stop {{ container_id }}
