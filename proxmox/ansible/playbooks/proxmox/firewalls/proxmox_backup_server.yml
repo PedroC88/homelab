@@ -1,0 +1,17 @@
+- name: Running container firewall template for 101
+  ansible.builtin.include_tasks: template.yml
+  when: deploy_proxmox_backup_server_firewall
+  vars:
+    container_id: "101"
+    firewall_ipset_name: ipset_proxmox_backup_server
+    firewall_rules:
+      - source: "+ipset_control_devices"
+        proto: tcp
+        dports: "8007"
+        action: ACCEPT
+        log: info
+      - source: "+ipset_services_monitor"
+        proto: tcp
+        dports: "8007"
+        action: ACCEPT
+        log: info

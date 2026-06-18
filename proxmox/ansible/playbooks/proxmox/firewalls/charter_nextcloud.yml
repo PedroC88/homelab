@@ -1,0 +1,22 @@
+- name: Running container firewall template for 151
+  ansible.builtin.include_tasks: template.yml
+  when: deploy_charter_nextcloud_firewall
+  vars:
+    container_id: "151"
+    firewall_ipset_name: ipset_charter_nextcloud
+    firewall_rules:
+      - source: "+ipset_services_proxy"
+        proto: tcp
+        dports: "15100"
+        action: ACCEPT
+        log: info
+      - source: "+ipset_services_monitor"
+        proto: tcp
+        dports: "8080,15100"
+        action: ACCEPT
+        log: info
+      - source: "+ipset_control_devices"
+        proto: tcp
+        dports: "8080,15100"
+        action: ACCEPT
+        log: info

@@ -2,7 +2,6 @@
   hosts: gethomepage
   vars:
     ansible_user: root
-
   tasks:
     # - name: Upgrade System Packages
     #   ansible.builtin.apt:
@@ -175,7 +174,6 @@
 - name: Start/Stop container {{ container_id }} - {{ container_name }} as per settings
   hosts: pve1
   become: yes
-
   tasks:
     - name: "Stop container when requested"
       ansible.builtin.shell:

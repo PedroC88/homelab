@@ -2,6 +2,7 @@
   hosts: pve1
   gather_facts: true
   tasks:
+    # Deploy container using Terraform
     - name : "Creating Terraform instance directory at {{ terraform_dir }}/{{ container_type }}/instances/{{ container_name }}"
       ansible.builtin.file:
         path: "{{ terraform_dir }}/{{ container_type }}/instances/{{ container_name }}"
@@ -106,7 +107,7 @@
           Errors: {{ terraform_result.stderr }}
           {% endif %}
 
-#------- SECURITY SETUP -------
+    # Setup Proxmox Host Security for Container
     - name: "Adding container user range to subuid"
       ansible.builtin.lineinfile:
         path: /etc/subuid
@@ -150,7 +151,7 @@
         pct unmount {{ container_id }}
       when: container_type == 'lxc'
 
-#------- OS SETUP -------
+      # Setup OS options
     - name: Checking if container {{ container_id }} is running
       ansible.builtin.shell: |
         pct status {{ container_id }} | grep -oP "status: \K\w+"

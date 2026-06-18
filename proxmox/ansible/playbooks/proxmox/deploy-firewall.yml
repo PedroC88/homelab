@@ -1,0 +1,26 @@
+- name: Configure Proxmox Firewall
+  hosts: pve1
+  vars:
+    # Individually set to true to enable specific firewall deployments
+    deploy_proxmox_firewall: false
+    deploy_nas_firewall: false
+    deploy_proxmox_backup_server_firewall: false
+    deploy_services_metrics_firewall: false
+    deploy_proxies_firewall: false
+    deploy_domain_firewall: false
+    deploy_dns_firewall: false
+    deploy_tailscale_firewall: false
+    deploy_services_monitor_firewall: false
+    deploy_home_assistant_firewall: false
+    deploy_media_servers_firewall: false
+    deploy_torrents_firewall: false
+    deploy_websites_firewall: false
+    deploy_charter_nextcloud_firewall: false
+  tasks:
+    - name: Deploy the Proxmox Datacenter Firewall
+      ansible.builtin.include_tasks: "firewalls/proxmox.yml"
+      when: deploy_proxmox_firewall
+
+    - name: Dynamically loop and include all files from the folder
+      ansible.builtin.include_tasks: "{{ item }}"
+      loop: "{{ query('ansible.builtin.fileglob', 'firewalls/*.yml') | reject('search', 'proxmox.yml') | reject('search', 'template.yml') | list }}"

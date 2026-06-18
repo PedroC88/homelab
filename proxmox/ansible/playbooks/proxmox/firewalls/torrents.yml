@@ -1,0 +1,22 @@
+- name: Running container firewall template for 112
+  ansible.builtin.include_tasks: template.yml
+  when: deploy_torrents_firewall
+  vars:
+    container_id: "112"
+    firewall_ipset_name: ipset_services_torrents
+    firewall_rules:
+      - source: "+ipset_control_devices"
+        proto: tcp
+        dports: "8443"
+        action: ACCEPT
+        log: info
+      - source: "0.0.0.0/0"
+        proto: tcp
+        dports: "23902"
+        action: ACCEPT
+        log: info
+      - source: "0.0.0.0/0"
+        proto: udp
+        dports: "23902"
+        action: ACCEPT
+        log: info

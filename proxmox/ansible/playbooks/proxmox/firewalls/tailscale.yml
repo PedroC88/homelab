@@ -1,0 +1,12 @@
+- name: Running container firewall template for 107
+  ansible.builtin.include_tasks: template.yml
+  when: deploy_tailscale_firewall
+  vars:
+    container_id: "107"
+    firewall_ipset_name: ipset_services_tailscale
+    firewall_rules:
+      - source: "0.0.0.0/0"
+        proto: udp
+        dports: "41641"
+        action: ACCEPT
+        log: info

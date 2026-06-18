@@ -1,0 +1,12 @@
+- name: Running container firewall template for 111
+  ansible.builtin.include_tasks: template.yml
+  when: deploy_media_servers_firewall
+  vars:
+    container_id: "111"
+    firewall_ipset_name: ipset_services_media_servers
+    firewall_rules:
+      - source: "home_network"
+        proto: tcp
+        dports: "32400"
+        action: ACCEPT
+        log: info

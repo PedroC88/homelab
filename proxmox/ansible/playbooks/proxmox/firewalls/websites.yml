@@ -1,0 +1,22 @@
+- name: Running container firewall template for 150
+  ansible.builtin.include_tasks: template.yml
+  when: deploy_websites_firewall
+  vars:
+    container_id: "150"
+    firewall_ipset_name: ipset_services_websites
+    firewall_rules:
+      - source: "+ipset_services_proxy"
+        proto: tcp
+        dports: "15001"
+        action: ACCEPT
+        log: info
+      - source: "+ipset_services_monitor"
+        proto: tcp
+        dports: "15001"
+        action: ACCEPT
+        log: info
+      - source: "+ipset_control_devices"
+        proto: tcp
+        dports: "15001"
+        action: ACCEPT
+        log: info

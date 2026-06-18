@@ -11,6 +11,7 @@ proxmox_api_token_secret: "d3f97f94-0e99-4bae-a2ab-90dc02a7aef7"
 proxmox_network_subnet: "192.168.4"
 proxmox_network_netmask: 24
 proxmox_network_gateway: "192.168.4.1"
+firewall_ipset_control_devices: "ipset_control_devices"
 
 # Storage Configuration
 proxmox_storage_main: local
