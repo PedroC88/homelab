@@ -8,6 +8,7 @@
     deploy_proxies_firewall: false
     deploy_domain_firewall: false
     deploy_dns_firewall: false
+    deploy_tailscale_firewall: false
     deploy_services_monitor_firewall: false
     deploy_home_assistant_firewall: false
     deploy_media_servers_firewall: false
