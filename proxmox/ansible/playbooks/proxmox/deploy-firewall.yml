@@ -3,6 +3,7 @@
   vars:
     # Individually set to true to enable specific firewall deployments
     deploy_proxmox_firewall: false
+    deploy_nas_firewall: false
     deploy_proxmox_backup_server_firewall: false
     deploy_services_metrics_firewall: false
     deploy_proxies_firewall: false

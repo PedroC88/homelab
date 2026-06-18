@@ -17,11 +17,6 @@
         log: info
       - source: "home_network"
         proto: udp
-        dports: "5353"
-        action: ACCEPT
-        log: info
-      - source: "home_network"
-        proto: udp
-        dports: "1900"
+        dports: "1900,5353,5400"
         action: ACCEPT
         log: info

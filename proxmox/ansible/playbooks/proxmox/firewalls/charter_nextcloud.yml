@@ -3,7 +3,7 @@
   when: deploy_charter_nextcloud_firewall
   vars:
     container_id: "151"
-    firewall_ipset_name: ipset_services_charter_nextcloud
+    firewall_ipset_name: ipset_charter_nextcloud
     firewall_rules:
       - source: "+ipset_services_proxy"
         proto: tcp
