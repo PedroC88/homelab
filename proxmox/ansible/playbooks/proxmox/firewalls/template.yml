@@ -47,25 +47,21 @@
   ansible.builtin.shell: |
     set -euo pipefail
 
-    if ! pvesh get /nodes/localhost/lxc/{{ container_id }}/firewall/rules | grep -Fq "default_deny_in_{{ container_id }}"; then
-      pvesh create /nodes/localhost/lxc/{{ container_id }}/firewall/rules --type in --action DROP --enable 1 --log info --comment "default_deny_in_{{ container_id }}"
-    fi
+    pvesh create /nodes/localhost/lxc/{{ container_id }}/firewall/rules --type in --action DROP --enable 1 --log info --comment "default_deny"
   changed_when: true
 
 - name: "Allowing SSH to container {{ container_id }} from {{ firewall_ipset_control_devices }}"
   ansible.builtin.shell: |
     set -euo pipefail
 
-    if ! pvesh get /nodes/localhost/lxc/{{ container_id }}/firewall/rules | grep -Fq "allow_ssh_{{ container_id }}"; then
-      pvesh create /nodes/localhost/lxc/{{ container_id }}/firewall/rules --type in --action ACCEPT --enable 1 --source +{{ firewall_ipset_control_devices }} --proto tcp --dport 22 --comment "allow_ssh_{{ container_id }}"
-    fi
+    pvesh create /nodes/localhost/lxc/{{ container_id }}/firewall/rules --type in --action ACCEPT --enable 1 --source +{{ firewall_ipset_control_devices }} --proto tcp --dport 22 --comment "allow_ssh"
   changed_when: true
 
 - name: Deploying specific firewall rules for {{ container_id }} - {{ container_name }}
   ansible.builtin.shell: |
     set -euo pipefail
 
-    pvesh create /nodes/localhost/lxc/{{ container_id }}/firewall/rules --type in --action {{ item.action }} --enable 1 --source {{ item.source }} --proto {{ item.proto }} --dport {{ item.dports | string }} --log {{ item.log }} --comment "specific_{{ container_id }}_{{ firewall_rule_index }}"
+    pvesh create /nodes/localhost/lxc/{{ container_id }}/firewall/rules --type in --action {{ item.action }} --enable 1 --source {{ item.source }} --proto {{ item.proto }} --dport {{ item.dports | string }} --log {{ item.log }}"
   loop: "{{ firewall_rules | default([]) }}"
   loop_control:
     index_var: firewall_rule_index
