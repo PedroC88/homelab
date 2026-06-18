@@ -11,6 +11,7 @@
     deploy_services_metrics_firewall: false
     deploy_media_servers_firewall: false
     deploy_torrents_firewall: false
+    deploy_home_assistant_firewall: false
   tasks:
     - name: Deploy the Proxmox Datacenter Firewall
       ansible.builtin.include_tasks: "firewalls/proxmox.yml"

@@ -1,0 +1,27 @@
+- name: Running container firewall template for 110
+  ansible.builtin.include_tasks: template.yml
+  when: deploy_home_assistant_firewall
+  vars:
+    container_id: "110"
+    firewall_ipset_name: ipset_services_home_assistant
+    firewall_rules:
+      - source: "+ipset_control_devices"
+        proto: tcp
+        dports: "8123"
+        action: ACCEPT
+        log: info
+      - source: "+ipset_services_monitor"
+        proto: tcp
+        dports: "8123"
+        action: ACCEPT
+        log: info
+      - source: "home_network"
+        proto: udp
+        dports: "5353"
+        action: ACCEPT
+        log: info
+      - source: "home_network"
+        proto: udp
+        dports: "1900"
+        action: ACCEPT
+        log: info
