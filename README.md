@@ -209,10 +209,10 @@ SSL certificates are automatically generated and deployed to services. To trust 
 
 | Document | Purpose |
 |----------|---------|
-| [GETTING_STARTED.md](GETTING_STARTED.md) | Step-by-step setup guide |
-| [CONFIGURATION.md](CONFIGURATION.md) | Complete configuration reference |
-| [ARCHITECTURE.md](ARCHITECTURE.md) | System design and architecture |
-| [TROUBLESHOOTING.md](TROUBLESHOOTING.md) | Common issues and solutions |
+| [GETTING_STARTED.md](proxmox/docs/GETTING_STARTED.md) | Step-by-step setup guide |
+| [CONFIGURATION.md](proxmox/docs/CONFIGURATION.md) | Complete configuration reference |
+| [ARCHITECTURE.md](proxmox/docs/ARCHITECTURE.md) | System design and architecture |
+| [TROUBLESHOOTING.md](proxmox/docs/TROUBLESHOOTING.md) | Common issues and solutions |
 | [proxmox/README.md](proxmox/README.md) | Proxmox-specific documentation |
 
 ## 🔧 Manual Operations
@@ -258,4 +258,4 @@ This project is open source. See individual files for specific licensing informa
 
 ---
 
-**Need help?** Check the [TROUBLESHOOTING.md](TROUBLESHOOTING.md) guide or review the detailed documentation in the links above.
+**Need help?** Check the [TROUBLESHOOTING.md](proxmox/docs/TROUBLESHOOTING.md) guide or review the detailed documentation in the links above.
