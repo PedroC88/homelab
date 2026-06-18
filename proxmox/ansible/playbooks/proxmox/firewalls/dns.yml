@@ -1,0 +1,27 @@
+- name: Running container firewall template for 105
+  ansible.builtin.include_tasks: template.yml
+  when: deploy_dns_firewall
+  vars:
+    container_id: "105"
+    firewall_ipset_name: ipset_services_dns
+    firewall_rules:
+      - source: "+ipset_control_devices"
+        proto: tcp
+        dports: "443"
+        action: ACCEPT
+        log: info
+      - source: "+ipset_services_monitor"
+        proto: tcp
+        dports: "443"
+        action: ACCEPT
+        log: info
+      - source: "home_network"
+        proto: tcp
+        dports: "53"
+        action: ACCEPT
+        log: info
+      - source: "home_network"
+        proto: udp
+        dports: "53"
+        action: ACCEPT
+        log: info
