@@ -54,7 +54,7 @@
   ansible.builtin.shell: |
     set -euo pipefail
 
-    pvesh create /nodes/localhost/lxc/{{ container_id }}/firewall/rules --type in --action ACCEPT --enable 1 --source +{{ firewall_ipset_control_devices }} --proto tcp --dport 22 --comment "allow_ssh"
+    pvesh create /nodes/localhost/lxc/{{ container_id }}/firewall/rules --type in --action ACCEPT --enable 1 --source +{{ firewall_ipset_control_devices }} --proto tcp --dport 22 --log info --comment "allow_ssh"
   changed_when: true
 
 - name: Deploying specific firewall rules for {{ container_id }} - {{ container_name }}
