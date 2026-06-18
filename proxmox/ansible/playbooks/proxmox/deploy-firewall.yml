@@ -1,13 +1,16 @@
 - name: Configure Proxmox Firewall
   hosts: pve1
   vars:
-    deploy_proxmox_firewall: false  # Set to true to enable the Proxmox Datacenter Firewall deployment
-    deploy_websites_firewall: false  # Set to true to enable the Websites Firewall deployment
-    deploy_services_monitor_firewall: false  # Set to true to enable the Services Monitor Firewall deployment
-    deploy_proxies_firewall: false  # Set to true to enable the Proxies Firewall deployment
-    deploy_charter_nextcloud_firewall: false  # Set to true to enable the Charter Nextcloud Firewall deployment
-    deploy_domain_firewall: false  # Set to true to enable the Domain Firewall deployment
-    deploy_services_metrics_firewall: false  # Set to true to enable the Services Metrics Firewall deployment
+    # Individually set to true to enable specific firewall deployments
+    deploy_proxmox_firewall: false
+    deploy_websites_firewall: false
+    deploy_services_monitor_firewall: false
+    deploy_proxies_firewall: false
+    deploy_charter_nextcloud_firewall: false
+    deploy_domain_firewall: false
+    deploy_services_metrics_firewall: false
+    deploy_media_servers_firewall: false
+    deploy_torrents_firewall: false
   tasks:
     - name: Deploy the Proxmox Datacenter Firewall
       ansible.builtin.include_tasks: "firewalls/proxmox.yml"
