@@ -17,13 +17,19 @@
         description: https://192.168.4.112:8443
         siteMonitor: https://192.168.4.112:8443
 
-    - Ente:
-        href: http://192.168.4.115:3000
-        icon: ente-photos
-        description: http://192.168.4.115:3000
-        siteMonitor: http://192.168.4.115:3000
+    - PiHole:
+        href: https://192.168.4.105/admin
+        icon: pi-hole
+        description: https://192.168.4.105/admin
+        siteMonitor: https://192.168.4.105
 
-- Personal Support Services:
+    - OpenRGB:
+        href: http://192.168.4.113:5742
+        icon: https://openrgb.org/OpenRGB%20White.d0101f04.webp
+        description: http://192.168.4.113:5742
+        siteMonitor: http://192.168.4.113:5742
+
+- Personal Internal and Support Services:
     - Proxmox:
         href: https://192.168.4.99:8006
         icon: proxmox
@@ -54,51 +60,45 @@
         description: https://192.168.4.102:9090
         siteMonitor: https://192.168.4.102:9090
 
-    - Ente API:
-        href: http://192.168.4.115:8080
-        icon: ente-photos
-        description: http://192.168.4.115:8080
-        siteMonitor: http://192.168.4.115:8080/users/session-validity/v2
-
-    - Ente (RustFS Console):
-        href: http://192.168.4.100:3201
-        icon: rustfs
-        description: http://192.168.4.100:3201
-        siteMonitor: http://192.168.4.100:3201
-
-    - Ente (RustFS API):
-        href: http://192.168.4.100:3200
-        icon: rustfs
-        description: http://192.168.4.100:3200
-        siteMonitor: http://192.168.4.100:3200
-
-- Corredores Charter:
-    - Corredores Charter (Public Website):
+- Charter Public Services:
+    - corredorescharter.com (public):
         href: https://corredorescharter.com
         icon: cloudflare
         description: https://corredorescharter.com
         siteMonitor: https://corredorescharter.com
 
-    - Corredores Charter (Internal Website):
-        href: https://192.168.4.150:44301
-        icon: nginx
-        description: https://192.168.4.150:44301
-        siteMonitor: https://192.168.4.150:44301
-
-    - Charter NextCloud:
+    - NextCloud (public):
         href: https://nextcloud.corredorescharter.com
-        icon: nextcloud
-        description: http://192.168.4.151:15100
+        icon: cloudflare
+        description: https://nextcloud.corredorescharter.com
         siteMonitor: https://nextcloud.corredorescharter.com
 
-- Chartin Support Services:
-    - Charter Nextcloud (RustFS Console):
+- Charter Internal and Support Services:
+    - corredorescharter.com (proxied):
+        href: http://192.168.4.103:15001
+        icon: nginx
+        description: http://192.168.4.103:15001
+        siteMonitor: http://192.168.4.103:15001
+
+    - corredorescharter.com (internal):
+        href: https://192.168.4.150:44301
+        icon: caddy
+        description: https://192.168.4.150:15001
+        siteMonitor: https://192.168.4.150:15001
+
+    - NextCloud (internal):
+        href: https://192.168.4.151:8080
+        icon: nextcloud
+        description: https://192.168.4.151:8080
+        siteMonitor: https://192.168.4.151:8080
+
+    - NextCloud (RustFS Console):
         href: http://192.168.4.100:15101
         icon: rustfs
         description: http://192.168.4.100:15101
         siteMonitor: http://192.168.4.100:15101
 
-    - Charter Nextcloud (RustFS API):
+    - NextCloud (RustFS API):
         href: http://192.168.4.100:15102
         icon: rustfs
         description: http://192.168.4.100:15102

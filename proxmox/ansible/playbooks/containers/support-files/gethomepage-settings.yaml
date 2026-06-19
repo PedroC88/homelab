@@ -12,17 +12,18 @@ layout:
     columns: 1
     tab: Personal
 
-  Personal Support Services:
+  Personal Internal and Support Services:
     style: row
     columns: 1
     tab: Personal
 
-  Corredores Charter:
+  Charter Public Services:
     style: row
     columns: 1
-    tab: Chartin
+    tab: Corredores Charter
 
-  Chartin Support Services:
+  Charter Internal and Support Services:
     style: row
     columns: 1
-    tab: Chartin
+    tab: Corredores Charter
+

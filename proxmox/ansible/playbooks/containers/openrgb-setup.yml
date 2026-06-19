@@ -2,22 +2,22 @@
   hosts: pve1
   become: yes
   tasks:
-    - name: Stop container if running
+    - name: Stopping container if running
       ansible.builtin.command:
         cmd: pct stop {{ container_id }}
       when: rgb_device_passthrough
 
-    - name: Set device passthrough for {{ container_name }} container
+    - name: Setting device passthrough for {{ container_name }} container
       ansible.builtin.command:
         cmd: pct set {{ container_id }} -dev0 {{ rgb_device_path }}
       when: rgb_device_passthrough
 
-    - name: Start container
+    - name: Starting container
       ansible.builtin.command:
         cmd: pct start {{ container_id }}
       when: rgb_device_passthrough
 
-    - name: Wait for container to be ready
+    - name: Waiting for container to be ready
       ansible.builtin.wait_for:
         port: 22
         delay: 10
@@ -25,7 +25,7 @@
         state: started
       when: rgb_device_passthrough
 
-    - name: Grant {{ container_default_user_group }} group access to RGB device
+    - name: Granting {{ container_default_user_group }} group access to RGB device
       ansible.builtin.command:
         cmd: pct exec {{ container_id }} -- bash -c 'chown root:{{ container_default_user_group }} {{ rgb_device_path }} && chmod 770 {{ rgb_device_path }}'
       when: rgb_device_passthrough
@@ -35,22 +35,22 @@
   vars:
     ansible_user: root
   tasks:
-    - name: Upgrade System Packages
+    - name: Upgrading System Packages
       ansible.builtin.apt:
         update_cache: yes
         upgrade: dist
 
-    - name: Download OpenRGB installer
+    - name: Downloading OpenRGB installer
       ansible.builtin.get_url:
         url: "{{ openrgb_installer_url }}"
         dest: "/tmp/openrgb.deb"
 
-    - name: Install OpenRGB
+    - name: Installing OpenRGB
       ansible.builtin.apt:
         deb: "/tmp/openrgb.deb"
         state: present
 
-    - name: Configure openRGB as a server service
+    - name: Configuring OpenRGB as a server service
       ansible.builtin.copy:
         dest: "/etc/systemd/system/openrgb.service"
         content: |
@@ -66,12 +66,61 @@
 
           [Install]
           WantedBy=multi-user.target
-      notify: Restart OpenRGB Service
 
-  handlers:
-    - name: Restart OpenRGB Service
+    - name: Enabling and starting OpenRGB Service
       ansible.builtin.systemd:
         name: openrgb
+        state: restarted
+        enabled: yes
+
+    - name: Deploying OpenRGB health monitor script
+      ansible.builtin.copy:
+        dest: "{{ container_default_user_home_path }}/openrgb_health_monitor.py"
+        mode: '0755'
+        content: |
+          #!/usr/bin/env python3
+          import http.server
+          import socketserver
+          import subprocess
+
+          PORT = {{ rgb_monitor_port }}
+
+          class Handler(http.server.SimpleHTTPRequestHandler):
+              def do_GET(self):
+                  result = subprocess.run(['systemctl', 'is-active', '--quiet', 'openrgb'])
+                  if result.returncode == 0:
+                      self.send_response(200)
+                      self.end_headers()
+                      self.wfile.write(b'OpenRGB service is running')
+                  else:
+                      self.send_response(500)
+                      self.end_headers()
+                      self.wfile.write(b'OpenRGB service is not running')
+
+          with socketserver.TCPServer(("", PORT), Handler) as httpd:
+              print(f"Serving on port {PORT}")
+              httpd.serve_forever()
+
+    - name: Creating the openrgb-health service
+      ansible.builtin.copy:
+        dest: "/etc/systemd/system/openrgb-health.service"
+        content: |
+          [Unit]
+          Description=OpenRGB Health Monitor
+          After=network.target
+
+          [Service]
+          ExecStart=/usr/bin/python3 {{ container_default_user_home_path }}/openrgb_health_monitor.py
+          Restart=always
+          User=root
+          Group=root
+
+          [Install]
+          WantedBy=multi-user.target
+
+    - name: Enabling and starting OpenRGB Health Monitor Service
+      ansible.builtin.systemd:
+        name: openrgb-health
         state: restarted
         enabled: yes
 
@@ -79,22 +128,16 @@
   hosts: pve1
   become: yes
   tasks:
-    - name: "Stop container when requested"
+    - name: "Stopping container when requested"
       ansible.builtin.shell:
         cmd: pct stop {{ container_id }}
       when: not (container_start | default(false))
 
-    - name: "Get container status"
+    - name: "Getting container status"
       ansible.builtin.command:
         cmd: pct status {{ container_id }}
       register: container_status
 
-    - name: "Display container status"
+    - name: "Displaying container status"
       debug:
         msg: "Container {{ container_id }} status: {{ container_status.stdout }}"
-
-    - name: Configure openRGB service
-      ansible.builtin.systemd:
-        name: openrgb
-        enabled: true
-        state: started

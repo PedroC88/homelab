@@ -2,7 +2,7 @@
 # This file contains the resource definitions for LXC containers in Proxmox using Terraform.
 
 # Download the OS template if it doesn't exist
-resource "proxmox_virtual_environment_download_file" "container_template" {
+resource "proxmox_download_file" "container_template" {
   content_type        = "vztmpl"
   datastore_id        = "local"
   node_name           = var.proxmox_node
@@ -15,7 +15,7 @@ resource "proxmox_virtual_environment_download_file" "container_template" {
 }
 
 resource "proxmox_virtual_environment_container" "container" {
-  depends_on = [proxmox_virtual_environment_download_file.container_template]
+  depends_on = [proxmox_download_file.container_template]
 
   node_name   = var.proxmox_node
   vm_id       = var.container_id
@@ -40,7 +40,7 @@ resource "proxmox_virtual_environment_container" "container" {
     firewall = true
   }
   operating_system {
-    template_file_id = proxmox_virtual_environment_download_file.container_template.id
+    template_file_id = proxmox_download_file.container_template.id
     //TODO: This must be set in a variable
     type = "ubuntu"
   }

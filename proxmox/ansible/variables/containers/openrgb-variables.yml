@@ -3,7 +3,7 @@
 
 # LXC Container Details
 container_type: "lxc"
-container_id: 116
+container_id: 113
 container_name: "openrgb"
 container_hostname: "openrgb.local"
 container_description: "OpenRGB container"
@@ -25,3 +25,4 @@ container_default_user_home_path: "/var/lib/openrgb"
 openrgb_installer_url: "https://codeberg.org/OpenRGB/OpenRGB/releases/download/release_candidate_1.0rc2/openrgb_1.0rc2_amd64_trixie_0fca93e.deb"
 rgb_device_passthrough: true
 rgb_device_path: "/dev/hidraw1"
+rgb_monitor_port: 5742
