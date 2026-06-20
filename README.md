@@ -32,6 +32,7 @@ proxmox_api_token_secret: "YOUR_API_TOKEN"    # API token secret
 
 # Network configuration (match your home network)
 proxmox_network_subnet: "YOUR_SUBNET"         # e.g., "192.168.1" (without CIDR)
+proxmox_network_netmask: <int>                # e.g., 16 or 24 or any other valid mask
 proxmox_network_gateway: "YOUR_GATEWAY"       # e.g., "192.168.1.1"
 ```
 
