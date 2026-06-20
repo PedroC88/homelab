@@ -61,7 +61,7 @@
   ansible.builtin.shell: |
     set -euo pipefail
 
-    pvesh create /nodes/localhost/lxc/{{ container_id }}/firewall/rules --type in --action {{ item.action }} --enable 1 --source {{ item.source }} --proto {{ item.proto }} --dport {{ item.dports | string }} --log {{ item.log }}
+    pvesh create /nodes/localhost/lxc/{{ container_id }}/firewall/rules --type in --action {{ item.action }} --enable 1 --source {{ item.source }} --proto {{ item.proto }} --dport {{ item.dports | string }} --log {{ item.log }} --comment {{ item.comment | default('') | quote }}
   loop: "{{ firewall_rules | default([]) }}"
   loop_control:
     index_var: firewall_rule_index

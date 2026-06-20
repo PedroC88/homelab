@@ -20,3 +20,15 @@
         dports: "1900,5353,5400"
         action: ACCEPT
         log: info
+      - source: "home_network"
+        proto: tcp
+        dports: "5540"
+        action: ACCEPT
+        log: info
+        comment: "matter_tcp"
+      - source: "home_network"
+        proto: udp
+        dports: "5540"
+        action: ACCEPT
+        log: info
+        comment: "matter_udp"
