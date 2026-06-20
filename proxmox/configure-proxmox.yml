@@ -2,11 +2,12 @@ skipSilently: yes
 updateSystem: no
 generateProxmoxSslCert: no
 generateProxmoxSshKey: no
-deployFirewalls: yes # Permanently set to yes, as the firewall deployment playbook includes conditions to enable or disable specific firewall deployments.
+deployFirewalls: yes # Permanently set to yes, as the firewall deployment playbook includes conditions to enable or disable specific firewall deployments
 installAnsible: no
 updateProxmoxDataCenterSettings: no
 deployTrueNasVM: no
 configureTrueNasStorage: no
+deployProxmoxBackupServer: no
 enableProxmoxHardwareMonitoring: no
 deployNginxProxy: no
 deployCloudflare: no
@@ -24,6 +25,3 @@ deployNextCloudContainer: no
 deployMailcowVM: no
 deployChartinSites: no
 deployCharterNextCloud: no
-#It's recommended to deploy the Proxmox Backup Server container last, so that all other containers are included in the backup plan.
-#But the order in this file does not matter, as the playbook will deploy the containers in the correct order.
-deployProxmoxBackupServer: no
