@@ -187,6 +187,13 @@ elif [[ ! $ifSkipSilently ]]; then
     echo -e "${YELLOW}Skipping TrueNAS storage configuration.${NC}"
 fi
 
+# Deploy the Proxmox Backup Server container using Ansible
+if [[ ! -z $ifDeployProxmoxBackupServer ]]; then
+    deploy-container "pbs" || exit 1
+elif [[ ! $ifSkipSilently ]]; then
+    echo -e "${YELLOW}Skipping Proxmox Backup Server container deployment.${NC}"
+fi
+
 # Deploy the monitor container using Ansible
 if [[ ! -z $ifEnableProxmoxHardwareMonitoring ]]; then
     echo "Enabling Proxmox hardware monitoring..."
@@ -371,14 +378,6 @@ if [[ ! -z $ifDeployCharterNextCloud ]]; then
     deploy-container "charter_nextcloud" || exit 1
 elif [[ ! $ifSkipSilently ]]; then
     echo -e "${YELLOW}Skipping Charter NextCloud container deployment.${NC}"
-fi
-
-# It's recommended to deploy the Proxmox Backup Server container last, so that all other containers are included in the backup plan.
-# Deploy the Proxmox Backup Server container using Ansible
-if [[ ! -z $ifDeployProxmoxBackupServer ]]; then
-    deploy-container "pbs" || exit 1
-elif [[ ! $ifSkipSilently ]]; then
-    echo -e "${YELLOW}Skipping Proxmox Backup Server container deployment.${NC}"
 fi
 
 # -- No more code after this line --
