@@ -44,7 +44,7 @@ The following files are also important depending on the virtual resources you'll
 
 Edit the configuration for each service you want to deploy:
    - **Containers:** _proxmox/ansible/variables/containers_
-   - **VMs**: _proxmox/ansible/variables/vms
+   - **VMs**: _proxmox/ansible/variables/vms_
 
 **Important settings to customize**:
 - `container_id` and `vm_id`: Become the last octet of IP address
@@ -145,14 +145,14 @@ ssh -i tmp/ssh_keys/pbs_id_ed25519 root@192.168.1.101
 | **Home Assistant** | Virtual Machine | Home Assistant Server | 8123 | 110 | 15 | - |
 | **Plex** | Container | Plex Media Server | 32400 | 111 | Onboot | - |
 | **Torrents** | Container | QBitTorrent Client | 8443 | 112 | Onboot | - |
-| **OpenRGB** | Container | OpenRGB Server with Health Service | 5742,6742 | 116 | Onboot | - |
+| **OpenRGB** | Container | OpenRGB Server with Health Service | 5742,6742 | 113 | Onboot | - |
 | **Chartin Sites** | Container | Website Hosting with Caddy | 15001-150xx | 150 | Onboot | - |
 | **Charter NextCloud** | Container | NextCloud AIO for Corredores Charter | 8080,15100 | 151 | Onboot | - |
 
 There are templates for the following services as well but for different reasons, they are not being used.
 | Service | Type | Description | Port | VM/Container ID | Startup Order | Startup Delay (in s)|
 |---------|------|-------------|------|----------------|----------------|---------------|
-| **NextCloud** | Container | NextCloud AIO for Chartin | 11301/11302 | 113 | Onboot | - |
+| **NextCloud** | Container | NextCloud AIO for Chartin | 11301/11302 | 140 | Onboot | - |
 | **Mailcow** | Virtual Machine | mailcow Mail Server | - | 114 | 50 | 0s |
 | **Ente** | Container | Ente Photo Server | - | 115 | Onboot | - |
 
