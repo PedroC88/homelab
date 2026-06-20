@@ -15,7 +15,6 @@ firewall_ipset_control_devices: "ipset_control_devices"
 
 # Storage Configuration
 proxmox_storage_main: local
-proxmox_storage_container_templates_path: "/var/lib/vz/template/cache"
 proxmox_thin_storage_name: "nas-thin-pool"
 
 # Mount Points
