@@ -21,12 +21,12 @@ container_hostname: "myExampleService.local"           # It can be any hostname,
 container_description: "My example service container"  # A description for the container, this will be displayed on the container's summary tab on Proxmox
 container_memory: <int>                                # Total amount of RAM to be directly assigned to the container
 container_swap: <int>                                  # Additional RAM as SWAP for the container (total RAM = MEMORY + SWAP)
-container_cores: 2                                     # Total cores count to be assigned to the container
-container_unprivileged: true                           # Whether the container is priviledged or unprivileded (: true is recommended, see more details below)
-container_nesting: true                                # Whether to enable nesting on the container (: true is recommended)
-container_onboot: true                                 # Whether the container starts automatically on server boot
-container_start: true                                  # Whether the container is started immediately after deployment
-container_storage: ""                                  # Storage Pool where the container disks will be deployed
+container_cores: <int>                                 # Total cores count to be assigned to the container
+container_unprivileged: <bool>                         # Whether the container is priviledged or unprivileded (: true is recommended, see more details below)
+container_nesting: <bool>                              # Whether to enable nesting on the container (: true is recommended)
+container_onboot: <bool>                               # Whether the container starts automatically on server boot
+container_start: <bool>                                # Whether the container is started immediately after deployment
+container_storage: "lvm-local"                         # Storage Pool where the container disks will be deployed
 container_storage_size: <int>                          # Disk size in GB for the container
 container_template: "debian-13-standard_13.1-2_amd64.tar.zst" # Name of the template to be used for the container (must be available in your Proxmox instance for download)
 container_mac_address: ""                              # Optional property to specify a MAC Address as XX:XX:XX:XX:XX:XX, useful to redeploy with with DHCP reservations
@@ -40,12 +40,12 @@ container_default_user_home_path: "/var/lib/{{ container_default_user }}" # Home
 ### Important Considerations ⚠️
 
 - Addtional variables can be added as needed to the template to be used in the setup file.
-- No warning is given if storage is over allocated, you need to carefully manage your Disk storage to avoid overallocation
-- Setting _unpriviledged_ to `false` carries security risks that you should understand before doing so, See [Proxmox documentation](https://192.168.4.99:8006/pve-docs/chapter-pct.html#pct_general) for more details.
+- No warning is given if storage is over allocated, you need to carefully manage your disks storage to avoid overallocation
+- Setting _unpriviledged_ to `false` carries security risks that you should understand before doing so, see [Proxmox documentation](https://pve.proxmox.com/pve-docs/chapter-pct.html#pct_general) for more details.
 - Container users and groups are mapped to the host as `container_id + 00000`. For example, for a container with id 101
-   - Container uids 0-999 map to host uids 10100000...10100999
+   - Container uids and gids 0-999 map to host uids and gids 10100000...10100999
    - root is id 0, so it maps to host 10100000
-- Because of this, even with unpriviledged containers, you can control the access each account has on the host which helps with MOST scenarios (granted, not all).
+- Because of this, even with unpriviledged containers, you can manage the access each account has on the host which helps with MOST scenarios (granted, not all).
 - Setting _nesting_ to `false` will break applications like docker or other virtualized apps inside the container, and MAY break regular systemd features depending on the OS, you should fully understand the impact of disabling this for the target OS before doing so.
 
 ## A Setup file
