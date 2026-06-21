@@ -196,7 +196,8 @@ SSL certificates are automatically generated and deployed to services. To trust 
 
 | Document | Purpose |
 |----------|---------|
-| [ARCHITECTURE.md](proxmox/docs/ARCHITECTURE.md) | System design and architecture |
+| [architecture.md](proxmox/docs/architecture.md) | System design and architecture |
+| [containers.md](proxmox/docs/containers.md) | How to add new container services |
 | [CONFIGURATION.md](proxmox/docs/CONFIGURATION.md) | Complete configuration reference |
 | [TROUBLESHOOTING.md](proxmox/docs/TROUBLESHOOTING.md) | Common issues and solutions |
 
