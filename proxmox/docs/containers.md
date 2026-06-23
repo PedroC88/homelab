@@ -1,6 +1,6 @@
 # Overview
 
-Containers are the preferred way of running any services in this project since they are more lightweight than regular VMS, however, the tradeoffs on security are real, and some services are so dependent on the Kernel that they can't even be (practically) ran as containers, for those instances only we would VMs.
+Containers are the preferred way of running any services in this project since they are more lightweight than regular VMs, however, the tradeoffs on security are real, and some services are so dependent on the Kernel that they can't even be (practically) ran as containers, for those instances only we would VMs.
 
 # Setting up a new container
 
@@ -19,8 +19,8 @@ container_id: <int>                                    # An id for the container
 container_name: "myExampleService"                     # It can be any name, but it's encouraged to use the same name as the file name, for consistency
 container_hostname: "myExampleService.local"           # It can be any hostname, but it's encouraged to use the same as "name" + .local for consistency
 container_description: "My example service container"  # A description for the container, this will be displayed on the container's summary tab on Proxmox
-container_memory: <int>                                # Total amount of RAM to be directly assigned to the container
-container_swap: <int>                                  # Additional RAM as SWAP for the container (total RAM = MEMORY + SWAP)
+container_memory: <int>                                # Total amount of RAM in MB to be directly assigned to the container
+container_swap: <int>                                  # Additional RAM as SWAP in MB for the container (total RAM = MEMORY + SWAP)
 container_cores: <int>                                 # Total cores count to be assigned to the container
 container_unprivileged: <bool>                         # Whether the container is priviledged or unprivileded (: true is recommended, see more details below)
 container_nesting: <bool>                              # Whether to enable nesting on the container (: true is recommended)
@@ -29,7 +29,7 @@ container_start: <bool>                                # Whether the container i
 container_storage: "lvm-local"                         # Storage Pool where the container disks will be deployed
 container_storage_size: <int>                          # Disk size in GB for the container
 container_template: "debian-13-standard_13.1-2_amd64.tar.zst" # Name of the template to be used for the container (must be available in your Proxmox instance for download)
-container_mac_address: ""                              # Optional property to specify a MAC Address as XX:XX:XX:XX:XX:XX, useful to redeploy with with DHCP reservations
+container_mac_address: ""                              # Optional property to specify a MAC Address as XX:XX:XX:XX:XX:XX, useful to redeploy with DHCP reservations
 
 # Container-Specific Configuration
 container_default_user_group: "myExampleService"       # Name of the default group for the serice account
@@ -39,7 +39,6 @@ container_default_user_home_path: "/var/lib/{{ container_default_user }}" # Home
 
 ### Important Considerations ⚠️
 
-- Addtional variables can be added as needed to the template to be used in the setup file.
 - No warning is given if storage is over allocated, you need to carefully manage your disks storage to avoid overallocation
 - Setting _unpriviledged_ to `false` carries security risks that you should understand before doing so, see [Proxmox documentation](https://pve.proxmox.com/pve-docs/chapter-pct.html#pct_general) for more details.
 - Container users and groups are mapped to the host as `container_id + 00000`. For example, for a container with id 101
@@ -47,10 +46,11 @@ container_default_user_home_path: "/var/lib/{{ container_default_user }}" # Home
    - root is id 0, so it maps to host 10100000
 - Because of this, even with unpriviledged containers, you can manage the access each account has on the host which helps with MOST scenarios (granted, not all).
 - Setting _nesting_ to `false` will break applications like docker or other virtualized apps inside the container, and MAY break regular systemd features depending on the OS, you should fully understand the impact of disabling this for the target OS before doing so.
+- Addtional variables can be added as needed to the template to be used in the setup file.
 
 ## A Setup file
 
-Create new setup file at `proxmox/ansible/playbooks/containers/myExampleService-setup.yml`. The path and the _-setup.yml_ suffix are required, as this is the expected format on the _deploy-container_ function.
+Create a new setup file at `proxmox/ansible/playbooks/containers/myExampleService-setup.yml`. The path and the _-setup.yml_ suffix are required, as this is the expected format on the _deploy-container_ function.
 
 There is practically no standard code for the ansible playbook, you would write your playbook that deploys and configures the services that you need, as you would on any other computer, normally following the regular install instructions from the service provider, for the OS selected on the _container_template_ variable, should work.
 
@@ -113,4 +113,4 @@ After the container is deployed with Terraform, to set it up, the following ansi
 ansible/playbooks/containers/${container_name}-setup.yml; then
 ```
 
-See that each setup, in addition to the container variables will automatically receive inventories and variables for the proxmox host, NAS, proxy, monitor services and domain services. This allows you to integrate your service with any of these services, e.j. automatically setting up an S3 storage in the NAS for a service that requires it, or deploying metrics and dashboards to the monitor service to also monitor your services, or integrating your service with domain services such as CloudFlare tunnels.
+See that each setup, in addition to the container variables will automatically receive inventories and variables for the proxmox host, NAS, proxy, monitor services and domain services. This allows you to integrate your service with any of these other services, e.j. automatically setting up an S3 storage in the NAS for a service that requires it, or deploying metrics and dashboards to the monitor service to also monitor your services, or integrating your service with domain services such as CloudFlare tunnels.

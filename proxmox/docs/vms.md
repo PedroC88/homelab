@@ -1,0 +1,131 @@
+# Overview
+
+Containers are the preferred way of running any services in this project since they are more lightweight than regular VMs, however, the tradeoffs on security are real, and some services are so dependent on the Kernel that they can't even be (practically) ran as containers, for those instances only we would VMs.
+
+# Setting up a new VM
+
+Assuming we want deploy a new service called myExampleService, you essentially need 3 things to set up and deploy a new VM
+
+## A variables file
+
+Create a new variables file at `proxmox/ansible/variables/vms/myExampleService-variables.yml`. The path and the _-variables.yml_ suffix are required, as this is the expected format on the _deploy-vm_ function.
+
+A tipical variables file for containers looks like this:
+
+```yml
+# Hardware Configuration
+vm_id: <int>                          # An id for the VM, which will all be the last octect of the VM's IPv4 address
+vm_type: "myService"                  # It can be any name, but it's encouraged to use the same name as the file name, for consistency
+vm_hostname: "myService.local"        # It can be any hostname, but it's encouraged to use the same "name" + .local for consistency
+vm_description: "My Example Service"  # A description of the VM, this will be displayed on VM's summary tab on Proxmox
+vm_memory_total: <int>                # Total amount of RAM in MBV to be directly assigned to the VM
+vm_memory_swap: <int>                 # Additional RAM as SWAP in MB for the vm
+vm_cores: <int>                       # Total cores count to be assigned to the VM
+vm_onboot: <bool>                     # Whether the VM starts automatically on server boot
+vm_start: <bool>                      # Whether the VM is started immediately after deployment
+vm_startup_order: <int>               # Startup order for the VM
+vm_startup_delay: <int>               # Delay in seconds to start other services after this VM
+
+# Storage Configuration
+vm_storage: "lvm-local"               # Storage Pool where the VM disks will be deployed
+vm_storage_size: <int>                # Disk size in GB for the VM
+vm_disk_0_url: <string>               # URL of the disk to be mounted (see type and content below)
+vm_disk_0_content_type: <string>      # Use "import" for raw and qcow2 images; and "iso" for ISO images
+vm_disk_0_file_format: <string>       # File format for imported disk images (e.g., "qcow2", "raw", "iso")
+vm_disk_0_interface: "virtio0"
+vm_disk_0_mount_as_cdrom: false
+vm_network_mac_address: ""            # Optional propertu to specify a MAC Address as XX:XX:XX:XX:XX:XX, usefull to redeploy with DHCP reservations
+
+# System Configuration
+vm_os_type: "<string>"                # OS type use l26 for Linux Kernels 2.6-6x
+vm_bios_type: "<string>"              # Use ovmf for UEFI or seabios otherwise
+vm_qemu_agent_enabled: <bool>         # Whether the QEMU agent is available on the VM
+
+# User Accounts
+vm_setup_cloud_init: <bool>           # Set to true if the VM being deployed supports configuration with a Cloud Init drive
+vm_root_user: "root"                  # User account of the root user. Used when Cloud Init is enabled
+vm_root_password: "<string>"          # Password of the root user account. Used when Cloud Init is enabled
+vm_default_user: "<string>"           # User account. Used when Cloud Init is enabled
+vm_default_user_group: "<string"      # Group for the user account. Used when Cloud Init is enabled
+vm_default_user_password: "<string>"  # Passowrd of the user account. Used when Cloud Init is enabled
+vm_default_user_home_path: "/var/lib/{{ vm_default_user }}" # Home path for the user account. Used when Cloud Init is enabled
+
+```
+
+### Important Considerations ⚠️
+
+- For `vm_storage_size`, using a value lower than the virtual disk being imported will cause the deployment to fail, as Terraform will attempt to shrink the disk which is not supported
+- The URL for `vm_disk_0_url` is downloaded locally to the tmp folder and then imported in Proxmox, this allows to quickly redeploy without having to redownload the image every time.
+- No warning is given if storage is over allocated, you need to carefully manage your disks storage to avoid overallocation
+- Addtional variables can be added as needed to the template to be used in the setup file.
+
+## A Setup file
+
+Create a new setup file at `proxmox/ansible/playbooks/vms/myExampleService-setup.yml`. The path and the _-setup.yml_ suffix are required, as this is the expected format on the _deploy-container_ function.
+
+There is practically no standard code for the ansible playbook, you would write your playbook that deploys and configures the services that you need, as you would on any other computer, normally following the regular install instructions from the service provider, for the OS selected on the _container_template_ variable, should work.
+
+The recommended approach, when deploying a VM that uses an ISO image and requires manually installation, is to have an initial task that prints instructions on the screen for all the manual work needed and pauses the play until the user presses enter, at which point the manual steps should be completed and the automation can continue.
+
+<!--
+Just be sure to include the following play at end of the playbook, to ensure that the Container's state after deployment matches the _container_start_ variable.
+
+``` yml
+# Stop Container
+- name: Start/Stop container {{ container_id }} - {{ container_name }} as per settings
+  hosts: <proxmox_host>
+  become: yes
+  tasks:
+    - name: "Stopping container when requested"
+      ansible.builtin.shell:
+        cmd: pct stop {{ container_id }}
+      when: not (container_start | default(false))
+
+    - name: "Getting container status"
+      ansible.builtin.command:
+        cmd: pct status {{ container_id }}
+      register: container_status
+
+    - name: "Displaying container status"
+      debug:
+        msg: "Container {{ container_id }} status: {{ container_status.stdout }}"
+```
+-->
+
+## Update the configuration files and execute the configuration script
+
+- Add a new entry to `proxmox/configure-proxmox.yml`
+- Update `proxmox/configure-proxmox.sh` as follows:
+   - Add an `ifdeployMyExampleService` variable and parse the configuration yaml:
+      ``` bash
+     ifdeployMyExampleService=$(grep -E '^deployMyExampleService: yes' "$deploymentSettings")
+      ```
+   - Add a new block to the install script to deploy your VM
+      ``` bash
+      # Deploy the Kali VM using Ansible
+      if [[ ! -z $ifdeployMyExampleService ]]; then
+          deploy-vm "myExampleService" true || exit 1
+      elif [[ ! $ifSkipSilently ]]; then
+          echo -e "${YELLOW}Skipping Kali Virtual Machine deployment.${NC}"
+      fi
+      ```
+      - The second parameter to `deploy-vm` is whether the setup is ran automatically after deploying the terraform template.
+
+- Execute `configure-proxmox.sh` from a bash terminal
+
+After the container is deployed with Terraform, to set it up, the following ansible parameters are passed
+``` bash
+-i "./ansible/inventories/pve1-inventory.ini" \
+-i "./ansible/inventories/nas-inventory.ini" \
+-i "./ansible/inventories/nginx-inventory.ini" \
+-i "./ansible/inventories/vms/$vm_name-inventory.ini" \
+-e "@./ansible/variables/source-code-variables.yml" \
+-e "@./ansible/variables/proxmox-infrastructure.yml" \
+-e "@./ansible/variables/nas-infrastructure.yml" \
+-e "@./ansible/variables/public-domain.yml" \
+-e "@./ansible/variables/containers/nginx-variables.yml" \
+-e "@./ansible/variables/vms/$vm_name-variables.yml" \
+ansible/playbooks/vms/$vm_name-setup.yml; then
+```
+
+See that each setup, in addition to the container variables will automatically receive inventories and variables for the proxmox host, NAS and proxy services. This allows you to integrate your service with any of these other services, e.j. automatically setting up an S3 storage in the NAS for a service that requires it, or adding new services to the network proxy.
