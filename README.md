@@ -175,7 +175,9 @@ proxmox/
 ├── terraform/                    # Infrastructure provisioning
 │   ├── containers/               # Container definitions
 │   └── vms/                      # Virtual machine definitions
-└   tmp/                          # Temp folder for SSH keys, SSL certs and downloads
+└── tmp/                          # Temp folder for SSH keys, SSL certs and downloads
+    ├── ssh_keys/                 # SSH keys generated during deployments
+    └── ssl_scerts/               # SSL Certs generated during deployments
 ```
 
 ## 🔄 Jinja2 Template System
