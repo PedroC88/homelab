@@ -2,6 +2,8 @@
 
 A complete infrastructure-as-code solution for managing Proxmox containers and VMs using Ansible and Terraform. Deploy media servers, backup solutions, and development environments with automated SSL certificates, SSH keys, and security hardening.
 
+This is an overview of the documentation, see the [Other Documentation Resources](#-other-documentation-resources) section at the bottom for more detailed articles.
+
 ## 🚀 Quick Start Guide
 
 ### Prerequisites
@@ -157,6 +159,7 @@ There are templates for the following services as well but for different reasons
 | **Ente** | Container | Ente Photo Server | - | 115 | Onboot | - |
 
 **\*Boot Order**: Containers use Proxmox's boot order (`container_onboot: true`) rather than explicit startup sequencing. All containers are configured to start automatically on host boot.
+
 ## 📁 Project Structure
 
 ```
@@ -173,6 +176,28 @@ proxmox/
 │   ├── containers/               # Container definitions
 │   └── vms/                      # Virtual machine definitions
 └   tmp/                          # Temp folder for SSH keys, SSL certs and downloads
+```
+
+## 🔄 Jinja2 Template System
+
+The system uses Jinja2 templates to generate Terraform configuration dynamically:
+
+### Infrastructure Template (`templates/proxmox-infrastructure.tfvars.j2`)
+``` jinja2
+# Proxmox Infrastructure Configuration
+# This file is generated from Ansible configuration
+# Generated on {{ ansible_date_time.iso8601 }}
+
+# Proxmox API Configuration
+proxmox_api_url = "https://{{ proxmox_server_ip }}:{{ proxmox_server_port }}/api2/json"
+proxmox_api_token_id = "{{ proxmox_api_token_id }}"
+proxmox_api_token_secret = "{{ proxmox_api_token_secret }}"
+proxmox_node = "{{ proxmox_node }}"
+
+# Network Configuration
+network_subnet = "{{ proxmox_network_subnet }}"
+network_netmask = {{ proxmox_network_netmask }}
+network_default_gateway = "{{ proxmox_network_gateway }}"
 ```
 
 ## 🔑 Advanced Access Options
