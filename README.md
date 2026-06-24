@@ -228,7 +228,7 @@ SSL certificates are automatically generated and deployed to services. To trust 
 | [CONFIGURATION.md](proxmox/docs/CONFIGURATION.md) | Complete configuration reference |
 | [TROUBLESHOOTING.md](proxmox/docs/TROUBLESHOOTING.md) | Common issues and solutions |
 | [architecture.md](proxmox/docs/architecture.md) | System design and architecture |
-| [ANSIBLE.md](proxmox/docs/ANSIBLE.md) | How the Ansible directory is structured |
+| [ansible.md](proxmox/docs/ansible.md) | How the Ansible directory is structured |
 | [TERRAFORM.md](proxmox/docs/TERRAFORM.md) | How the terraform directory is structured |
 
 ### Third Party Services Documentation
