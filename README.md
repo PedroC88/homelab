@@ -225,7 +225,6 @@ SSL certificates are automatically generated and deployed to services. To trust 
 |----------|---------|
 | [containers.md](proxmox/docs/containers.md) | How to add new container services |
 | [vms.md](proxmox/docs/vms.md) | How to add new VM services |
-| [CONFIGURATION.md](proxmox/docs/CONFIGURATION.md) | Complete configuration reference |
 | [TROUBLESHOOTING.md](proxmox/docs/TROUBLESHOOTING.md) | Common issues and solutions |
 | [architecture.md](proxmox/docs/architecture.md) | System design and architecture |
 | [ansible.md](proxmox/docs/ansible.md) | How the Ansible directory is structured |
