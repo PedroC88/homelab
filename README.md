@@ -4,6 +4,8 @@ A complete infrastructure-as-code solution for managing Proxmox containers and V
 
 This is an overview of the documentation, see the [Other Documentation Resources](#-other-documentation-resources) section at the bottom for more detailed articles.
 
+This project does not communicate with me or any other 3rd party, it doesn't capture or share any keys or private details. Feel free to run it and experiment with it knowing that if something fails you can always update and try again.
+
 ## 🚀 Quick Start Guide
 
 ### Prerequisites
