@@ -62,15 +62,15 @@ Edit the deployment control file:
 nano proxmox/configure-proxmox.yml
 ```
 
-**Set only the services you want to deploy to `yes`** (Ej. only deploy TrueNAS and PBS)
+**Set only the services you want to deploy to `yes`** (Ej. only deploy Proxmox Backup Server and Home Assistant)
 ```yaml
 skipSilently: yes # Silently skips disabled services instead of printing a message that the service was skipped
 deployFirewalls: yes # Permanently set to yes, as the firewall deployment playbook includes conditions to enable or disable specific firewall deployments
 deployTrueNasVM: no
-configureTrueNasStorage: yes
+configureTrueNasStorage: no
 deployProxmoxBackupServer: yes
 deployNginxProxy: no
-deployHassVM: no
+deployHassVM: yes
 ```
 
 ### Step 4: Run the Deployment
