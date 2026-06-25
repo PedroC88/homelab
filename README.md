@@ -231,6 +231,8 @@ SSL certificates are automatically generated and deployed to services. To trust 
 | [ansible.md](proxmox/docs/ansible.md) | How the Ansible directory is structured |
 | [teraform.md](proxmox/docs/terraform.md) | How the terraform directory is structured |
 
+Additionally further documentation can be found at _docs/services_ for specific services documentation.
+
 ### Third Party Services Documentation
 
 - **Proxmox Documentation**: https://pve.proxmox.com/pve-docs/

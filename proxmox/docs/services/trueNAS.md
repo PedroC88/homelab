@@ -1,0 +1,44 @@
+# trueNAS
+
+## 🎯 Overview
+
+TrueNAS is a virtual machine deployment that provides network-attached storage, SMB shares, and S3-compatible endpoints as the core data layer for homelab services. URL: https://www.truenas.com/
+
+## 🚀 Deployment
+
+### Service
+
+- Set deployTrueNasVM in `configure-proxmox.yml`
+   ``` yml
+   deployTrueNasVM: yes
+   ```
+
+- `ansible/variables/vms/trueNAS-variables.yml`
+- `ansible/playbooks/vms/trueNAS-setup.yml`
+
+### Firewall
+- Enable deploy_nas_firewall in `playbooks/proxmox/deploy-firewall.yml`
+  ```yml
+  deploy_nas_firewall: true
+  ```
+- `ansible/playbooks/proxmox/firewalls/nas.yml`
+
+## Networking
+
+```yml
+- Source: "+ipset_control_devices"
+  Protocol: "tcp"
+  Port: "443,15101"
+
+- Source: "+ipset_charter_nextcloud"
+  Protocol: "tcp"
+  Port: "15102"
+
+- Source: "+ipset_services_monitor"
+  Protocol: "tcp"
+  Port: "443,15101,15102"
+
+- Source: "home_network"
+  Protocol: "tcp"
+  Port: "445"
+```

@@ -1,0 +1,40 @@
+# charter_nextcloud
+
+## 🎯 Overview
+
+Charter Nextcloud is a containerized deployment of Nextcloud tailored for Charter workflows, enabling shared files, team collaboration, and secure remote access to business documents. URL: https://nextcloud.com/
+
+## 🚀 Deployment
+
+### Service
+
+- Set deployCharterNextCloud in `configure-proxmox.yml`
+   ``` yml
+   deployCharterNextCloud: yes
+   ```
+
+- `ansible/variables/containers/charter_nextcloud-variables.yml`
+- `ansible/playbooks/containers/charter_nextcloud-setup.yml`
+
+### Firewall
+- Enable deploy_charter_nextcloud_firewall in `playbooks/proxmox/deploy-firewall.yml`
+  ```yml
+  deploy_charter_nextcloud_firewall: true
+  ```
+- `ansible/playbooks/proxmox/firewalls/charter_nextcloud.yml`
+
+## Networking
+
+```yml
+- Source: "+ipset_services_proxy"
+  Protocol: "tcp"
+  Port: "15100"
+
+- Source: "+ipset_services_monitor"
+  Protocol: "tcp"
+  Port: "8080,15100"
+
+- Source: "+ipset_control_devices"
+  Protocol: "tcp"
+  Port: "8080,15100"
+```
