@@ -11,7 +11,7 @@ vm_memory_swap: 2048 # 2GB
 vm_cores: 2
 vm_onboot: true
 vm_start: true
-vm_startup_order: 10
+vm_startup_order: 15
 vm_startup_delay: 0
 
 # Storage Configuration

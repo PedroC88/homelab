@@ -2,62 +2,22 @@
 
 A complete infrastructure-as-code solution for managing Proxmox containers and VMs using Ansible and Terraform. Deploy media servers, backup solutions, and development environments with automated SSL certificates, SSH keys, and security hardening.
 
-## ⚠️ Important Considerations Before Using the Project
+This is an overview of the documentation, see the [Other Documentation Resources](#-other-documentation-resources) section at the bottom for more detailed articles.
 
-### Prerequisites
-
-Be sure to install
-- ansible
-- terraform
-- openssl
-
-### 🔄 TrueNAS Deployment Strategy
-
-TrueNAS requires manual installation and configuration as they don't provide an unattended installer. Follow this two-phase deployment approach:
-
-**Phase 1: TrueNAS Setup**
-1. Configure `configure-proxmox.yml` with:
-   ```yaml
-   # ...: yes                               # Deploy everything before TrueNAS
-   deployTrueNasVM: yes                     # Deploy TrueNAS VM
-   deployProxmoxBackupServerContainer: no   # Skip all other services
-   # ...: no
-   ```
-2. Run `./configure-proxmox.sh` to create the TrueNAS VM
-3. **Manually install TrueNAS** using the Proxmox web interface
-4. **Configure storage pools, datasets, shares and permissions** for your services using the TrueNAS web interface
-
-**Pase 2: Setup other VMs (optional)**<br>
-Regular VMs, such as Ubuntu or Debian, do not have unattended installers. If you'll be using any of these, be sure to also install it after (or together with) TrueNAS, before deploying dependent services.
-
-**Phase 3: Services Deployment**
-1. Update `configure-proxmox.yml` to enable desired services:
-   ```yaml
-   # ...: no                                # Skyp everything before TrueNAS
-   deployTrueNasVM: no                      # Already deployed
-   deployProxmoxBackupServerContainer: yes  # Now enable services
-   # ...: yes
-   ```
-2. Run `./configure-proxmox.sh` again to deploy remaining services
-
-### 🔐 Security Considerations
-
-After deployment completion, **immediately secure your certificates and keys**:
-
-- **SSL CA Certificate**: Move `tmp/ssl_certs/rootCA.crt` and `tmp/ssl_certs/rootCA.key` to a secure, encrypted location
-- **SSH Keys**: Move all keys from `tmp/ssh_keys/` to a secure backup location
-- **Keep backups**: These certificates and keys are required for ongoing system management
-- **Access Control**: Ensure only trusted people have access to these security files
-
-⚠️ **Warning**: Loss of these certificates or SSH keys will require regeneration and redeployment of security components.
+This project does not communicate with me or any other 3rd party, it doesn't capture or share any keys or private details. Feel free to run it and experiment with it knowing that if something fails you can always update and try again.
 
 ## 🚀 Quick Start Guide
 
 ### Prerequisites
 - **Proxmox VE** 9.0+ with API access
-- **Linux workstation** (Ubuntu/Debian recommended)
-- **Network access** to Proxmox server
-- **Sudo privileges** on workstation
+- **Linux workstation** with following installed
+   - Admin access
+   - Ansible
+   - Terraform
+   - OpenSSL
+- **Proxmox Keys**
+   - An ssh key to connect to the server from the deployment machine
+   - An API Key to be set on the proxmox-infrastructure.yml file
 
 ### Step 1: Configure Infrastructure Settings
 
@@ -76,30 +36,23 @@ proxmox_api_token_secret: "YOUR_API_TOKEN"    # API token secret
 
 # Network configuration (match your home network)
 proxmox_network_subnet: "YOUR_SUBNET"         # e.g., "192.168.1" (without CIDR)
+proxmox_network_netmask: <int>                # e.g., 16 or 24 or any other valid mask
 proxmox_network_gateway: "YOUR_GATEWAY"       # e.g., "192.168.1.1"
 ```
+
+The following files are also important depending on the virtual resources you'll be deploying
+   - `proxmox/ansible/variables/nas-infrastructure.yml`
+   - `proxmox/ansible/variables/public-domain.yml`
 
 ### Step 2: Configure Service Settings
 
 Edit the configuration for each service you want to deploy:
-
-**For containers** (Proxmox Backup Server, etc.):
-```bash
-nano proxmox/ansible/variables/containers/proxmox-backup-variables.yml
-```
+   - **Containers:** _proxmox/ansible/variables/containers_
+   - **VMs**: _proxmox/ansible/variables/vms_
 
 **Important settings to customize**:
-- `container_id`: Becomes the last octet of IP address
+- `container_id` and `vm_id`: Become the last octet of IP address
 - `container_default_user`: Your preferred username (will be created with sudo access)
-
-**For VMs** (TrueNAS, Home Assistant):
-```bash
-nano proxmox/ansible/variables/vms/trueNAS-variables.yml
-```
-
-**Important**: The `container_id` or `vm_id` becomes the last octet of the IP address:
-- Container ID `114` → IP address `192.168.1.114` (if subnet is `192.168.1`)
-- VM ID `200` → IP address `192.168.1.200`
 
 ### Step 3: Choose What to Deploy
 
@@ -109,12 +62,15 @@ Edit the deployment control file:
 nano proxmox/configure-proxmox.yml
 ```
 
-**Set only the services you want to `yes`** (see Considerations section above for TrueNAS strategy):
+**Set only the services you want to deploy to `yes`** (Ej. only deploy Proxmox Backup Server and Home Assistant)
 ```yaml
-# ...: yes
-deployTrueNasVM: yes                    # Start with TrueNAS first
-deployProxmoxBackupServerContainer: no  # Enable in Phase 2
-# ...: no
+skipSilently: yes # Silently skips disabled services instead of printing a message that the service was skipped
+deployFirewalls: yes # Permanently set to yes, as the firewall deployment playbook includes conditions to enable or disable specific firewall deployments
+deployTrueNasVM: no
+configureTrueNasStorage: no
+deployProxmoxBackupServer: yes
+deployNginxProxy: no
+deployHassVM: yes
 ```
 
 ### Step 4: Run the Deployment
@@ -124,51 +80,85 @@ cd proxmox/
 ./configure-proxmox.sh
 ```
 
-The script will automatically:
-- Generate SSL certificates for Proxmox and services
-- Create and deploy SSH keys for passwordless access
-- Install Ansible and dependencies
-- Deploy selected containers/VMs using Terraform
-- Configure application services
+### What Happens During Installation
+
+The script will perform these steps:
+
+1. **System Update** (if enabled): Update your workstation packages
+2. **SSL Certificate Generation**: Create and install SSL certificates for Proxmox and services
+3. **SSH Key Generation**: Create and deploye SSH keys for passwordless access to virtual resources
+4. **Ansible Installation**: (if enabled) Install Ansible and required collections
+5. **Infrastructure Setup**: (if enabled) Configures Proxmox datacenter settings
+6. **Virtual Resource Deployment**: Deploy selected containers and VMs using Terraform
+7. **Service Configuration**: Install and configure services in virtual resources
+
+### Expected Output
+
+You should see output similar to:
+
+```
+Homelab Proxmox Configuration Script
+====================================
+
+Updating system packages...
+✓ System update completed successfully
+
+Generating SSL certificates...
+✓ SSL certificates generated and installed
+
+Creating SSH keys...
+✓ SSH keys created and deployed
+
+Installing Ansible...
+✓ Ansible installation completed
+
+Configuring Proxmox infrastructure...
+✓ Infrastructure configuration completed
+
+Deploying PBS container...
+✓ Container 101 created successfully
+✓ Proxmox Backup Server installed and configured
+
+Deployment completed successfully!
+Access your services at:
+- Proxmox Backup Server: https://192.168.1.100:8007
+```
 
 ### Step 5: Access Your Services
 
-**SSH Access**:
+**SSH Access** (Ej. connecting to PBS server):
 ```bash
 # SSH into PBS container (use your configured container_default_user or root)
-ssh <container_default_user>@192.168.1.101 -i tmp/ssh_keys/pbs_id_ed25519
+ssh -i tmp/ssh_keys/pbs_id_ed25519 <container_default_user>@192.168.1.101
 # OR use root for administrative access
-ssh root@192.168.1.101 -i tmp/ssh_keys/pbs_id_ed25519
+ssh -i tmp/ssh_keys/pbs_id_ed25519 root@192.168.1.101
 ```
-
-**Service URLs**:
-- **Proxmox Backup Server**: `https://192.168.1.101:8007`
-- **TrueNAS**: `http://192.168.1.200`
-- **Home Assistant**: `http://192.168.1.201:8123`
-
-*Replace `192.168.1` with your actual network subnet.*
-
-## ✨ Key Features
-
-- **🔧 Hybrid Infrastructure Management**: Ansible + Terraform for robust deployment
-- **🔐 Advanced Security**: SSL certificates, SSH keys, user namespace mapping (idmap)
-- **🚀 Service Automation**: Automated PBS setup with secure integration
-- **📊 Infrastructure as Code**: Version-controlled, reproducible deployments
-- **🛡️ Unprivileged Containers**: Enhanced security with proper permission management
-- **🔄 State Management**: Terraform state tracking with rollback capabilities
-- **🔒 Secure PBS Integration**: Automatic SSL fingerprint detection and password prompts
 
 ## 🎯 Supported Services
 
-| Service | Type | Description | Port | VM/Container ID | Startup Order | Startup Delay |
+| Service | Type | Description | Port | VM/Container ID | Startup Order | Startup Delay (in s)|
 |---------|------|-------------|------|----------------|----------------|---------------|
-| **TrueNAS** | Virtual Machine | Storage Server | 80 | 100 | 25 | 60s |
-| **PBS** | Container | Backup Server | 8007 | 101 | -> 50 | - |
-| **Monitor** | Container | Hardware Monitoring | 3000/9090 | 102 | -> 10 | - |
-| **OpenVPN** | Virtual Machine | VPN Server | 1194 | 106 | 25 | 30s |
-| **Plex** | Container | Media Server | 32400 | 111 | -> 50 | - |
-| **Torrents** | Container | Media Acquisition | 8080 | 112 | -> 50 | - |
-| **Home Assistant** | Virtual Machine | Home Automation | 8123 | 110 | 10 | 0s |
+| **TrueNAS** | Virtual Machine | NAS Storage Server | 443 | 100 | 10 | 60 |
+| **PBS** | Container | Proxmox Backup Server | 8007 | 101 | Onboot | - |
+| **Monitor** | Container | Proxmox Hardware Monitoring | 3000,9090,9221 | 102 | Onboot | - |
+| **Nginx** | Container | Proxy Server | - | 103 | Onboot | - |
+| **Cloudflare** | Container | Cloudflare Tunnel | - | 104 | Onboot | - |
+| **OpenVPN** | Virtual Machine | Windscribe VPN Gateway | - | 106 | 15 | 60 |
+| **Kali** | Virtual Machine | Kali Linux | - | 108 | 50 | - |
+| **GetHomepage** | Container | Services Monitor and Dashboards | 3000 | 109 | Onboot | - |
+| **Home Assistant** | Virtual Machine | Home Assistant Server | 8123 | 110 | 15 | - |
+| **Plex** | Container | Plex Media Server | 32400 | 111 | Onboot | - |
+| **Torrents** | Container | QBitTorrent Client | 8443 | 112 | Onboot | - |
+| **OpenRGB** | Container | OpenRGB Server with Health Service | 5742,6742 | 113 | Onboot | - |
+| **Chartin Sites** | Container | Website Hosting with Caddy | 15001-150xx | 150 | Onboot | - |
+| **Charter NextCloud** | Container | NextCloud AIO for Corredores Charter | 8080,15100 | 151 | Onboot | - |
+
+There are templates for the following services as well but for different reasons, they are not being used.
+| Service | Type | Description | Port | VM/Container ID | Startup Order | Startup Delay (in s)|
+|---------|------|-------------|------|----------------|----------------|---------------|
+| **NextCloud** | Container | NextCloud AIO for Chartin | 11301/11302 | 140 | Onboot | - |
+| **Mailcow** | Virtual Machine | mailcow Mail Server | - | 114 | 50 | 0s |
+| **Ente** | Container | Ente Photo Server | - | 115 | Onboot | - |
 
 **\*Boot Order**: Containers use Proxmox's boot order (`container_onboot: true`) rather than explicit startup sequencing. All containers are configured to start automatically on host boot.
 
@@ -182,10 +172,36 @@ proxmox/
 ├── ansible/                      # Configuration management
 │   ├── inventories/              # Host definitions
 │   ├── playbooks/                # Automation playbooks
+│   │   └── firewalls/            # Firewall playbooks
 │   └── variables/                # Configuration files
-└── terraform/                    # Infrastructure provisioning
-    ├── containers/               # Container definitions
-    └── vms/                      # Virtual machine definitions
+├── terraform/                    # Infrastructure provisioning
+│   ├── containers/               # Container definitions
+│   └── vms/                      # Virtual machine definitions
+└── tmp/                          # Temp folder for SSH keys, SSL certs and downloads
+    ├── ssh_keys/                 # SSH keys generated during deployments
+    └── ssl_scerts/               # SSL Certs generated during deployments
+```
+
+## 🔄 Jinja2 Template System
+
+The system uses Jinja2 templates to generate Terraform configuration dynamically:
+
+### Infrastructure Template (`templates/proxmox-infrastructure.tfvars.j2`)
+``` jinja2
+# Proxmox Infrastructure Configuration
+# This file is generated from Ansible configuration
+# Generated on {{ ansible_date_time.iso8601 }}
+
+# Proxmox API Configuration
+proxmox_api_url = "https://{{ proxmox_server_ip }}:{{ proxmox_server_port }}/api2/json"
+proxmox_api_token_id = "{{ proxmox_api_token_id }}"
+proxmox_api_token_secret = "{{ proxmox_api_token_secret }}"
+proxmox_node = "{{ proxmox_node }}"
+
+# Network Configuration
+network_subnet = "{{ proxmox_network_subnet }}"
+network_netmask = {{ proxmox_network_netmask }}
+network_default_gateway = "{{ proxmox_network_gateway }}"
 ```
 
 ## 🔑 Advanced Access Options
@@ -205,44 +221,25 @@ SSL certificates are automatically generated and deployed to services. To trust 
    openssl x509 -in path/to/cert.crt -out path/to/cert.pem -outform PEM
    ```
 
-## 📚 Documentation
+## 📚 Other Documentation Resources
 
 | Document | Purpose |
 |----------|---------|
-| [GETTING_STARTED.md](GETTING_STARTED.md) | Step-by-step setup guide |
-| [CONFIGURATION.md](CONFIGURATION.md) | Complete configuration reference |
-| [ARCHITECTURE.md](ARCHITECTURE.md) | System design and architecture |
-| [TROUBLESHOOTING.md](TROUBLESHOOTING.md) | Common issues and solutions |
-| [proxmox/README.md](proxmox/README.md) | Proxmox-specific documentation |
+| [containers.md](proxmox/docs/containers.md) | How to add new container services |
+| [vms.md](proxmox/docs/vms.md) | How to add new VM services |
+| [firewalls.md](proxmox/docs/firewalls.md) | How to deploy Firewall rules for each container |
+| [troubleshooting.md](proxmox/docs/troubleshooting.md) | Common issues and solutions |
+| [architecture.md](proxmox/docs/architecture.md) | System design and architecture |
+| [ansible.md](proxmox/docs/ansible.md) | How the Ansible directory is structured |
+| [teraform.md](proxmox/docs/terraform.md) | How the terraform directory is structured |
 
-## 🔧 Manual Operations
+Additionally further documentation can be found at _docs/services_ for specific services documentation.
 
-**Deploy specific container**:
-```bash
-ansible-playbook ansible/playbooks/containers/install-container.yml \
-  -e "@ansible/variables/containers/proxmox-backup-variables.yml"
-```
+### Third Party Services Documentation
 
-**Configure service only**:
-```bash
-ansible-playbook ansible/playbooks/containers/proxmox-backup-setup.yml \
-  -e "@ansible/variables/containers/proxmox-backup-variables.yml"
-```
-
-## 🛠️ Requirements
-
-- **Proxmox VE** 8.0+ with API access
-- **Linux workstation** (Ubuntu/Debian recommended)
-- **Network access** to Proxmox server
-- **Sudo privileges** on workstation
-
-## 🔒 Security Features
-
-- **Unprivileged containers** with user namespace mapping
-- **SSL certificate** generation and installation
-- **SSH key** automation with proper permissions
-- **Service isolation** with dedicated users
-- **API token** authentication (no root passwords)
+- **Proxmox Documentation**: https://pve.proxmox.com/pve-docs/
+- **Ansible Documentation**: https://docs.ansible.com/
+- **BPG Terraform Proxmox Provider**: https://registry.terraform.io/providers/bpg/proxmox/0.101.1/docs
 
 ## 🤝 Contributing
 
@@ -254,8 +251,6 @@ ansible-playbook ansible/playbooks/containers/proxmox-backup-setup.yml \
 
 ## 📄 License
 
-This project is open source. See individual files for specific licensing information.
+The software is free for non-commercial use. Carefully read [LICENSE.MD](LICENSE.md)
 
----
-
-**Need help?** Check the [TROUBLESHOOTING.md](TROUBLESHOOTING.md) guide or review the detailed documentation in the links above.
+The solution is provided as is, I make no claims to security or industry best practices. This project started as my own Homelab solution and I just wanted to share it with the world.

@@ -1,8 +1,0 @@
-# Ansible User configuration
-proxmox_admin_group: "Administrators"
-proxmox_admin_group_comment: "Full System Administrators"
-proxmox_ansible_user: "pedroc88@pve"
-proxmox_ansible_user_comment: "Owner of the Proxmox Cluster"
-proxmox_ansible_user_firstname: "Pedro"
-proxmox_ansible_user_lastname: "Sánchez"
-proxmox_ansible_user_email: "pedrocesar88@gmail.com"

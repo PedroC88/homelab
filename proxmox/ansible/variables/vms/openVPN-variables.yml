@@ -11,8 +11,8 @@ vm_memory: 4096
 vm_cores: 2
 vm_onboot: true
 vm_start: false
-vm_startup_order: 25
-vm_startup_delay: 30
+vm_startup_order: 15
+vm_startup_delay: 60
 
 # Storage Configuration
 vm_storage: "m2-thin-pool"

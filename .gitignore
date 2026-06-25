@@ -1,15 +1,15 @@
 *.retry
-tmp/
-ansible/inventories/nginx-inventory.ini
-ansible/inventories/monitor-inventory.ini
-ansible/inventories/containers
-ansible/inventories/vms
-terraform/lxc/variables
-terraform/lxc/instances
-terraform/oci/variables
-terraform/oci/instances
-terraform/vms/variables
-terraform/vms/instances/
+proxmox/tmp/
+proxmox/ansible/inventories/nginx-inventory.ini
+proxmox/ansible/inventories/monitor-inventory.ini
+proxmox/ansible/inventories/containers
+proxmox/ansible/inventories/vms
+proxmox/terraform/lxc/variables
+proxmox/terraform/lxc/instances
+proxmox/terraform/oci/variables
+proxmox/terraform/oci/instances
+proxmox/terraform/vms/variables
+proxmox/terraform/vms/instances/
 
 # Local .terraform directories
 .terraform/

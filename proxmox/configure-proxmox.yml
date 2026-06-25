@@ -2,11 +2,12 @@ skipSilently: yes
 updateSystem: no
 generateProxmoxSslCert: no
 generateProxmoxSshKey: no
+deployFirewalls: yes # Permanently set to yes, as the firewall deployment playbook includes conditions to enable or disable specific firewall deployments
 installAnsible: no
 updateProxmoxDataCenterSettings: no
 deployTrueNasVM: no
-deployProxmoxBackupServer: no
 configureTrueNasStorage: no
+deployProxmoxBackupServer: no
 enableProxmoxHardwareMonitoring: no
 deployNginxProxy: no
 deployCloudflare: no
@@ -24,4 +25,3 @@ deployNextCloudContainer: no
 deployMailcowVM: no
 deployChartinSites: no
 deployCharterNextCloud: no
-deployFirewalls: no # Can be permanently set to yes, as the firewall deployment playbook has conditions to enable specific firewalls, but generates more logs for everything being skipped
