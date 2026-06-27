@@ -72,7 +72,7 @@
     # Configuring and Starting mailcow
     - name: Generating the mailcow configuration file
       ansible.builtin.shell: |
-        printf "{{ vm_type }}.{{ public_domain_name }}" | ./generate_config.sh
+        printf "{{ vm_type }}.{{ domain_name_corredorescharter }}" | ./generate_config.sh
       args:
         chdir: "{{ vm_default_user_home_path }}/mailcow-dockerized"
       become_user: "{{ vm_default_user }}"

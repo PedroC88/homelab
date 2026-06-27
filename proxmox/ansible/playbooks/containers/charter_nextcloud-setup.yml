@@ -35,7 +35,7 @@
         s3_key: "{{ hostvars['localhost']['s3_key'] }}"
         s3_secret: "{{ hostvars['localhost']['s3_secret'] }}"
 
-    - name: Validate if NAS API KEY variable is set
+    - name: Validating if NAS API KEY variable is set
       ansible.builtin.fail:
         msg: "NAS API KEY is not set. Please set the nas_app_manager_api_key variable in your variables file before running the playbook."
       when: nas_app_manager_api_key == ""

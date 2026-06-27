@@ -242,7 +242,7 @@
     service_name: "{{ container_name }}"
     service_port: "{{ nextcloud_APACHE_PORT }}"
     service_container_id: "{{ public_domain_tunnel_container_id }}"
-    domain_name: "{{ public_domain_name }}"
+    domain_name: "{{ domain_name_chartin }}"
   tasks:
     - name: "Creating temporary directory for Nginx configuration file generation"
       ansible.builtin.file:

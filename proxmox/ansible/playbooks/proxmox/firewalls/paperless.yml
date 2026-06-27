@@ -1,0 +1,22 @@
+- name: Running container firewall template for 114
+  ansible.builtin.include_tasks: template.yml
+  when: deploy_paperless_ngx_firewall
+  vars:
+    container_id: "114"
+    firewall_ipset_name: ipset_services_paperless_ngx
+    firewall_rules:
+      - source: "+ipset_control_devices"
+        proto: tcp
+        dports: "11401"
+        action: ACCEPT
+        log: info
+      - source: "+ipset_services_proxy"
+        proto: tcp
+        dports: "11401"
+        action: ACCEPT
+        log: info
+      - source: "+ipset_services_monitor"
+        proto: tcp
+        dports: "11401"
+        action: ACCEPT
+        log: info

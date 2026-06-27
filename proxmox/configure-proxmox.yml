@@ -2,7 +2,7 @@ skipSilently: yes
 updateSystem: no
 generateProxmoxSslCert: no
 generateProxmoxSshKey: no
-deployFirewalls: yes # Permanently set to yes, as the firewall deployment playbook includes conditions to enable or disable specific firewall deployments
+deployFirewalls: no # Permanently set to yes, as the firewall deployment playbook includes conditions to enable or disable specific firewall deployments
 installAnsible: no
 updateProxmoxDataCenterSettings: no
 deployTrueNasVM: no
@@ -25,3 +25,4 @@ deployNextCloudContainer: no
 deployMailcowVM: no
 deployChartinSites: no
 deployCharterNextCloud: no
+deployPaperlessNgx: no

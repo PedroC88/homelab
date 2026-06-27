@@ -1,0 +1,315 @@
+- name: Create Paperless File Share in NAS
+  hosts: nas
+  tasks:
+    # Deploy NAS Dataset
+    - name: Checking if storage dataset {{ paperless_nas_dataset }} already exists
+      ansible.builtin.command:
+        cmd: |
+          midclt -K "{{ nas_app_manager_api_key }}" call pool.dataset.query '[["name","=","{{ nas_default_pool }}/{{ paperless_nas_dataset }}"]]'
+      register: dataset_check
+      ignore_errors: true
+      changed_when: false
+
+    - name: Setting paperless_storage_exists variable based on query results
+      ansible.builtin.set_fact:
+        paperless_storage_exists: "{{ (dataset_check.stdout | from_json | length) > 0 }}"
+
+    - name: Creating storage dataset for {{ container_name }} container {{ container_id }}
+      ansible.builtin.command:
+        cmd: |
+          midclt -K "{{ nas_app_manager_api_key }}" call pool.dataset.create '
+          {
+            "name": "{{ nas_default_pool }}/{{ paperless_nas_dataset }}",
+            "type": "FILESYSTEM",
+            "create_ancestors": true,
+            "share_type": "APPS"
+          }'
+      when: not paperless_storage_exists
+
+    # Deploy NAS SMB Share
+    - name: Checking if SMB Share {{ paperless_nas_dataset }} already exists
+      ansible.builtin.command:
+        cmd: |
+          midclt -K "{{ nas_app_manager_api_key }}" call sharing.smb.query '[["name","=","{{ paperless_nas_dataset }}"]]'
+      register: smb_share_check
+      ignore_errors: true
+      changed_when: false
+
+    - name: Setting paperless_smb_share_exists variable based on query results
+      ansible.builtin.set_fact:
+        paperless_smb_share_exists: "{{ (smb_share_check.stdout | from_json | length) > 0 }}"
+
+    - name: Creating SMB Share for {{ container_name }} container {{ container_id }}
+      ansible.builtin.command:
+        cmd: |
+          midclt -K "{{ nas_app_manager_api_key }}" call sharing.smb.create '
+          {
+            "name": "{{ paperless_nas_dataset }}",
+            "path": "/mnt/{{ nas_default_pool }}/{{ paperless_nas_dataset }}"
+          }'
+      when: not paperless_smb_share_exists
+
+    # Deploy Paperless Ngx User in NAS
+    - name: Checking if user {{ container_name }} already exists in NAS
+      ansible.builtin.command:
+        cmd: |
+          midclt -K "{{ nas_app_manager_api_key }}" call user.query '[["username","=","{{ container_name }}"]]'
+      register: user_check
+      ignore_errors: true
+      changed_when: false
+
+    - name: Setting paperless_user_exists variable based on query results
+      ansible.builtin.set_fact:
+        paperless_user_exists: "{{ (user_check.stdout | from_json | length) > 0 }}"
+
+    - name: Generating password for user {{ container_name }}
+      ansible.builtin.add_host:
+        name: paperless_runtime
+        paperless_user_password: "{{ lookup('password', '/dev/null length=12 chars=ascii_letters,digits') }}"
+      run_once: true
+      delegate_to: localhost
+
+    - name: Creating user {{ container_name }} in NAS
+      ansible.builtin.command:
+        cmd: |
+          midclt -K "{{ nas_app_manager_api_key }}" call user.create '
+          {
+            "username": "{{ container_name }}",
+            "password": "{{ hostvars['paperless_runtime'].paperless_user_password }}",
+            "full_name": "Paperless Ngx User",
+            "group_create": true
+          }'
+      when: not paperless_user_exists
+
+    - name: Updating user {{ container_name }} password in NAS
+      ansible.builtin.command:
+        cmd: |
+          midclt -K "{{ nas_app_manager_api_key }}" call user.set_password '
+          {
+            "username": "{{ container_name }}",
+            "new_password": "{{ hostvars['paperless_runtime'].paperless_user_password }}"
+          }'
+      when: paperless_user_exists
+
+    - name: Assigning permissions to user {{ container_name }} for dataset {{ paperless_nas_dataset }}
+      ansible.builtin.command:
+        cmd: |
+          midclt -K "{{ nas_app_manager_api_key }}" call filesystem.setacl '
+          {
+            "path": "/mnt/{{ nas_default_pool }}/{{ paperless_nas_dataset }}",
+            "dacl": [
+              {
+                "type": "ALLOW",
+                "tag": "GROUP",
+                "group": "{{ container_name }}",
+                "perms": {
+                  "BASIC": "FULL_CONTROL"
+                }
+                "flags": {
+                  "BASIC": "INHERIT"
+                }
+            ],
+            "options": {
+              "recursive": true,
+              "traverse": true
+            }
+          }'
+      when: not paperless_user_exists
+
+- name: Configure the Paperless Mount on the Proxmox host
+  hosts: pve1
+  tasks:
+    - name: Creating mount point for Paperless Ngx
+      ansible.builtin.file:
+        path: "{{ proxmox_mount_point_smb }}/{{ container_name }}"
+        state: directory
+        mode: '6770'
+
+    - name: Adding NAS dataset to /etc/fstab for auto-mounting
+      ansible.builtin.lineinfile:
+        path: /etc/fstab
+        line: "//{{ nas_server_ip }}/{{ paperless_nas_dataset }} {{ proxmox_mount_point_smb }}/{{ container_name }} cifs rw,vers=3.0,credentials=/root/.smbcredentials-{{ container_name }},file_mode=0666,dir_mode=0777,nofail,x-systemd.automount 0 0"
+
+    - name: Creating .smbcredentials file for NAS share
+      ansible.builtin.copy:
+        dest: "/root/.smbcredentials-{{ container_name }}"
+        content: |
+          username={{ container_name }}
+          password={{ hostvars['paperless_runtime'].paperless_user_password }}
+        owner: root
+        group: root
+        mode: '0600'
+
+    - name: Reloading systemd daemon to apply changes
+      ansible.builtin.systemd:
+        daemon_reload: yes
+
+    - name: Mounting NAS share for Paperless Ngx
+      ansible.builtin.command:
+        cmd: mount -a
+
+    - name: Stopping container {{ container_id }} - {{ container_name }} to apply mount changes
+      ansible.builtin.command:
+        cmd: pct stop {{ container_id }}
+      ignore_errors: true
+
+    - name: Adding mount point to container {{ container_id }} - {{ container_name }}
+      ansible.builtin.command:
+        cmd: pct set {{ container_id }} -mp0 "{{ proxmox_mount_point_smb }}/{{ container_name }},mp={{ paperless_nas_mount_point }},backup=0"
+
+    - name: Starting container {{ container_id }} - {{ container_name }} after mount changes
+      ansible.builtin.command:
+        cmd: pct start {{ container_id }}
+
+    - name: Waiting for container {{ container_id }} - {{ container_name }} to be up and running
+      ansible.builtin.wait_for:
+        host: "{{ proxmox_network_subnet }}.{{ container_id }}"
+        port: 22
+        delay: 3
+        timeout: 60
+        state: started
+
+- name: Configure container {{ container_id }} - {{ container_name }}
+  hosts: "{{ container_name }}"
+  vars:
+    ansible_user: root
+  tasks:
+    # Update apt, upgrade system and install dependencies
+    - name: Adding Docker's official GPG key
+      ansible.builtin.deb822_repository:
+        name: docker-ce
+        types: deb
+        uris: "https://download.docker.com/linux/{{ ansible_distribution | lower }}"
+        suites: "{{ ansible_distribution_release }}"
+        components: stable
+        architectures: amd64
+        signed_by: "https://download.docker.com/linux/{{ ansible_distribution | lower }}/gpg"
+        state: present
+
+    - name: Upgrade System Packages
+      ansible.builtin.apt:
+        update_cache: yes
+        upgrade: dist
+
+    - name: Updating LXC container and installing dependencies
+      ansible.builtin.apt:
+        name:
+          - ca-certificates
+          - curl
+          - docker-ce
+          - docker-ce-cli
+          - containerd.io
+          - docker-buildx-plugin
+          - docker-compose-plugin
+        state: latest
+        update_cache: yes
+        cache_valid_time: 3600
+
+    - name: Validating Docker Service is Running
+      ansible.builtin.systemd:
+        name: docker
+        state: started
+        enabled: true
+
+    # Download and configure Paperless Ngx
+    - name: Downloading Paperless Ngx Required Files
+      ansible.builtin.get_url:
+        url: "{{ item.value }}"
+        dest: "{{ container_default_user_home_path }}/{{ item.key }}"
+        force: yes
+        mode: '0644'
+      loop: "{{ paperless_required_files_urls | dict2items }}"
+      loop_control:
+        label: "{{ item.key }}"
+
+    - name: Generating a random password for the Paperless Ngx database user
+      ansible.builtin.set_fact:
+        paperless_db_password: "{{ lookup('password', '/dev/null length=12 chars=ascii_letters,digits') }}"
+
+    - name: Creating directories in mount point for Paperless Ngx
+      ansible.builtin.file:
+        path: "{{ paperless_nas_mount_point }}/{{ item }}"
+        state: directory
+        mode: '0777'
+      loop:
+        - export
+        - consume
+
+    - name: Updating docker-compose.yml
+      ansible.builtin.replace:
+        path: "{{ container_default_user_home_path }}/docker-compose.yml"
+        regexp: "{{ item.regexp }}"
+        replace: "{{ item.replace }}"
+      loop:
+        - { regexp: 'POSTGRES_DB: .*', replace: 'POSTGRES_DB: {{ paperless_db_name }}' }
+        - { regexp: 'POSTGRES_USER: .*', replace: 'POSTGRES_USER: {{ paperless_db_user }}' }
+        - { regexp: 'POSTGRES_PASSWORD: paperless', replace: 'POSTGRES_PASSWORD: {{ paperless_db_password }}' }
+        - { regexp: '"8000:8000"', replace: '"{{ container_id}}01:8000"' }
+        - { regexp: './(export:/usr/src/paperless/export)', replace: '{{ paperless_nas_mount_point }}/\g<1>' }
+        - { regexp: './(consume:/usr/src/paperless/consume)', replace: '{{ paperless_nas_mount_point }}/\g<1>' }
+
+    - name: Generating a random key for the Paperless Ngx application
+      ansible.builtin.set_fact:
+        paperless_secret_key: "{{ lookup('password', '/dev/null length=32 chars=ascii_letters,digits') }}"
+
+    - name: Updating docker-compose.env
+      ansible.builtin.replace:
+        path: "{{ container_default_user_home_path }}/docker-compose.env"
+        regexp: "{{ item.regexp }}"
+        replace: "{{ item.replace }}"
+      loop:
+        - { regexp: '#?PAPERLESS_TIME_ZONE=America/Los_Angeles', replace: 'PAPERLESS_TIME_ZONE=America/Santo_Domingo' }
+        - { regexp: '(?m)^#?PAPERLESS_OCR_LANGUAGE=.*$', replace: 'PAPERLESS_OCR_LANGUAGE=spa' }
+        - { regexp: '(?m)^#?PAPERLESS_OCR_LANGUAGES=.*$', replace: 'PAPERLESS_OCR_LANGUAGES=eng' }
+        - { regexp: '(?m)^#?PAPERLESS_SECRET_KEY=change-me$', replace: 'PAPERLESS_SECRET_KEY={{ paperless_secret_key }}' }
+        - { regexp: '(?m)^#?PAPERLESS_URL=.*$', replace: 'PAPERLESS_URL=https://{{ paperless_subdomain }}.{{ domain_name_corredorescharter }}' }
+
+    - name: Adding Paperless Ngx Database Configuration to docker-compose.env file
+      ansible.builtin.lineinfile:
+        path: "{{ container_default_user_home_path }}/docker-compose.env"
+        line: "{{ item }}"
+      loop:
+        - "# Databases"
+        - "PAPERLESS_DBENGINE=postgresql"
+        - "PAPERLESS_DBNAME={{ paperless_db_name }}"
+        - "PAPERLESS_DBUSER={{ paperless_db_user }}"
+        - "PAPERLESS_DBPASS={{ paperless_db_password }}"
+
+    # Run Paperless Ngx
+    - name: Starting Paperless Ngx container
+      ansible.builtin.command:
+        cmd: docker compose -f "{{ container_default_user_home_path }}/docker-compose.yml" up -d
+
+- name: Configure Proxy
+  hosts: nginx
+  vars:
+    ansible_user: root
+    service_name: "{{ container_name }}"
+    service_port: "{{ container_id }}01"
+    service_container_id: "{{ public_domain_tunnel_container_id }}"
+    domain_name: "{{ domain_name_corredorescharter }}"
+    origin_protocol: "http"
+    proxy_user: "{{ nginx_proxy_user }}" # SHOULD'T BE HARD-CODED BUT CONTAINER_USER REFERENCES THE CURRENT CONTAINER USER, NOT THE USER ON THE NGINX HOST
+    proxy_user_group: "{{ nginx_proxy_user_group }}" # SHOULD'T BE HARD-CODED BUT CONTAINER_USER REFERENCES THE CURRENT CONTAINER USER, NOT THE USER ON THE NGINX HOST
+  tasks:
+    # Configure Nginx server for NextCloud container
+    - name: Include Nginx server configuration tasks
+      ansible.builtin.include_tasks: templates/nginx-server-add.yml
+
+- name: Start/Stop container {{ container_id }} - {{ container_name }} as per settings
+  hosts: pve1
+  become: yes
+  tasks:
+    - name: "Stop container when requested"
+      ansible.builtin.shell:
+        cmd: pct stop {{ container_id }}
+      when: not (container_start | default(false))
+
+    - name: "Get container status"
+      ansible.builtin.command:
+        cmd: pct status {{ container_id }}
+      register: container_status
+
+    - name: "Display container status"
+      debug:
+        msg: "Container {{ container_id }} status: {{ container_status.stdout }}"

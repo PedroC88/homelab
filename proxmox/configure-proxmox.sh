@@ -17,6 +17,7 @@ ifInstallAnsible=$(grep -E '^installAnsible: yes' "$deploymentSettings")
 ifUpdateProxmoxDataCenterSettings=$(grep -E '^updateProxmoxDataCenterSettings: yes' "$deploymentSettings")
 ifDeployTrueNasVM=$(grep -E '^deployTrueNasVM: yes' "$deploymentSettings")
 ifConfigureTrueNasStorage=$(grep -E '^configureTrueNasStorage: yes' "$deploymentSettings")
+ifDeployProxmoxBackupServer=$(grep -E '^deployProxmoxBackupServer: yes' "$deploymentSettings")
 ifEnableProxmoxHardwareMonitoring=$(grep -E '^enableProxmoxHardwareMonitoring: yes' "$deploymentSettings")
 ifDeployNginxProxy=$(grep -E '^deployNginxProxy: yes' "$deploymentSettings")
 ifDeployCloudflare=$(grep -E '^deployCloudflare: yes' "$deploymentSettings")
@@ -34,7 +35,7 @@ ifDeployNextCloudContainer=$(grep -E '^deployNextCloudContainer: yes' "$deployme
 ifDeployMailcowVM=$(grep -E '^deployMailcowVM: yes' "$deploymentSettings")
 ifDeployChartinSites=$(grep -E '^deployChartinSites: yes' "$deploymentSettings")
 ifDeployCharterNextCloud=$(grep -E '^deployCharterNextCloud: yes' "$deploymentSettings")
-ifDeployProxmoxBackupServer=$(grep -E '^deployProxmoxBackupServer: yes' "$deploymentSettings")
+ifDeployPaperlessNgx=$(grep -E '^deployPaperlessNgx: yes' "$deploymentSettings")
 
 if [[ ! -z $ifUpdateSystem ]]; then
     if update-system -yes; then
@@ -378,6 +379,13 @@ if [[ ! -z $ifDeployCharterNextCloud ]]; then
     deploy-container "charter_nextcloud" || exit 1
 elif [[ ! $ifSkipSilently ]]; then
     echo -e "${YELLOW}Skipping Charter NextCloud container deployment.${NC}"
+fi
+
+# Deploy the Paperless Ngx container using Ansible
+if [[ ! -z $ifDeployPaperlessNgx ]]; then
+    deploy-container "paperless_ngx" || exit 1
+elif [[ ! $ifSkipSilently ]]; then
+    echo -e "${YELLOW}Skipping Paperless Ngx container deployment.${NC}"
 fi
 
 # -- No more code after this line --
