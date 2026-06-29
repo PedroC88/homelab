@@ -18,6 +18,7 @@
     deploy_websites_firewall: false
     deploy_charter_nextcloud_firewall: false
     deploy_paperless_ngx_firewall: false
+    deploy_n8n_firewall: false
   tasks:
     - name: Deploy the Proxmox Datacenter Firewall
       ansible.builtin.include_tasks: "firewalls/proxmox.yml"

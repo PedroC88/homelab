@@ -8,10 +8,10 @@
     #   ansible.builtin.command: timedatectl show -p Timezone --value
     #   register: current_timezone
 
-    # - name: Setting Time Zone to America/Santo_Domingo
+    # - name: Setting Time Zone to {{ pve1_timezone }}
     #   ansible.builtin.shell: |
-    #     timedatectl set-timezone America/Santo_Domingo
-    #   when: current_timezone.stdout != "America/Santo_Domingo"
+    #     timedatectl set-timezone {{ pve1_timezone }}
+    #   when: current_timezone.stdout != "{{ pve1_timezone }}"
 
     # # Updating the package manager and installing dependencies
     # - name: Upgrading System Packages

@@ -29,6 +29,12 @@
         description: http://192.168.4.113:5742
         siteMonitor: http://192.168.4.113:5742
 
+    - n8n:
+        href: https://192.168.4.115:11501
+        icon: n8n
+        description: https://192.168.4.115:11501
+        siteMonitor: https://192.168.4.115:11501
+
 - Personal Internal and Support Services:
     - Proxmox:
         href: https://192.168.4.99:8006
@@ -73,6 +79,12 @@
         description: https://nextcloud.corredorescharter.com
         siteMonitor: https://nextcloud.corredorescharter.com
 
+    - Paperless (public):
+        href: https://paperless-ngx.corredorescharter.com
+        icon: cloudflare
+        description: https://paperless-ngx.corredorescharter.com
+        siteMonitor: https://paperless-ngx.corredorescharter.com
+
 - Charter Internal and Support Services:
     - corredorescharter.com (proxied):
         href: http://192.168.4.103:15001
@@ -81,7 +93,7 @@
         siteMonitor: http://192.168.4.103:15001
 
     - corredorescharter.com (internal):
-        href: https://192.168.4.150:44301
+        href: https://192.168.4.150:15001
         icon: caddy
         description: https://192.168.4.150:15001
         siteMonitor: https://192.168.4.150:15001
@@ -103,3 +115,15 @@
         icon: rustfs
         description: http://192.168.4.100:15102
         siteMonitor: http://192.168.4.100:15102
+
+    - Paperless (proxied):
+        href: http://192.168.4.103:11401
+        icon: nginx
+        description: http://192.168.4.103:11401
+        siteMonitor: http://192.168.4.103:11401
+
+    - Paperless (internal):
+        href: https://192.168.4.114:11401
+        icon: paperless-ngx
+        description: https://192.168.4.114:11401
+        siteMonitor: https://192.168.4.114:11401

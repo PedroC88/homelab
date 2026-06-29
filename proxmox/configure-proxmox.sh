@@ -36,6 +36,7 @@ ifDeployMailcowVM=$(grep -E '^deployMailcowVM: yes' "$deploymentSettings")
 ifDeployChartinSites=$(grep -E '^deployChartinSites: yes' "$deploymentSettings")
 ifDeployCharterNextCloud=$(grep -E '^deployCharterNextCloud: yes' "$deploymentSettings")
 ifDeployPaperlessNgx=$(grep -E '^deployPaperlessNgx: yes' "$deploymentSettings")
+ifDeployN8nContainer=$(grep -E '^deployN8nContainer: yes' "$deploymentSettings")
 
 if [[ ! -z $ifUpdateSystem ]]; then
     if update-system -yes; then
@@ -386,6 +387,13 @@ if [[ ! -z $ifDeployPaperlessNgx ]]; then
     deploy-container "paperless_ngx" || exit 1
 elif [[ ! $ifSkipSilently ]]; then
     echo -e "${YELLOW}Skipping Paperless Ngx container deployment.${NC}"
+fi
+
+# Deploy the n8n container using Ansible
+if [[ ! -z $ifDeployN8nContainer ]]; then
+    deploy-container "n8n" || exit 1
+elif [[ ! $ifSkipSilently ]]; then
+    echo -e "${YELLOW}Skipping n8n container deployment.${NC}"
 fi
 
 # -- No more code after this line --

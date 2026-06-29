@@ -258,7 +258,7 @@
         regexp: "{{ item.regexp }}"
         replace: "{{ item.replace }}"
       loop:
-        - { regexp: '#?PAPERLESS_TIME_ZONE=America/Los_Angeles', replace: 'PAPERLESS_TIME_ZONE=America/Santo_Domingo' }
+        - { regexp: '#?PAPERLESS_TIME_ZONE=America/Los_Angeles', replace: 'PAPERLESS_TIME_ZONE={{ pve1_timezone }}' }
         - { regexp: '(?m)^#?PAPERLESS_OCR_LANGUAGE=.*$', replace: 'PAPERLESS_OCR_LANGUAGE=spa' }
         - { regexp: '(?m)^#?PAPERLESS_OCR_LANGUAGES=.*$', replace: 'PAPERLESS_OCR_LANGUAGES=eng' }
         - { regexp: '(?m)^#?PAPERLESS_SECRET_KEY=change-me$', replace: 'PAPERLESS_SECRET_KEY={{ paperless_secret_key }}' }

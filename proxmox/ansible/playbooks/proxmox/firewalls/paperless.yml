@@ -20,3 +20,8 @@
         dports: "11401"
         action: ACCEPT
         log: info
+      - source: "+ipset_services_n8n"
+        proto: tcp
+        dports: "11401"
+        action: ACCEPT
+        log: info

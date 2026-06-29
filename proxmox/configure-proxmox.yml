@@ -26,3 +26,4 @@ deployMailcowVM: no
 deployChartinSites: no
 deployCharterNextCloud: no
 deployPaperlessNgx: no
+deployN8nContainer: no

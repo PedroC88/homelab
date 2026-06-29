@@ -23,3 +23,6 @@ proxmox_mount_point_smb: "/mnt/smb"
 proxmox_mount_point_plex: "/mnt/smb/plex"
 proxmox_mount_point_plex_torrents: "/mnt/smb/plex-torrent"
 proxmox_mount_point_ente: "/mnt/nfs/ente"
+
+# Server Settings
+pve1_timezone: "America/Santo_Domingo"
