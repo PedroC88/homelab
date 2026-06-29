@@ -123,7 +123,7 @@
         siteMonitor: http://192.168.4.103:11401
 
     - Paperless (internal):
-        href: https://192.168.4.114:11401
+        href: http://192.168.4.114:11401
         icon: paperless-ngx
-        description: https://192.168.4.114:11401
-        siteMonitor: https://192.168.4.114:11401
+        description: http://192.168.4.114:11401
+        siteMonitor: http://192.168.4.114:11401
