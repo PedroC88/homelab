@@ -1,0 +1,11 @@
+- name: Updating packages for container 105 (Pi-hole)
+  when: update_dns
+  ansible.builtin.apt:
+    update_cache: yes
+    upgrade: dist
+    autoremove: yes
+
+- name: Updating Pi-hole
+  when: update_dns
+  ansible.builtin.shell: |
+    /usr/local/bin/pihole -up

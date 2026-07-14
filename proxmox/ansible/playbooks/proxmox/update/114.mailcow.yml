@@ -1,0 +1,18 @@
+- name: Updating packages for VM 114 (mailcow)
+  when: update_mailcow
+  ansible.builtin.apt:
+    update_cache: yes
+    upgrade: dist
+    autoremove: yes
+
+- name: Updating Mailcow Docker stack
+  when: update_mailcow
+  ansible.builtin.shell: |
+    for base in /home /opt /root; do
+      if [ -d "$base/mailcow-dockerized" ]; then
+        cd "$base/mailcow-dockerized"
+        docker compose pull && docker compose up -d
+        exit 0
+      fi
+    done
+    exit 0

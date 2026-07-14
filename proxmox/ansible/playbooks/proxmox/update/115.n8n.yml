@@ -1,0 +1,11 @@
+- name: Updating packages for container 115 (n8n)
+  when: update_n8n
+  ansible.builtin.apt:
+    update_cache: yes
+    upgrade: dist
+    autoremove: yes
+
+- name: Updating N8N Docker stack
+  when: update_n8n
+  ansible.builtin.shell: |
+    docker compose -f /home/n8n/docker-compose.yml pull && docker compose -f /home/n8n/docker-compose.yml up -d

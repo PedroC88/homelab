@@ -1,0 +1,4 @@
+- name: Updating Proxmox Host
+  ansible.builtin.apt:
+    update_cache: yes
+    upgrade: dist

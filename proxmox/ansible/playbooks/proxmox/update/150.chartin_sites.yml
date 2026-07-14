@@ -1,0 +1,12 @@
+- name: Updating packages for container 150 (chartin_sites)
+  when: update_chartin_sites
+  ansible.builtin.apt:
+    update_cache: yes
+    upgrade: dist
+    autoremove: yes
+
+- name: Updating Corredores Charter site and restarting caddy
+  when: update_chartin_sites
+  ansible.builtin.shell: |
+    if [ -d /etc/caddy/sites/corredores_charter/.git ]; then git -C /etc/caddy/sites/corredores_charter pull --ff-only; fi
+    systemctl restart caddy || true

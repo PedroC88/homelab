@@ -1,0 +1,34 @@
+- name: Update Proxmox and Containers
+  hosts: pve1
+  vars:
+    # Individually set to false to disable specific container updates
+    update_proxmox: false
+    update_pbs: false
+    update_monitor: false
+    update_nginx: false
+    update_cloudflare: false
+    update_dns: false
+    update_gethomepage: false
+    update_plex: false
+    update_torrents: false
+    update_openrgb: false
+    update_paperless_ngx: false
+    update_n8n: false
+    update_ente: false
+    update_nextcloud: false
+    update_chartin_sites: false
+    update_charter_nextcloud: false
+    update_kali: false
+    update_mailcow: false
+    update_truenas: false
+    update_openvpn: false
+    update_hass: false
+    update_windows: false
+  tasks:
+    - name: Update Proxmox
+      ansible.builtin.include_tasks: "update/99.proxmox.yml"
+      when: update_proxmox
+
+    - name: Dynamically loop and include all update tasks from the folder
+      ansible.builtin.include_tasks: "{{ item }}"
+      loop: "{{ query('ansible.builtin.fileglob', 'update/*.yml') | reject('search', '99.proxmox.yml') | reject('search', 'template.yml') | list }}"

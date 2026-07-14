@@ -1,0 +1,6 @@
+- name: Updating packages for VM 108 (kali)
+  when: update_kali
+  ansible.builtin.apt:
+    update_cache: yes
+    upgrade: dist
+    autoremove: yes

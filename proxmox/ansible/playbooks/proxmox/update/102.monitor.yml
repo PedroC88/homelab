@@ -1,0 +1,6 @@
+- name: Updating packages for container 102 (monitor)
+  when: update_monitor
+  ansible.builtin.apt:
+    update_cache: yes
+    upgrade: dist
+    autoremove: yes

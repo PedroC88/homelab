@@ -1,0 +1,11 @@
+- name: Updating packages for container 113 (openrgb)
+  when: update_openrgb
+  ansible.builtin.apt:
+    update_cache: yes
+    upgrade: dist
+    autoremove: yes
+
+- name: Restarting OpenRGB services
+  when: update_openrgb
+  ansible.builtin.shell: |
+    systemctl restart openrgb openrgb-health || true

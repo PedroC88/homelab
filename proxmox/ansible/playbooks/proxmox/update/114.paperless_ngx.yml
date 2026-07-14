@@ -1,0 +1,11 @@
+- name: Updating packages for container 114 (paperless_ngx)
+  when: update_paperless_ngx
+  ansible.builtin.apt:
+    update_cache: yes
+    upgrade: dist
+    autoremove: yes
+
+- name: Updating Paperless Docker stack
+  when: update_paperless_ngx
+  ansible.builtin.shell: |
+    docker compose -f /home/paperless/docker-compose.yml pull && docker compose -f /home/paperless/docker-compose.yml up -d
