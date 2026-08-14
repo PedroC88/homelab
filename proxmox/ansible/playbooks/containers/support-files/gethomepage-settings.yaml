@@ -8,22 +8,17 @@
 
 layout:
   Personal Services:
-    style: row
-    columns: 1
     tab: Personal
+    style: columns
 
   Personal Internal and Support Services:
-    style: row
-    columns: 1
     tab: Personal
+    style: columns
 
   Charter Public Services:
-    style: row
-    columns: 1
     tab: Corredores Charter
+    style: columns
 
   Charter Internal and Support Services:
-    style: row
-    columns: 1
     tab: Corredores Charter
-
+    style: columns

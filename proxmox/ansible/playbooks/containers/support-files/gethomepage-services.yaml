@@ -24,10 +24,10 @@
         siteMonitor: https://192.168.4.105
 
     - OpenRGB:
-        href: http://192.168.4.113:5742
+        href: http://192.168.4.108:5742
         icon: https://openrgb.org/OpenRGB%20White.d0101f04.webp
-        description: http://192.168.4.113:5742
-        siteMonitor: http://192.168.4.113:5742
+        description: http://192.168.4.108:5742
+        siteMonitor: http://192.168.4.108:5742
 
     - n8n:
         href: https://192.168.4.115:11501
@@ -36,11 +36,17 @@
         siteMonitor: https://192.168.4.115:11501
 
 - Personal Internal and Support Services:
-    - Proxmox:
+    - Proxmox (pve1):
         href: https://192.168.4.99:8006
         icon: proxmox
         description: https://192.168.4.99:8006
         siteMonitor: https://192.168.4.99:8006
+
+    - Proxmox (pve2):
+        href: https://192.168.4.199:8006
+        icon: proxmox
+        description: https://192.168.4.199:8006
+        siteMonitor: https://192.168.4.199:8006
 
     - Proxmox Backup Server:
         href: https://192.168.4.101:8007
@@ -127,3 +133,4 @@
         icon: paperless-ngx
         description: http://192.168.4.114:11401
         siteMonitor: http://192.168.4.114:11401
+
