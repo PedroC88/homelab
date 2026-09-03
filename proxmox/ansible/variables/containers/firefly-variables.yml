@@ -1,0 +1,196 @@
+# FireFly III Container Configuration for Proxmox
+# This file contains the configuration for a FireFly III container in Proxmox.
+
+# LXC Container Details
+container_type: "lxc"
+container_id: 117
+container_name: "firefly"
+container_hostname: "firefly.local"
+container_description: "FireFly III container"
+container_memory: 2048 # Consider lowering this amount after the service is built and running, it doesn't need much RAM.
+container_swap: 0
+container_cores: 2
+container_unprivileged: true
+container_nesting: true
+container_onboot: true
+container_start: true
+container_storage: "local-zfs"
+container_storage_size: 8
+container_template: "debian-13-standard_13.1-2_amd64.tar.zst"
+container_mac_address: "BC:24:11:CE:19:A2" # Specify MAC Address in format XX:XX:XX:XX:XX:XX (usefull for redeploying with the same MAC for DHCP reservations)
+
+# Container-Specific Configuration
+container_default_user: "{{ container_name }}"
+container_default_user_group: "{{ container_default_user }}"
+container_default_user_home_path: "/var/lib/{{ container_default_user }}"
+# firefly_default_currency: "DOP"
+firefly_currencies:
+  - code: DOP
+    name: Dominican Peso
+    symbol: "RD$"
+    decimal_places: 2
+    primary: true
+    enabled: true
+
+  - code: USD
+    enabled: true
+
+  - code: EUR
+    enabled: false
+
+firefly_accounts:
+    # Bank Accounts
+  - name: Cuenta Corriente
+    notes: Cuenta corriente para nomina BPD
+    currency_code: DOP
+    type: asset
+    account_role: defaultAsset
+    account_number: "0511"
+    opening_balance: 0
+
+  - name: Ahorro USD
+    notes: Cuenta de ahorro en dolares BPD
+    currency_code: USD
+    type: asset
+    account_role: savingAsset
+    account_number: "5960"
+    opening_balance: 5000
+
+  - name: Promerica
+    note: Cuenta de ahorro en pesos Promerica
+    currency_code: DOP
+    type: asset
+    account_role: savingAsset
+    account_number: 3422
+    opening_balance: 40000
+
+  - name: Sebastian
+    note: Ahorros de Sebastian Vimenca
+    currency_code: DOP
+    type: asset
+    account_role: savingAsset
+    account_number: "4140"
+    opening_balance: 53000
+
+  - name: Ahorro carros
+    note: Cuenta de ahorro para vehiculos Vimenca
+    currency_code: DOP
+    type: asset
+    account_role: savingAsset
+    account_number: "2950"
+    opening_balance: 6700
+
+  # Credit Cards
+  - name: TC JetBlue DOP
+    notes: Tarjeta de Credito JetBlue MasterCard DOP BPD
+    currency_code: DOP
+    type: asset
+    account_role: ccAsset
+    credit_card_type: monthlyFull
+    monthly_payment_date: "2026-09-30" # This, and all T/C dates, need to be changed to the day of the month and the date constructed on the setup
+    account_number: DOP4519
+    opening_balance: 0
+
+  - name: TC JetBlue USD
+    notes: Tarjeta de Credito JetBlue MasterCard USD BPD
+    currency_code: USD
+    type: asset
+    account_role: ccAsset
+    credit_card_type: monthlyFull
+    monthly_payment_date: "2026-09-30"
+    account_number: USD4519
+    opening_balance: 0
+
+  - name: TC Qik DOP
+    note: Tarjeta de Credito Qik Pro MasterCard DOP
+    currency_code: DOP
+    type: asset
+    account_role: ccAsset
+    credit_card_type: monthlyFull
+    monthly_payment_date: "2026-09-30"
+    account_number: DOP0945
+    opening_balance: 0
+
+  - name: TC Qik USD
+    note: Tarjeta de Credito Qik Pro MasterCard USD
+    currency_code: USD
+    type: asset
+    account_role: ccAsset
+    credit_card_type: monthlyFull
+    monthly_payment_date: "2026-09-30"
+    account_number: USD0945
+    opening_balance: 0
+
+  - name: TC Promerica DOP
+    note: Tarjeta de Credito Promerica Premium DOP
+    currency_code: DOP
+    type: asset
+    account_role: ccAsset
+    credit_card_type: monthlyFull
+    monthly_payment_date: "2026-09-30"
+    account_number: DOP8594
+    opening_balance: 0
+
+  - name: TC Promerica USD
+    note: Tarjeta de Credito Promerica Premium USD
+    currency_code: USD
+    type: asset
+    account_role: ccAsset
+    credit_card_type: monthlyFull
+    monthly_payment_date: "2026-09-30"
+    account_number: USD8594
+    opening_balance: 0
+
+  # External Accounts
+  - name: FrankCrum
+    notes: Cuenta de FrankCrum simulada, solo para ser la fuente de los depositos de nomina
+    currency_code: DOP
+    type: revenue
+    account_number: SMFC
+    opening_balance: 0
+
+  - name: Glenis Terrero
+    notes: Cuenta de mami simulada, solo para ser el destino de sus transferencias
+    currency_code: DOP
+    type: expense
+    account_number: SMGT
+    opening_balance: 0
+
+firefly_recurrences:
+  - type: deposit
+    title: Salario de FrankCrum
+    description: Salario regular de FrankCrum
+    first_date: 2026-10-01 # This needs to be changed to the day of the month and the date constructed on the setup
+    repeat_until: null
+    nr_of_repetitions: null
+    apply_rules: true
+    repetitions:
+      - type: monthly
+        moment: 1
+        skip: 0
+        weekend: 1
+    transactions:
+      - description: Salario
+        amount: 300000
+        currency_code: DOP
+        source_account: FrankCrum
+        destination_account: Cuenta Corriente
+
+  - type: withdrawal
+    title: Aporte a mami
+    description: Aporte mensual a mami para el apartamento y gastgos
+    first_date: 2026-09-05
+    repeat_until: null
+    nr_of_repetitions: null
+    apply_rules: true
+    repetitions:
+      - type: monthly
+        moment: 1
+        skip: 0
+        weekend: 1
+    transactions:
+      - description: Aporte a mami
+        amount: 6000
+        currency_code: DOP
+        source_account: Cuenta Corriente
+        destination_account: Glenis Terrero

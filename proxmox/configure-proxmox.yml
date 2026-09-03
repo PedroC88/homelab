@@ -29,3 +29,4 @@ deployChartinSites: no
 deployCharterNextCloud: no
 deployPaperlessNgx: no
 deployN8nContainer: no
+deployFireFlyContainer: no
