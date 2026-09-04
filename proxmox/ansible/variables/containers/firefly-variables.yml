@@ -143,18 +143,32 @@ firefly_accounts:
 
   # External Accounts
   - name: FrankCrum
-    notes: Cuenta de FrankCrum simulada, solo para ser la fuente de los depositos de nomina
+    notes: Cuenta simulada de FrankCrum, solo para ser la fuente de los depositos de nomina
     currency_code: DOP
     type: revenue
     account_number: SMFC
     opening_balance: 0
 
+  - name: Gardenias II
+    notes: Cuenta simulada de Gardenias II, solo para el destino de los pagos
+    currency_code: DOP
+    type: expense
+    account_number: SCGII
+    opening_balance: 0
+
   - name: Glenis Terrero
-    notes: Cuenta de mami simulada, solo para ser el destino de sus transferencias
+    notes: Cuenta simulada de mami, solo para ser el destino de sus transferencias
     currency_code: DOP
     type: expense
     account_number: SMGT
     opening_balance: 0
+
+  - name: Urbe Vista Lux
+    note: Cuenta simulada de constructora Urbe, para llevar el tracking del gasto a la fecha
+    currency_code: USD
+    type: expense
+    account_number: SMUVL
+    opening_balance: 37269.25
 
 firefly_recurrences:
   - type: deposit
@@ -177,6 +191,25 @@ firefly_recurrences:
         destination_account: Cuenta Corriente
 
   - type: withdrawal
+    title: Gardenias II
+    description: Renta mensual
+    first_date: 2029-09-15
+    repeat_until: null
+    nr_of_repetitions: null
+    apply_rules: true
+    repetitions:
+      - type: monthly
+        moment: 1
+        skip: 0
+        weekend: 1
+    transactions:
+      - description: Renta
+        amount: 55000
+        currency_code: DOP
+        source_account: Cuenta Corriente
+        destination_account: Gardenias II
+
+  - type: withdrawal
     title: Aporte a mami
     description: Aporte mensual a mami para el apartamento y gastgos
     first_date: 2026-09-05
@@ -194,3 +227,22 @@ firefly_recurrences:
         currency_code: DOP
         source_account: Cuenta Corriente
         destination_account: Glenis Terrero
+
+  - type: withdrawal
+    title: Cuota de Urbe Vista Lux
+    description: Cuota mensual de 980.77 USD para Urbe Vista Lux
+    first_date: 2026-09-30
+    repeat_until: null
+    nr_of_repetitions: null
+    apply_rules: true
+    repetitions:
+      - type: monthly
+        moment: 1
+        skip: 0
+        weekend: 1
+    transactions:
+      - description: Cuota de Urbe Vista Lux
+        amount: 980.77
+        currency_code: USD
+        source_account: Cuenta Corriente
+        destination_account: Urbe Vista Lux

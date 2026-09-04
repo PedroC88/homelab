@@ -2,7 +2,7 @@
   hosts: "{{ container_name }}"
   vars:
     ansible_user: root
-    firefly_port: 80
+    firefly_url: https://{{ proxmox_network_subnet }}.{{ container_id }}
   tasks:
     # # Update apt, upgrade system and install dependencies
     # - name: Adding Docker's official GPG key
@@ -51,16 +51,93 @@
     #     - { url: "https://raw.githubusercontent.com/firefly-iii/firefly-iii/main/.env.example", filename: ".env" }
     #     - { url: "https://raw.githubusercontent.com/firefly-iii/docker/main/database.env", filename: ".db.env" }
 
+    # - name: Generating the docker compose override for Nginx
+    #   ansible.builtin.copy:
+    #     dest: "{{ container_default_user_home_path }}/docker-compose.override.yml"
+    #     content: |
+    #       services:
+    #         nginx:
+    #           image: nginx:alpine
+    #           container_name: nginx
+    #           restart: always
+    #           ports:
+    #             - "443:443"
+    #           volumes:
+    #             # Mount your self-signed SSL certificates from the host machine
+    #             - {{ container_default_user_home_path }}/.ssl/{{ container_name }}.crt:/etc/nginx/ssl/fullchain.crt:ro
+    #             - {{ container_default_user_home_path }}/.ssl/{{ container_name }}.key:/etc/nginx/ssl/privkey.key:ro
+    #             # Inline Nginx configuration override
+    #             - ./nginx.conf:/etc/nginx/nginx.conf:ro
+    #           networks:
+    #             - firefly_iii
+    #           depends_on:
+    #             - app
+
+    # - name: Creating Nginx configuration file for Firefly III
+    #   ansible.builtin.copy:
+    #     dest: "{{ container_default_user_home_path }}/nginx.conf"
+    #     mode: '0644'
+    #     content: |
+    #       events {
+    #           worker_connections 1024;
+    #       }
+
+    #       http {
+    #           include       /etc/nginx/mime.types;
+    #           default_type  application/octet-stream;
+
+    #           server {
+    #               listen 443 ssl;
+    #               server_name localhost;
+
+    #               ssl_certificate     /etc/nginx/ssl/fullchain.crt;
+    #               ssl_certificate_key /etc/nginx/ssl/privkey.key;
+
+    #               ssl_protocols TLSv1.2 TLSv1.3;
+    #               ssl_ciphers HIGH:!aNULL:!MD5;
+
+    #               location / {
+    #                   proxy_pass http://app:8080;
+
+    #                   proxy_set_header X-Forwarded-Proto $scheme;
+    #                   proxy_set_header X-Forwarded-Host $host;
+    #                   proxy_set_header X-Forwarded-Server $host;
+    #                   proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    #                   proxy_set_header Host $host;
+    #                   # This line is optional and may help in some cases.
+    #                   # proxy_set_header X-Forwarded-Port $server_port;
+    #                   client_max_body_size 64M;
+    #                   proxy_read_timeout 300s;
+    #               }
+    #           }
+    #       }
+
+    # - name: Generating new app key
+    #   ansible.builtin.command:
+    #     cmd: head /dev/urandom | LC_ALL=C tr -dc 'A-Za-z0-9' | head -c 32 && echo
+    #   register: app_key
+
     # - name: Generating new database password
-    #   ansible.builtin.shell:
-    #     cmd: "openssl rand -base64 32"
+    #   ansible.builtin.command:
+    #     cmd: head /dev/urandom | LC_ALL=C tr -dc 'A-Za-z0-9' | head -c 32 && echo
     #   register: db_password
 
-    # - name: Updating .env with new database password
+    # - name: Retrieving container time zone
+    #   ansible.builtin.command:
+    #     cmd: cat /etc/timezone
+    #   register: container_time_zone
+
+    # - name: Updating .env file
     #   ansible.builtin.lineinfile:
     #     path: "{{ container_default_user_home_path }}/.env"
-    #     regexp: '^DB_PASSWORD='
-    #     line: "DB_PASSWORD={{ db_password.stdout }}"
+    #     regexp: ''
+    #     line: ""
+    #   loop:
+    #     - { regex: '^DB_PASSWORD=', line: 'DB_PASSWORD={{ db_password.stdout }}' }
+    #     - { regex: '^APP_KEY=', line: 'APP_KEY={{ app_key.stdout }}' }
+    #     - { regex: '^TZ=', line: 'TZ={{ container_time_zone.stdout }}' }
+    #     - { regex: '^APP_URL=', line: 'APP_URL=https://{{ proxmox_network_subnet }}.{{ container_id }}' }
+    #     - { regex: '^TRUSTED_PROXIES=', line: 'TRUSTED_PROXIES=**' }
 
     # - name: Updating .db.env with new database password
     #   ansible.builtin.lineinfile:
@@ -68,9 +145,11 @@
     #     regexp: '^MYSQL_PASSWORD='
     #     line: "MYSQL_PASSWORD={{ db_password.stdout }}"
 
-    # - name: Starting FireFly III containers
-    #   ansible.builtin.command:
-    #     cmd: docker compose -f "{{ container_default_user_home_path }}/docker-compose.yml" up -d
+
+    - name: Starting FireFly III containers
+      ansible.builtin.command:
+        chdir: "{{ container_default_user_home_path }}"
+        cmd: docker compose up -d
 
     # # Get FireFly III User Token for API access
     # # - name: Requesting user token through terminal for FireFly III API access
@@ -82,6 +161,17 @@
     # #     prompt: "Enter the user token obtained from the FireFly III web interface: "
     # #   register: user_token_input
 
+    - name: Waiting for FireFly to be available
+      ansible.builtin.uri:
+        url: "{{ firefly_url }}"
+        method: GET
+        validate_certs: false
+        status_code: 200
+      register: api_result
+      until: api_result.status == 200
+      retries: 6
+      delay: 10
+
     - name: Temporarily setting user_token_input to hardcoded value for testing purposes
       ansible.builtin.set_fact:
         user_token_input:
@@ -91,8 +181,9 @@
     # # Configure Currencies
     # - name: Retrieving existing currencies from FireFly III API
     #   ansible.builtin.uri:
-    #     url: "http://{{ proxmox_network_subnet }}.{{ container_id }}:{{ firefly_port }}/api/v1/currencies"
+    #     url: "{{ firefly_url }}/api/v1/currencies"
     #     method: GET
+    #     validate_certs: false
     #     headers:
     #       Authorization: "Bearer {{ user_token_input.user_input }}"
     #       Accept: "application/json"
@@ -111,8 +202,9 @@
 
     # - name: Adding missing currencies to FireFly III
     #   ansible.builtin.uri:
-    #     url: "http://{{ proxmox_network_subnet }}.{{ container_id }}:{{ firefly_port }}/api/v1/currencies"
+    #     url: "{{ firefly_url }}/api/v1/currencies"
     #     method: POST
+    #     validate_certs: false
     #     headers:
     #       Authorization: "Bearer {{ user_token_input.user_input }}"
     #       Accept: "application/json"
@@ -124,8 +216,9 @@
 
     # - name: Enabling required currencies
     #   ansible.builtin.uri:
-    #     url: "http://{{ proxmox_network_subnet }}.{{ container_id }}:{{ firefly_port }}/api/v1/currencies/{{ item.code }}/enable"
+    #     url: "{{ firefly_url }}/api/v1/currencies/{{ item.code }}/enable"
     #     method: POST
+    #     validate_certs: false
     #     headers:
     #       Authorization: "Bearer {{ user_token_input.user_input }}"
     #       Accept: "application/json"
@@ -135,8 +228,9 @@
 
     # - name: Setting primary currency
     #   ansible.builtin.uri:
-    #     url: "http://{{ proxmox_network_subnet }}.{{ container_id }}:{{ firefly_port }}/api/v1/currencies/{{ item.code }}/primary"
+    #     url: "{{ firefly_url }}/api/v1/currencies/{{ item.code }}/primary"
     #     method: POST
+    #     validate_certs: false
     #     headers:
     #       Authorization: "Bearer {{ user_token_input.user_input }}"
     #       Accept: "application/json"
@@ -147,8 +241,9 @@
 
     # - name: Disabling all enabled currencies not needed
     #   ansible.builtin.uri:
-    #     url: "http://{{ proxmox_network_subnet }}.{{ container_id }}:{{ firefly_port }}/api/v1/currencies/{{ item.code }}/disable"
+    #     url: "{{ firefly_url }}/api/v1/currencies/{{ item.code }}/disable"
     #     method: POST
+    #     validate_certs: false
     #     headers:
     #       Authorization: "Bearer {{ user_token_input.user_input }}"
     #       Accept: "application/json"
@@ -159,8 +254,9 @@
     # Configure Accounts
     - name: Retrieving existing accounts from FireFly III
       ansible.builtin.uri:
-        url: "http://{{ proxmox_network_subnet }}.{{ container_id }}:{{ firefly_port }}/api/v1/accounts"
+        url: "{{ firefly_url }}/api/v1/accounts"
         method: GET
+        validate_certs: false
         headers:
           Authorization: "Bearer {{ user_token_input.user_input }}"
           Accept: "application/json"
@@ -206,8 +302,9 @@
 
     - name: Adding missing accounts to FireFly III
       ansible.builtin.uri:
-        url: "http://{{ proxmox_network_subnet }}.{{ container_id }}:{{ firefly_port }}/api/v1/accounts"
+        url: "{{ firefly_url }}/api/v1/accounts"
         method: POST
+        validate_certs: false
         headers:
           Authorization: "Bearer {{ user_token_input.user_input }}"
           Accept: "application/json"
@@ -219,8 +316,9 @@
 
     # - name: Updating existing accounts in FireFly III
     #   ansible.builtin.uri:
-    #     url: "http://{{ proxmox_network_subnet }}.{{ container_id }}:{{ firefly_port }}/api/v1/accounts/{{ item.id }}"
+    #     url: "{{ firefly_url }}/api/v1/accounts/{{ item.id }}"
     #     method: PUT
+    #     validate_certs: false
     #     headers:
     #       Authorization: "Bearer {{ user_token_input.user_input }}"
     #       Accept: "application/json"
@@ -233,8 +331,9 @@
     # Configure recurring transactions
     - name: Retrieving existing accounts
       ansible.builtin.uri:
-        url: "http://{{ proxmox_network_subnet }}.{{ container_id }}:{{ firefly_port }}/api/v1/accounts"
+        url: "{{ firefly_url }}/api/v1/accounts"
         method: GET
+        validate_certs: false
         headers:
           Authorization: "Bearer {{ user_token_input.user_input }}"
           Accept: "application/json"
@@ -247,8 +346,9 @@
 
     - name: Retrieving existing recurrences
       ansible.builtin.uri:
-        url: "http://{{ proxmox_network_subnet }}.{{ container_id }}:{{ firefly_port }}/api/v1/recurrences"
+        url: "{{ firefly_url }}/api/v1/recurrences"
         method: GET
+        validate_certs: false
         headers:
           Authorization: "Bearer {{ user_token_input.user_input }}"
           Accept: "application/json"
@@ -273,8 +373,9 @@
 
     - name: Adding missing recurrences
       ansible.builtin.uri:
-        url: "http://{{ proxmox_network_subnet }}.{{ container_id }}:{{ firefly_port }}/api/v1/recurrences"
+        url: "{{ firefly_url }}/api/v1/recurrences"
         method: POST
+        validate_certs: false
         headers:
           Authorization: "Bearer {{ user_token_input.user_input }}"
           Accept: "application/json"
