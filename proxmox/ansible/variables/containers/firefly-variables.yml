@@ -54,7 +54,7 @@ firefly_accounts:
     type: asset
     account_role: savingAsset
     account_number: "5960"
-    opening_balance: 5000
+    opening_balance: 5460
 
   - name: Promerica
     note: Cuenta de ahorro en pesos Promerica
@@ -185,7 +185,7 @@ firefly_recurrences:
         weekend: 1
     transactions:
       - description: Salario
-        amount: 300000
+        amount: 397000
         currency_code: DOP
         source_account: FrankCrum
         destination_account: Cuenta Corriente
@@ -193,7 +193,7 @@ firefly_recurrences:
   - type: withdrawal
     title: Gardenias II
     description: Renta mensual
-    first_date: 2029-09-15
+    first_date: 2026-09-15
     repeat_until: null
     nr_of_repetitions: null
     apply_rules: true
@@ -246,3 +246,103 @@ firefly_recurrences:
         currency_code: USD
         source_account: Cuenta Corriente
         destination_account: Urbe Vista Lux
+
+firefly_subscriptions:
+  - name: Seguros Universal
+    currency_code: DOP
+    amount_min: 23750
+    amount_max: 24850
+    date: 2026-09-16
+    repeat_freq: monthly
+    skip: 0
+    active: 1
+
+  - name: HBO
+    currency_code: DOP
+    amount_min: 150
+    amount_max: 250
+    date: 2026-09-27
+    repeat_freq: monthly
+    skip: 0
+    active: 1
+
+  - name: Crunchyroll
+    currency_code: DOP
+    amount_min: 200
+    amount_max: 300
+    date: 2026-09-13
+    repeat_freq: monthly
+    skip: 0
+    active: 1
+
+  - name: Amazon Prime
+    currency_code: USD
+    amount_min: 15
+    amount_max: 20
+    date: 2026-09-10
+    repeat_freq: monthly
+    skip: 0
+    active: 1
+
+  - name: Windscribe
+    currency_code: USD
+    amount_min: 3
+    amount_max: 4
+    date: 2026-09-05
+    repeat_freq: monthly
+    skip: 0
+    active: 1
+
+  - name: Github Copilot
+    currency_code: USD
+    amount_min: 10
+    amount_max: 15
+    date: 2026-09-30
+    repeat_freq: monthly
+    skip: 0
+    active: 1
+
+  - name: Google One
+    currency_code: USD
+    amount_min: 2
+    amount_max: 10
+    date: 2026-09-29
+    repeat_freq: monthly
+    skip: 0
+    active: 1
+
+  - name: Apple
+    currency_code: USD
+    amount_min: 2
+    amount_max: 5
+    date: 2026-09-22
+    repeat_freq: monthly
+    skip: 0
+    active: 1
+
+  - name: Spotify
+    currency_code: USD
+    amount_min: 10
+    amount_max: 12
+    date: 2026-09-20
+    repeat_freq: monthly
+    skip: 0
+    active: 1
+
+  - name: Xbox Game Pass
+    currency_code: USD
+    amount_min: 12
+    amount_max: 20
+    date: 2026-09-18
+    repeat_freq: monthly
+    skip: 0
+    active: 1
+
+  - name: Westgate Resorts
+    currency_code: USD
+    amount_min: 500
+    amount_max: 600
+    date: 2026-09-14
+    repeat_freq: monthly
+    skip: 0
+    active: 1

@@ -152,7 +152,7 @@ ssh -i tmp/ssh_keys/pbs_id_ed25519 root@192.168.1.101
 | **OpenRGB** | Container | OpenRGB Server with Health Service | 5742,6742 | 113 | Onboot | - |
 | **Paperless NGX** | Container | Paperless NGX Document Archive | 11401 | 114 | Onboot | - |
 | **N8n** | Container | N8n Automation Service | 11501 | 115 | OnBoot | - |
-| **Firefly III** | Container | Firefly III Personal Finance Manager | 443 | 117 | Onboot | - |
+| **Firefly III** | Container | Firefly III Personal Finance Manager | 11700 | 117 | Onboot | - |
 | **Email Finder** | Container | Card Email Transactions Processor | - | 119 | Onboot | - |
 | **Chartin Sites** | Container | Website Hosting with Caddy | 15001-150xx | 150 | Onboot | - |
 | **Charter NextCloud** | Container | NextCloud AIO for Corredores Charter | 8080,15100 | 151 | Onboot | - |

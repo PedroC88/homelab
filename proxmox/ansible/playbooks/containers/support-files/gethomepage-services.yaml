@@ -35,6 +35,12 @@
         description: https://192.168.4.115:11501
         siteMonitor: https://192.168.4.115:11501
 
+    - FireFly:
+        href: https://192.168.4.117:11700
+        icon: firefly
+        description: https://192.168.4.117:11700
+        siteMonitor: https://192.168.4.117:11700
+
 - Personal Internal and Support Services:
     - Proxmox (pve1):
         href: https://192.168.4.99:8006
@@ -133,4 +139,3 @@
         icon: paperless-ngx
         description: http://192.168.4.114:11401
         siteMonitor: http://192.168.4.114:11401
-
