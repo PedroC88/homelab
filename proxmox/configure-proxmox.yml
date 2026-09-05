@@ -3,6 +3,7 @@ updateSystem: no
 generateProxmoxSslCert: no
 generateProxmoxSshKey: no
 deployFirewalls: no # Can be permanently set to yes as the firewall deployment playbook includes conditions to enable or disable specific firewall deployments
+updateContainers: no # Permanently set to yes, as the update playbook includes conditions to enable or disable specific host/container updates
 installAnsible: no
 updateProxmoxDataCenterSettings: no
 deployTrueNasVM: no

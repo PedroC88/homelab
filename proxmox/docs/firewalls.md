@@ -25,6 +25,8 @@ proxmox
 
 ## 🚀 Deploying the Firewall
 
+A generic service update script must look like this:
+``` yml
 - name: Running container firewall template for 100
   ansible.builtin.include_tasks: template.yml
   when: deploy_nas_firewall
@@ -52,6 +54,7 @@ proxmox
         dports: "445" # SMB
         action: ACCEPT
         log: info
+```
 
 ### Initial Setup
 

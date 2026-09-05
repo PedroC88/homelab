@@ -13,6 +13,7 @@ ifUpdateSystem=$(grep -E '^updateSystem: yes' "$deploymentSettings")
 ifGenerateProxmoxSslCert=$(grep -E '^generateProxmoxSslCert: yes' "$deploymentSettings")
 ifGenerateProxmoxSshKey=$(grep -E '^generateProxmoxSshKey: yes' "$deploymentSettings")
 ifDeployFirewalls=$(grep -E '^deployFirewalls: yes' "$deploymentSettings")
+ifUpdateContainers=$(grep -E '^updateContainers: yes' "$deploymentSettings")
 ifInstallAnsible=$(grep -E '^installAnsible: yes' "$deploymentSettings")
 ifUpdateProxmoxDataCenterSettings=$(grep -E '^updateProxmoxDataCenterSettings: yes' "$deploymentSettings")
 ifDeployTrueNasVM=$(grep -E '^deployTrueNasVM: yes' "$deploymentSettings")
@@ -100,6 +101,20 @@ if [[ ! -z $ifDeployFirewalls ]]; then
     fi
 elif [[ ! $ifSkipSilently ]]; then
     echo -e "${YELLOW}Skipping Proxmox Firewall deployment.${NC}"
+fi
+
+if [[ ! -z $ifUpdateContainers ]]; then
+    echo "Updating Proxmox host and containers..."
+    if ! ansible-playbook \
+            -i "./ansible/inventories/pve1-inventory.ini" \
+            -e "@./ansible/variables/source-code-variables.yml" \
+            -e "@./ansible/variables/proxmox-infrastructure.yml" \
+            ansible/playbooks/proxmox/update-containers.yml; then
+        echo -e "$FINAL_MESSAGE_ERROR"
+        exit 1
+    fi
+elif [[ ! $ifSkipSilently ]]; then
+    echo -e "${YELLOW}Skipping Proxmox host and container updates.${NC}"
 fi
 
 if [[ ! -z $ifInstallAnsible ]]; then
