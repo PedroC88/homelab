@@ -2,7 +2,8 @@
   hosts: "{{ container_name }}"
   vars:
     ansible_user: root
-    firefly_url: https://{{ proxmox_network_subnet }}.{{ container_id }}
+    firefly_port: "{{ container_id }}00"
+    firefly_url: https://{{ proxmox_network_subnet }}.{{ container_id }}:{{ firefly_port }}
   tasks:
     # # Update apt, upgrade system and install dependencies
     # - name: Adding Docker's official GPG key
@@ -61,7 +62,7 @@
     #           container_name: nginx
     #           restart: always
     #           ports:
-    #             - "443:443"
+    #             - "{{ firefly_port }}:{{ firefly_port }}"
     #           volumes:
     #             # Mount your self-signed SSL certificates from the host machine
     #             - {{ container_default_user_home_path }}/.ssl/{{ container_name }}.crt:/etc/nginx/ssl/fullchain.crt:ro
@@ -87,7 +88,7 @@
     #           default_type  application/octet-stream;
 
     #           server {
-    #               listen 443 ssl;
+    #               listen {{ firefly_port }} ssl;
     #               server_name localhost;
 
     #               ssl_certificate     /etc/nginx/ssl/fullchain.crt;
@@ -136,7 +137,7 @@
     #     - { regex: '^DB_PASSWORD=', line: 'DB_PASSWORD={{ db_password.stdout }}' }
     #     - { regex: '^APP_KEY=', line: 'APP_KEY={{ app_key.stdout }}' }
     #     - { regex: '^TZ=', line: 'TZ={{ container_time_zone.stdout }}' }
-    #     - { regex: '^APP_URL=', line: 'APP_URL=https://{{ proxmox_network_subnet }}.{{ container_id }}' }
+    #     - { regex: '^APP_URL=', line: 'APP_URL={{ firefly_url }}' }
     #     - { regex: '^TRUSTED_PROXIES=', line: 'TRUSTED_PROXIES=**' }
 
     # - name: Updating .db.env with new database password

@@ -25,22 +25,24 @@ Firefly III is a self-hosted personal finance manager that helps you keep track 
 
 ## Networking
 
+Firefly is served on port `11700` (`{{ container_id }}00`, i.e. container ID `117` followed by `00`) instead of the default `443`.
+
 ```yml
 - Source: "+ipset_control_devices"
   Protocol: "tcp"
-  Port: "443"
+  Port: "11700"
 
 - Source: "+ipset_services_proxy"
   Protocol: "tcp"
-  Port: "443"
+  Port: "11700"
 
 - Source: "+ipset_services_monitor"
   Protocol: "tcp"
-  Port: "443"
+  Port: "11700"
 
 - Source: "+ipset_services_n8n"
   Protocol: "tcp"
-  Port: "443"
+  Port: "11700"
 ```
 
 ## 🔄 Updates
