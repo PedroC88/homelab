@@ -15,7 +15,7 @@ vm_startup_order: 50
 vm_startup_delay: 0
 
 # Storage Configuration
-vm_storage: "m2-thin-pool"
+vm_storage: "local-zfs"
 vm_storage_size: 32
 vm_disk_0_url: "https://cloud.debian.org/images/cloud/trixie/latest/debian-13-generic-amd64.qcow2"
 vm_disk_0_content_type: "import" # Use "import" for raw and qcow2 images; and "iso" for ISO images

@@ -15,7 +15,7 @@ vm_startup_order: 15
 vm_startup_delay: 0
 
 # Storage Configuration
-vm_storage: "m2-thin-pool"
+vm_storage: "local-zfs"
 vm_storage_size: 32
 vm_disk_0_url: "https://github.com/home-assistant/operating-system/releases/download/16.0/haos_ova-16.0.qcow2.xz"
 vm_disk_0_content_type: "import"
