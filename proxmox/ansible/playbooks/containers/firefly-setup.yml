@@ -52,27 +52,92 @@
     #     - { url: "https://raw.githubusercontent.com/firefly-iii/firefly-iii/main/.env.example", filename: ".env" }
     #     - { url: "https://raw.githubusercontent.com/firefly-iii/docker/main/database.env", filename: ".db.env" }
 
-    # - name: Generating the docker compose override for Nginx
-    #   ansible.builtin.copy:
-    #     dest: "{{ container_default_user_home_path }}/docker-compose.override.yml"
-    #     content: |
-    #       services:
-    #         nginx:
-    #           image: nginx:alpine
-    #           container_name: nginx
-    #           restart: always
-    #           ports:
-    #             - "{{ firefly_port }}:{{ firefly_port }}"
-    #           volumes:
-    #             # Mount your self-signed SSL certificates from the host machine
-    #             - {{ container_default_user_home_path }}/.ssl/{{ container_name }}.crt:/etc/nginx/ssl/fullchain.crt:ro
-    #             - {{ container_default_user_home_path }}/.ssl/{{ container_name }}.key:/etc/nginx/ssl/privkey.key:ro
-    #             # Inline Nginx configuration override
-    #             - ./nginx.conf:/etc/nginx/nginx.conf:ro
-    #           networks:
-    #             - firefly_iii
-    #           depends_on:
-    #             - app
+    - name: Generating the docker compose override for Nginx and imapFilter
+      ansible.builtin.copy:
+        dest: "{{ container_default_user_home_path }}/docker-compose.override.yml"
+        content: |
+          services:
+            nginx:
+              image: nginx:alpine
+              container_name: nginx
+              restart: always
+              ports:
+                - "{{ firefly_port }}:{{ firefly_port }}"
+              volumes:
+                # Mount your self-signed SSL certificates from the host machine
+                - {{ container_default_user_home_path }}/.ssl/{{ container_name }}.crt:/etc/nginx/ssl/fullchain.crt:ro
+                - {{ container_default_user_home_path }}/.ssl/{{ container_name }}.key:/etc/nginx/ssl/privkey.key:ro
+                # Inline Nginx configuration override
+                - ./nginx.conf:/etc/nginx/nginx.conf:ro
+              networks:
+                - firefly_iii
+              depends_on:
+                - app
+            imapfilter:
+              image: ghcr.io/sandipb/imapfilter:latest
+              container_name: imapfilter
+              restart: always
+              user: "1025:1025" # Explicitly matches the image's secure non-root user
+              environment:
+                - IMAPFILTER_CONFIG=/config/config.lua
+              volumes:
+                # Mounts your local configuration file
+                - ./config:/config
+                # Mounts your custom Bash scripts directory
+                - ./scripts:/scripts:ro
+
+    - name: Creating directory structure for imapFilter
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        mode: '0775'
+        owner: "1025"
+        group: "1025"
+      loop:
+        - "{{ container_default_user_home_path }}/imapfilter"
+        - "{{ container_default_user_home_path }}/imapfilter/config"
+        - "{{ container_default_user_home_path }}/imapfilter/scripts"
+
+    - name: Creating lua.config for imapfilter
+      ansible.builtin.copy:
+        dest: "{{ container_default_user_home_path }}/imapfilter/config/config.lua"
+        mode: '0775'
+        content: |
+          -- Configure connection options globally
+          options.timeout = 30
+          options.subscribe = true
+
+          function check_mail()
+              -- 1. DEFINE YOUR ACCOUNTS
+              -- (Replace with your actual IMAP details and App Passwords)
+              account1 = IMAP {
+                  server = '://gmail.com',
+                  username = 'your_email@gmail.com',
+                  password = 'abcd-efgh-ijkl-mnop',
+                  ssl = 'tls1'
+              }
+
+              -- 2. FETCH UNREAD EMAILS
+              results = account1.INBOX:is_unseen()
+
+              -- 3. FILTER LOGIC EXAMPLE
+              -- Look for specific text in the subject line
+              matched_emails = results:match_subject('DEPLOY')
+
+              -- 4. EXECUTE ACTIONS
+              for _, msg in ipairs(matched_emails) do
+                  -- Trigger your custom Bash script located in the scripts volume
+                  -- (Note: This script executes INSIDE the container filesystem context)
+                  os.execute("/scripts/my_action.sh")
+
+                  -- Optional: Mark it read so it doesn't fire again on the next loop
+                  account1.INBOX:mark_seen(msg)
+              end
+          end
+
+          -- RUNS AS A SYSTEM SERVICE
+          -- 180 means it will wake up and execute the check every 3 minutes (180 seconds)
+          become_daemon(180, check_mail)
 
     # - name: Creating Nginx configuration file for Firefly III
     #   ansible.builtin.copy:
@@ -149,7 +214,7 @@
     - name: Starting FireFly III containers
       ansible.builtin.command:
         chdir: "{{ container_default_user_home_path }}"
-        cmd: docker compose up -d
+        cmd: docker compose down && docker compose up -d --force-recreate
 
     # # Get FireFly III User Token for API access
     # # - name: Requesting user token through terminal for FireFly III API access
