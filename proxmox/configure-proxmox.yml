@@ -11,7 +11,7 @@ deployProxmoxBackupServer: no
 enableProxmoxHardwareMonitoring: no
 deployNginxProxy: no
 deployCloudflare: no
-deployOpenVpnVM: no
+deployWindscribeVM: no
 deployGetHomepageContainer: no
 deployHassVM: no
 configureMountPoints: no

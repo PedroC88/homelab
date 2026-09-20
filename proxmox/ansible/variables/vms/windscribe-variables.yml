@@ -1,0 +1,46 @@
+# Home Assistant VM Configuration
+# This file contains the configuration for a Home Assistant virtual machine in Proxmox.
+
+# Hardware Configuration
+vm_id: 106
+vm_type: "windscribe"
+vm_hostname: "windscribe.local"
+vm_description: "Windscribe VPN virtual machine"
+vm_memory_total: 4096 # 4GB
+vm_memory_swap: 2048 # 2GB
+vm_cores: 2
+vm_onboot: true
+vm_start: true
+vm_startup_order: 15
+vm_startup_delay: 60
+
+# Storage Configuration
+vm_storage: "local-zfs"
+vm_storage_size: 32
+vm_disk_0_url: "https://cloud.debian.org/images/cloud/bookworm/latest/debian-12-generic-amd64.qcow2"
+vm_disk_0_content_type: import
+vm_disk_0_file_format: qcow2
+vm_disk_0_interface: "virtio0"
+vm_disk_0_mount_as_cdrom: false
+vm_network_mac_address: "BC:24:11:FF:97:B4" # Optional. Specify MAC Address in format XX:XX:XX:XX:XX:XX (usefull for redeploying with the same MAC for DHCP reservations)
+
+# System Configuration
+vm_os_type: "l26"
+vm_bios_type: "ovmf"
+# vm_bios_type: "seabios"
+vm_qemu_agent_enabled: false
+
+# User Accounts
+vm_setup_cloud_init: true
+vm_root_user: admin
+vm_root_password: admin
+vm_default_user: "{{ vm_type }}"
+vm_default_user_group: "{{ vm_default_user }}"
+vm_default_user_home_path: "/var/lib/{{ vm_default_user }}"
+
+# Windscribe settings
+windscribe_download_url: "https://github.com/Windscribe/Desktop-App/releases/download/v2.24.13/windscribe-cli_2.24.13_amd64.deb"
+windscribe_mfa: true
+# windscribe_username: "" # Only available for automated login if account doesn't have MFA
+# windscribe_password: "" # On available for automated login if account doesn't have MFA
+windscribe_server_location: "Germany" # Preferred Windscribe server location

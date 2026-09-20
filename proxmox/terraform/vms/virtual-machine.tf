@@ -47,24 +47,31 @@ resource "proxmox_virtual_environment_vm" "vm" {
     type         = var.vm_vga_type
   }
 
-  # === DISKS ===
-  efi_disk {
-    datastore_id = var.vm_storage
-    file_format  = "raw"
-    type         = "4m"
-    pre_enrolled_keys = false
+  # ** Not sure how this affects other VM deployments, but I don't have time to test it right now. **
+  # Required for Debian/Ubuntu cloud images: without a serial console, cloud-init's
+  # first-boot disk resize (growpart) can race with kernel init and cause a kernel panic.
+  serial_device {
+    device = "socket"
   }
 
-  dynamic "disk" {
-    for_each = [1]
+  # === DISKS ===
+  dynamic "efi_disk" {
+    for_each = var.vm_bios_type == "ovmf" ? [1] : []
     content {
       datastore_id = var.vm_storage
-      interface    = var.vm_disk_0_interface
-      size         = var.vm_storage_size
-      discard      = startswith(var.vm_disk_0_interface, "virtio") ? "on" : "true"
-      import_from  = var.vm_disk_0_mount_as_cdrom ? null : proxmox_virtual_environment_file.vm_template.id
-      file_format  = var.vm_disk_0_mount_as_cdrom ? null : var.vm_disk_0_file_format
+      file_format  = "raw"
+      type         = "4m"
+      pre_enrolled_keys = false
     }
+  }
+
+  disk {
+    datastore_id = var.vm_storage
+    interface    = var.vm_disk_0_interface
+    size         = var.vm_storage_size
+    discard      = startswith(var.vm_disk_0_interface, "virtio") ? "on" : "true"
+    import_from  = var.vm_disk_0_mount_as_cdrom ? null : proxmox_virtual_environment_file.vm_template.id
+    file_format  = var.vm_disk_0_mount_as_cdrom ? null : var.vm_disk_0_file_format
   }
 
   dynamic "cdrom" {
@@ -80,16 +87,21 @@ resource "proxmox_virtual_environment_vm" "vm" {
   startup {
     order = var.vm_startup_order
     up_delay = var.vm_startup_delay
-    down_delay = 120 # Time it takes before reporting a shutdown failuter (in seconds)
+    down_delay = 120 # Time it takes before reporting a shutdown failure (in seconds)
   }
   initialization {
     datastore_id = var.vm_storage
+
+    # I only deploy Linux kernels 6 and 7 and Windows 11, so the options below are limited to those two
+    # This can be updated later if other operating systems are deployed.
+    type = var.vm_os_type == "win11" ? "configdrive2" : "nocloud"
+
     ip_config {
       ipv4 {
-        address  = "${var.network_subnet}.${var.vm_id}/${var.network_netmask}"
-        gateway  = var.network_gateway != null ? var.network_gateway : var.network_default_gateway
+        address  = "dhcp" # VMs need their IP address hardcoded on the network
       }
     }
+
     dynamic "user_account" {
       for_each = var.vm_setup_cloud_init ? [1] : []
       content {

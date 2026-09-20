@@ -143,7 +143,7 @@ ssh -i tmp/ssh_keys/pbs_id_ed25519 root@192.168.1.101
 | **Monitor** | Container | Proxmox Hardware Monitoring | 3000,9090,9221 | 102 | Onboot | - |
 | **Nginx** | Container | Proxy Server | - | 103 | Onboot | - |
 | **Cloudflare** | Container | Cloudflare Tunnel | - | 104 | Onboot | - |
-| **OpenVPN** | Virtual Machine | Windscribe VPN Gateway | - | 106 | 15 | 60 |
+| **Windscribe** | Virtual Machine | Windscribe VPN Gateway | - | 106 | 15 | 60 |
 | **Kali** | Virtual Machine | Kali Linux | - | 108 | 50 | - |
 | **GetHomepage** | Container | Services Monitor and Dashboards | 3000 | 109 | Onboot | - |
 | **Home Assistant** | Virtual Machine | Home Assistant Server | 8123 | 110 | 15 | - |

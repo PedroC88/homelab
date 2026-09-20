@@ -1,0 +1,185 @@
+# - name: Pause to wait for Cloud init
+#   hosts: pve1
+#   tasks:
+#     - name: Pause to wait for Cloud init
+#       ansible.builtin.pause:
+#         prompt: "In Proxmox, with the VM selected, select the xterm.js option under the 'Console' dropdown and wait for it to finish (no more logs coming in), then press Enter to continue after Cloud init"
+
+- name: Configure VM {{ vm_id }} - {{ vm_type }}
+  hosts: windscribe
+  tasks:
+    # - name: Updating repositories
+    #   become: true
+    #   ansible.builtin.apt:
+    #     update_cache: yes
+    #     upgrade: yes
+    #     cache_valid_time: 3600
+
+    # - name: Pause before starting the setup
+    #   ansible.builtin.pause:
+    #     prompt: "TAKE A SNAPSHOT OF THE VM BEFORE CONTINUING. Press Enter to continue with the Windscribe setup"
+
+    # - name: Downloading Windscribe CLI package
+    #   ansible.builtin.shell: |
+    #     curl -L "{{ windscribe_download_url }}" -o /tmp/windscribe.deb
+
+    # - name: Installing Windscribe CLI
+    #   become: true
+    #   ansible.builtin.apt:
+    #     deb: /tmp/windscribe.deb
+
+    # - name: Cleaning up Windscribe CLI package
+    #   become: true
+    #   ansible.builtin.file:
+    #     path: /tmp/windscribe.deb
+    #     state: absent
+
+    # - name: Displaying manual instructions
+    #   ansible.builtin.debug:
+    #     msg: |
+    #       Since your account has MFA enabled, you will need to login manually on the server
+    #       SSH into the server with an elevated account
+    #       Run windscribe-cli login and follow the prompts to complete the login process.
+    #   when: windscribe_mfa is defined and windscribe_mfa == true
+
+    # - name: Pausing for user action
+    #   ansible.builtin.pause:
+    #     prompt: "Press Enter to continue with the Windscribe setup"
+    #   when: windscribe_mfa is defined and windscribe_mfa == true
+
+    # - name: Logging in to Windscribe for initial setup
+    #   ansible.builtin.shell: |
+    #     windscribe-cli login "{{ windscribe_username }}" "{{ windscribe_password }}"
+    #   when: windscribe_mfa is not defined or windscribe_mfa == false
+
+    # - name: Configuring Windscribe
+    #   ansible.builtin.lineinfile:
+    #     path: "/home/{{ vm_root_user }}/.config/Windscribe/windscribe_cli.conf"
+    #     regexp: "{{ item.regex }}"
+    #     line: "{{ item.line }}"
+    #   become: true
+    #   loop:
+    #     - { regex: '^AllowLANTraffic=', line: 'AllowLANTraffic=true' }
+    #     - { regex: '^FirewallMode=', line: 'FirewallMode=Always On' }
+    #     - { regex: '^Autoconnect=', line: 'Autoconnect=true' }
+
+    # - name: Reloading Windscribe configuration
+    #   ansible.builtin.shell: |
+    #     windscribe-cli preferences reload
+
+    # - name: Connecting to preferred Windscribe server
+    #   ansible.builtin.shell: |
+    #     windscribe-cli connect "{{ windscribe_server_location }}"
+
+    - name: Getting Windscribe connection status
+      ansible.builtin.shell: |
+        windscribe-cli status
+      register: windscribe_status_result
+
+    - name: Displaying Windscribe connection status
+      ansible.builtin.debug:
+        var: windscribe_status_result.stdout
+
+    - name: Enabling IP forwarding
+      become: true
+      ansible.builtin.copy:
+        dest: /etc/sysctl.d/99-windscribe-gateway.conf
+        content: |
+          net.ipv4.ip_forward=1
+
+    - name: Creating Windscribe gateway nftables directory
+      become: true
+      ansible.builtin.file:
+        path: /etc/nftables.d
+        state: directory
+
+    - name: Creating new Windscribe IP table file
+      become: true
+      ansible.builtin.copy:
+        dest: /etc/nftables.d/windscribe-gateway.nft
+        content: |
+          table inet windscribe_gateway {
+            chain forward {
+              type filter hook forward priority filter; policy accept;
+
+              ct state established,related accept
+              ip saddr 192.168.4.0/24 ip daddr 192.168.4.0/22 accept
+              ip saddr 192.168.4.0/24 oifname "utun*" accept
+              ip saddr 192.168.4.0/24 drop
+            }
+
+            chain postrouting {
+              type nat hook postrouting priority srcnat; policy accept;
+
+              ip saddr 192.168.4.0/24 oifname "utun*" masquerade
+            }
+          }
+
+    - name: Adding Windscribe gateway rules to main nftables configuration
+      become: true
+      ansible.builtin.lineinfile:
+        path: /etc/nftables.conf
+        line: 'include "/etc/nftables.d/windscribe-gateway.nft"'
+
+    - name: Reloading Network Tables
+      become: true
+      ansible.builtin.shell: |
+        nft -f /etc/nftables.d/windscribe-gateway.nft
+
+    - name: Creating a service to reload Windscribe gateway nftables rules
+      become: true
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/windscribe-gateway-rules.service
+        content: |
+          [Unit]
+          Description=Reload VPN gateway nftables rules after Windscribe connects
+          After=network-online.target windscribe-helper.service
+          Wants=network-online.target
+
+          [Service]
+          Type=oneshot
+          ExecStart=/bin/sh -c 'for i in $(seq 1 60); do ip -br link | grep -q "^utun" && exec /usr/sbin/nft -f /etc/nftables.d/windscribe-gateway.nft; sleep 2; done; exit 1'
+
+          [Install]
+          WantedBy=multi-user.target
+          EOF
+          sudo systemctl daemon-reload
+          sudo systemctl enable --now windscribe-gateway-rules.service
+
+    - name: Enabling and starting Windscribe gateway nftables service
+      become: true
+      ansible.builtin.systemd:
+        name: windscribe-gateway-rules.service
+        enabled: true
+        state: started
+
+    - name: Mascarading outgoing traffic through Windscribe gateway
+      become: true
+      ansible.builtin.iptables:
+        table: nat
+        chain: POSTROUTING
+        source: "192.168.4.0/24"
+        out_interface: "utun+"
+        jump: MASQUERADE
+
+    - name: Pre-seed IPv4 autosave option for iptables-persistent
+      ansible.builtin.debconf:
+        name: iptables-persistent
+        question: iptables-persistent/autosave_v4
+        vtype: boolean
+        value: "true"
+
+    - name: Pre-seed IPv6 autosave option for iptables-persistent
+      ansible.builtin.debconf:
+        name: iptables-persistent
+        question: iptables-persistent/autosave_v6
+        vtype: boolean
+        value: "true"
+
+    - name: Install iptables-persistent non-interactively
+      ansible.builtin.apt:
+        name: iptables-persistent
+        state: present
+        update_cache: true
+      environment:
+        DEBIAN_FRONTEND: noninteractive
