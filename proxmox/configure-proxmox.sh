@@ -21,7 +21,7 @@ ifDeployProxmoxBackupServer=$(grep -E '^deployProxmoxBackupServer: yes' "$deploy
 ifEnableProxmoxHardwareMonitoring=$(grep -E '^enableProxmoxHardwareMonitoring: yes' "$deploymentSettings")
 ifDeployNginxProxy=$(grep -E '^deployNginxProxy: yes' "$deploymentSettings")
 ifDeployCloudflare=$(grep -E '^deployCloudflare: yes' "$deploymentSettings")
-ifDeployOpenVpnVM=$(grep -E '^deployOpenVpnVM: yes' "$deploymentSettings")
+ifDeployWindscribeVM=$(grep -E '^deployWindscribeVM: yes' "$deploymentSettings")
 ifDeployGetHomepageContainer=$(grep -E '^deployGetHomepageContainer: yes' "$deploymentSettings")
 ifDeployHassVM=$(grep -E '^deployHassVM: yes' "$deploymentSettings")
 ifConfigureMountPoints=$(grep -E '^configureMountPoints: yes' "$deploymentSettings")
@@ -227,11 +227,11 @@ elif [[ ! $ifSkipSilently ]]; then
     echo -e "${YELLOW}Skipping Cloudflare container deployment.${NC}"
 fi
 
-# Deploy the OpenVPN VM using Ansible
-if [[ ! -z $ifDeployOpenVpnVM ]]; then
-    deploy-vm "openVPN" || exit 1
+# Deploy the Windscribe VM using Ansible
+if [[ ! -z $ifDeployWindscribeVM ]]; then
+    deploy-vm "windscribe" true || exit 1
 elif [[ ! $ifSkipSilently ]]; then
-    echo -e "${YELLOW}Skipping OpenVPN Virtual Machine deployment.${NC}"
+    echo -e "${YELLOW}Skipping Windscribe Virtual Machine deployment.${NC}"
 fi
 
 # Deploy the GetHomepage container using Ansible

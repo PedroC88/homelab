@@ -39,7 +39,7 @@ network_gateway          = "{{ network_gateway }}"
 # VM Default Account
 vm_setup_cloud_init      = {{ vm_setup_cloud_init | lower }}
 vm_root_user             = "{{ vm_root_user }}"
-vm_root_password         = "{{ vm_root_password }}"
+vm_root_password         = {% if vm_root_password is defined and vm_root_password is not none and (vm_root_password | trim) %}"{{ vm_root_password }}"{% else %}null{% endif +%}
 vm_root_ssh_key_path     = "{{ ssh_keys_dir }}/{{ vm_type }}_id_ed25519.pub"
 
 {% endif %}

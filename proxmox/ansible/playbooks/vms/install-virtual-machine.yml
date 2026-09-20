@@ -112,6 +112,9 @@
         -auto-approve
       args:
         chdir: "{{ terraform_templates_vms_dir }}/{{ vm_type }}"
+      environment:
+        TF_LOG: "DEBUG"
+        TF_LOG_PATH: "{{ temp_dir }}/logs/{{ vm_type }}-debug.log"
       delegate_to: localhost
       register: terraform_result
 
