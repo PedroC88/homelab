@@ -1,0 +1,69 @@
+- name: Create Email Finder File Share in NAS
+  hosts: email_finder
+  vars:
+    ansible_user: root
+  tasks:
+    - name: Updating container packages
+      ansible.builtin.apt:
+        update_cache: yes
+        upgrade: yes
+        cache_valid_time: 3600
+
+    - name: Installing required dependencies
+      ansible.builtin.apt:
+        name:
+          - curl
+          - jq
+        state: present
+        update_cache: yes
+
+    - name: Installing Himalaya
+      ansible.builtin.shell: |
+        curl -sSL https://raw.githubusercontent.com/pimalaya/himalaya/master/install.sh | sh
+
+    - name: Determining Himalaya configuration directory from himalaya_config_path
+      set_fact:
+        himalaya_config_dir: "{{ himalaya_config_path | dirname }}"
+
+    - name: Creating Himalaya configuration directory
+      ansible.builtin.file:
+        path: "{{ himalaya_config_dir }}"
+        state: directory
+        group: "{{ container_default_user_group }}"
+        mode: '0770'
+
+    - name: Generating Himalaya configuration file
+      ansible.builtin.copy:
+        dest: "{{ himalaya_config_path }}"
+        content: |
+          {% for email_account in himalaya_email_accounts %}
+          {{ lookup(
+            'ansible.builtin.template',
+            './templates/email_finder-himalaya-' ~ email_account.provider ~ '-config.toml.j2',
+            template_vars={'email_account': email_account}
+          ) | trim }}
+          {% if not loop.last %}
+          {% endif %}
+
+          {% endfor %}
+        group: "{{ container_default_user_group }}"
+        mode: '0660'
+
+    - name: Determining Email Finder configuration directory from emailfinder_config_path
+      set_fact:
+        emailfinder_config_dir: "{{ emailfinder_config_path | dirname }}"
+
+    - name: Creating the Email Finder configuration directory
+      ansible.builtin.file:
+        path: "{{ emailfinder_config_dir }}"
+        state: directory
+        group: "{{ container_default_user_group }}"
+        mode: '0770'
+
+    - name: Creating the Email Finder configuration file
+      ansible.builtin.template:
+        src: "./templates/email_finder-config.json.j2"
+        dest: "{{ emailfinder_config_dir }}/config.json"
+        group: "{{ container_default_user_group }}"
+        mode: '0660'
+

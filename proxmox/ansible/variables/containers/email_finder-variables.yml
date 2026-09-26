@@ -1,0 +1,35 @@
+# Email Finder Container Configuration for Proxmox
+# This file contains the configuration for an Email Finder container in Proxmox.
+
+# LXC Container Details
+container_type: "lxc"
+container_id: 119
+container_name: "email_finder"
+container_hostname: "email-finder.local"
+container_description: "Email Finder container"
+container_memory: 2048
+container_swap: 0
+container_cores: 2
+container_unprivileged: true
+container_nesting: true
+container_onboot: true
+container_start: true
+container_storage: "local-zfs"
+container_storage_size: 8
+container_template: "debian-13-standard_13.6-1_amd64.tar.zst"
+container_mac_address: "BC:24:11:2B:95:15" # Specify MAC Address in format XX:XX:XX:XX:XX:XX (usefull for redeploying with the same MAC for DHCP reservations)
+
+# Container-Specific Configuration
+container_default_user: "{{ container_name }}"
+container_default_user_group: "{{ container_default_user }}"
+container_default_user_home_path: "/var/lib/{{ container_default_user }}"
+himalaya_config_path: "{{ container_default_user_home_path }}/.config/himalaya/config.toml"
+emailfinder_config_path: "{{ container_default_user_home_path }}/.config/email_finder/config.json"
+himalaya_email_accounts:
+  - provider: gmail
+    email: "pedrocesar88@gmail.com"
+    password: "pijo xnrm qrqj mkna" #TODO: Remove the password from this file
+    filter:
+    - from notificaciones@popularenlinea.com
+    - and
+    - subject \"Notificación de Consumo\"

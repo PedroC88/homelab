@@ -1,0 +1,12 @@
+{
+{% for email_account in himalaya_email_accounts %}
+  "{{ email_account.email }}": {
+    "provider": "{{ email_account.provider }}",
+    "filter": [
+{% for filter_item in email_account.filter %}
+      "{{ filter_item }}"{% if not loop.last %},{% endif +%}
+{% endfor %}
+    ]
+  }{% if not loop.last %},{% endif +%}
+{% endfor %}
+}

@@ -1,0 +1,9 @@
+[accounts.{{ email_account.provider }}]
+
+email = {{ email_account.email | to_json }}
+
+imap.server = "imaps://imap.gmail.com:993"
+imap.sasl.plain.authcid = {{ email_account.email | to_json }}
+imap.sasl.plain.passwd.raw = {{ email_account.password | to_json }}
+
+mailbox.alias.inbox = "INBOX"

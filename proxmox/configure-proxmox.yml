@@ -12,14 +12,15 @@ enableProxmoxHardwareMonitoring: no
 deployNginxProxy: no
 deployCloudflare: no
 deployWindscribeVM: no
+deployOpenRGBContainer: no
 deployGetHomepageContainer: no
 deployHassVM: no
 configureMountPoints: no
 deployPlexContainer: no
 deployTorrentsContainer: no
+deployEmailFinder: no
 deployEnteContainer: no
 deployEntePostInstallSetup: no
-deployOpenRGBContainer: no
 deployKaliVM: no
 deployNextCloudContainer: no
 deployMailcowVM: no
