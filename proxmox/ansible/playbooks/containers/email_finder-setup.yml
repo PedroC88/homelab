@@ -14,12 +14,75 @@
         name:
           - curl
           - jq
+          - unzip # temporarily needed for extracting Himalaya binaries
         state: present
         update_cache: yes
 
-    - name: Installing Himalaya
-      ansible.builtin.shell: |
-        curl -sSL https://raw.githubusercontent.com/pimalaya/himalaya/master/install.sh | sh
+    # - name: Setting system-wide locale environment
+    #   become: true
+    #   ansible.builtin.lineinfile:
+    #     path: /etc/environment
+    #     regexp: "^{{ item.name }}="
+    #     line: "{{ item.name }}={{ item.value }}"
+    #   loop:
+    #     - { name: LANG, value: "C.UTF-8" }
+    #     - { name: LC_ALL, value: "C.UTF-8" }
+
+    # - name: Installing Himalaya # THIS STEP IS DISABLED BECAUSE CHANGESET c64bda8 is needed for proper functionality and isn't included in the latest release 2.1
+    #   ansible.builtin.shell: |
+    #     curl -sSL https://raw.githubusercontent.com/pimalaya/himalaya/master/install.sh | sh
+
+    # - name: Downloading Himalaya binaries
+    #   become: true
+    #   ansible.builtin.shell: |
+    #     curl -L -o /tmp/himalaya.tar.gz "https://github.com/pimalaya/himalaya/actions/runs/36345070617/artifacts/10939444461"
+    #     chmod 0700 /tmp/himalaya.tar.gz
+
+    - name: Copying Himalaya binaries
+      become: true
+      ansible.builtin.copy:
+        src: "{{ temp_dir }}/himalaya-x86_64-linux.zip"
+        dest: "/tmp/himalaya.zip"
+        mode: '0775'
+        owner: "{{ container_default_user }}"
+        group: "{{ container_default_user_group }}"
+
+    - name: Extracting Himalaya binaries
+      become: true
+      ansible.builtin.unarchive:
+        src: "{{ temp_dir }}/himalaya-x86_64-linux.zip"
+        dest: "/usr/local/bin"
+        group: "{{ container_default_user_group }}"
+        mode: '0770'
+
+    # - name: Installing Himalaya binaries
+    #   become: true
+    #   ansible.builtin.copy:
+    #     src: "/tmp/himalaya/himalaya"
+    #     dest: "/usr/local/bin/himalaya"
+    #     mode: '0775'
+    #     owner: "{{ container_default_user }}"
+    #     group: "{{ container_default_user_group }}"
+
+    # - name: Setting permissions for the cloned Himalaya repository
+    #   ansible.builtin.file:
+    #     path: "{{ container_default_user_home_path }}/source_code"
+    #     state: directory
+    #     owner: "{{ container_default_user }}"
+    #     group: "{{ container_default_user_group }}"
+    #     mode: '0775'
+
+    # - name: Cloning Himalaya repository
+    #   ansible.builtin.shell:
+    #     cmd: |
+    #       git clone -b master https://github.com/pimalaya/himalaya
+    #     chdir: "{{ container_default_user_home_path }}/source_code"
+
+    # - name: Adding a permanent alias for himalaya to run "nix run" from {{ container_default_user_home_path }}/source_code
+    #   ansible.builtin.lineinfile:
+    #     path: "/etc/profile"
+    #     line: "alias himalaya='nix run {{ container_default_user_home_path }}/source_code'"
+    #     state: present
 
     - name: Determining Himalaya configuration directory from himalaya_config_path
       set_fact:
@@ -67,3 +130,16 @@
         group: "{{ container_default_user_group }}"
         mode: '0660'
 
+    - name: Copying email-finder-process.sh to the Email Finder configuration directory
+      ansible.builtin.copy:
+        src: "./support-files/email-finder-process.sh"
+        dest: "{{ emailfinder_config_dir }}/email-finder-process.sh"
+        group: "{{ container_default_user_group }}"
+        mode: '0770'
+
+    - name: Configuring a cron job to run email-finder-process.sh every 15 minutes
+      ansible.builtin.cron:
+        name: "Run email-finder-process.sh every 15 minutes"
+        minute: "*/15"
+        job: "{{ emailfinder_config_dir }}/email-finder-process.sh"
+        user: "{{ ansible_user }}"

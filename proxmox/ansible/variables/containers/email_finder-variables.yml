@@ -29,7 +29,4 @@ himalaya_email_accounts:
   - provider: gmail
     email: "pedrocesar88@gmail.com"
     password: "pijo xnrm qrqj mkna" #TODO: Remove the password from this file
-    filter:
-    - from notificaciones@popularenlinea.com
-    - and
-    - subject \"Notificación de Consumo\"
+    filter: from notificaciones@popularenlinea.com and subject \"Notificación de Consumo\"

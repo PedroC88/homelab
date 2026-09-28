@@ -67,11 +67,14 @@ for emailAccount in $emailAccounts; do
     provider=$(jq -r '.provider' <<< "$config")
     filter=$(jq -r '.filter' <<< "$config")
     echo "$provider filter: $filter"
-    emailFinder_dataFile="$emailFinder_dataDir/$provider.csv"
 
-    envelopes=$(eval "himalaya -a \"$provider\" envelope --json search $filter" | jq '.envelopes | map({id, date})')
+    envelopes=$(himalaya -a "$provider" envelope --json search "$filter" | jq '.envelopes | map({id, date})')
 
     # Filtering envelopes that are newer than the max processed date
+    emailFinder_dataFile="$emailFinder_dataDir/$provider.csv"
+    if [ ! -f "$emailFinder_dataFile" ]; then
+        touch "$emailFinder_dataFile"
+    fi
     maxProcessedDate=$(awk -F', ' '{print $2}' "$emailFinder_dataFile" | sort -r | head -n 1)
     envelopes=$(jq --arg maxDate "$maxProcessedDate" '[.[] | select(.date > $maxDate)]' <<< "$envelopes")
 
@@ -85,12 +88,11 @@ for emailAccount in $emailAccounts; do
         envelopeDate=$(jq -r '.date' <<< "$envelope")
         echo "===========   Processing envelope ID: $envelopeId   ==========="
         message=$(himalaya -a "$provider" messages read "$envelopeId")
-        echo "$message"
 
-        #TODO: Process message with AI
+        #TODO: Process message with AI instead of saving the emails
+        echo "$message" >> "$emailFinder_dataFile.messages"
 
         # Save the updated data back to the file
-        # echo "" > emailFinder_dataFile
         echo "$envelopeId, $envelopeDate" >> "$emailFinder_dataFile"
     done
 done
