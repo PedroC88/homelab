@@ -1,0 +1,165 @@
+- name: Setup AI Container Options
+  hosts: pve1
+  vars:
+    ansible_user: root
+  tasks:
+    - name: Determining N cores with the highest MAX clock speeds # cpu0 ... cpuN
+      ansible.builtin.shell: |
+        N={{ container_cores }}
+        for d in /sys/devices/system/cpu/cpu[0-9]*; do
+          if [ -f "$d/cpufreq/cpuinfo_max_freq" ]; then
+            core_idx=$(basename "$d" | sed 's/cpu//')
+            echo "$core_idx $(cat "$d/cpufreq/cpuinfo_max_freq")"
+          fi
+        done | sort -k2,2rn -k1,1n | head -n $N | awk '{print "cpu"$1}'
+      register: highest_clock_cores
+
+    - name: Displaying cores with the highest clock speeds
+      ansible.builtin.debug:
+        var: highest_clock_cores.stdout_lines
+
+    - name: Identifying first and last cores in format "0-N"
+      ansible.builtin.shell: |
+        first_core=$(echo "{{ highest_clock_cores.stdout_lines | join(' ') }}" | awk '{print $1}')
+        last_core=$(echo "{{ highest_clock_cores.stdout_lines | join(' ') }}" | awk '{print $NF}')
+        echo "$first_core-$last_core"
+      register: core_range
+
+    - name: Displaying the core range
+      ansible.builtin.debug:
+        msg: "{{ core_range.stdout | regex_replace('cpu', '') }}"
+
+    - name: Stopping the {{ container_name }} container
+      ansible.builtin.shell: |
+        if pct status {{ container_id }} | grep -q "status: running"; then
+          pct stop {{ container_id }}
+        fi
+
+    - name: Assigning the specific cores range to the {{ container_name }} container configuration
+      ansible.builtin.lineinfile:
+        path: "/etc/pve/lxc/{{ container_id }}.conf"
+        regexp: "^lxc.cgroup2.cpuset.cpus:.*$"
+        insertafter: "lxc.idmap: g 1000 {{ container_id }}01000 64536"
+        firstmatch: true
+        line: "lxc.cgroup2.cpuset.cpus: {{ core_range.stdout | regex_replace('cpu', '') }}"
+
+    - name: Restarting the AI container
+      ansible.builtin.shell: |
+        pct start {{ container_id }}
+
+- name: Setup AI Container Options
+  hosts: ai
+  vars:
+    ansible_user: root
+  tasks:
+    - name: Updating {{ container_name }} container
+      ansible.builtin.apt:
+        update_cache: yes
+        upgrade: yes
+        autoremove: yes
+        cache_valid_time: 3600
+
+    - name: Installing required packages
+      ansible.builtin.apt:
+        name:
+          - git
+          - cmake
+          - build-essential
+          - libssl-dev
+          - openssl
+        state: present
+        update_cache: yes
+
+    - name: Cloning llama.cpp repository
+      ansible.builtin.shell:
+        chdir: "{{ container_default_user_home_path }}"
+        cmd: |
+          git clone https://github.com/ggerganov/llama.cpp.git llama.cpp
+
+    - name: Changing ownership of the cloned llama.cpp directory
+      ansible.builtin.file:
+        path: "{{ container_default_user_home_path }}/llama.cpp"
+        state: directory
+        group: "{{ container_default_user_group }}"
+        mode: '0770'
+
+    - name: Building llama.cpp
+      ansible.builtin.shell:
+        chdir: "{{ container_default_user_home_path }}/llama.cpp"
+        cmd: |
+          cmake -B build -DCMAKE_BUILD_TYPE=Release -DLLAMA_OPENSSL=ON
+          cmake --build build --config Release -j$(nproc)
+
+    - name: Creating directory for llama.cpp API keys
+      ansible.builtin.file:
+        path: /etc/llama-server
+        state: directory
+        owner: root
+        group: "{{ container_default_user_group }}"
+        mode: '0750'
+
+    - name: Generating an API key for each llama.cpp model
+      become: true
+      ansible.builtin.shell:
+        cmd: "umask 077 && openssl rand -hex 32 > /etc/llama-server/{{ item.id }}.api-key"
+        creates: "/etc/llama-server/{{ item.id }}.api-key"
+      loop: "{{ llama_models }}"
+      no_log: true
+
+    - name: Restricting llama.cpp API key file access to the service user
+      ansible.builtin.file:
+        path: "/etc/llama-server/{{ item.id }}.api-key"
+        state: file
+        owner: "{{ container_default_user }}"
+        group: "{{ container_default_user_group }}"
+        mode: '0400'
+      loop: "{{ llama_models }}"
+
+    #TODO: Port {{ container_id }}05 is used temporarily while setting up an older container (it should be changed to 00)
+    - name: Creating model services for llama.cpp
+      ansible.builtin.copy:
+        dest: "/etc/systemd/system/{{ llama_service_name }}-{{ item.id }}.service"
+        content: |
+          [Unit]
+          Description=Llama.cpp OpenAI-Compatible API Server
+          After=network.target
+
+          [Service]
+          Type=simple
+          User={{ container_default_user }}
+          Group={{ container_default_user_group }}
+
+          # Set the working directory to where you cloned llama.cpp
+          WorkingDirectory={{ container_default_user_home_path }}/llama.cpp
+
+          # Execution command pointing to your build binary and model parameters
+          ExecStart={{ container_default_user_home_path }}/llama.cpp/build/bin/llama-server \
+            --hf-repo {{ item.huggingfaceModel }} \
+            --port {{ container_id }}0{{ (model_index | int) + 5 }} \
+            --threads {{ item.llama_threads }} \
+            --threads-batch {{ item.llama_threads }} \
+            --parallel {{ item.llama_parallel_slots }} \
+            --ctx-size {{ item.llama_context_size }} \
+            --api-key-file /etc/llama-server/{{ item.id }}.api-key \
+            --host {{ item.host }}
+
+          Restart=on-failure
+          RestartSec=5
+
+          [Install]
+          WantedBy=multi-user.target
+      loop: "{{ llama_models }}"
+      loop_control:
+        index_var: model_index
+
+    - name: Reloading systemd daemon
+      ansible.builtin.systemd:
+        daemon_reload: true
+
+    - name: Enabling and starting the llama.cpp service
+      ansible.builtin.systemd_service:
+        name: "{{ llama_service_name }}-{{ item.id }}"
+        state: started
+        enabled: true
+        daemon_reload: false
+      loop: "{{ llama_models }}"

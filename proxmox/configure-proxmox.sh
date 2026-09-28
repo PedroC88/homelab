@@ -28,7 +28,8 @@ ifDeployHassVM=$(grep -E '^deployHassVM: yes' "$deploymentSettings")
 ifConfigureMountPoints=$(grep -E '^configureMountPoints: yes' "$deploymentSettings")
 ifDeployPlexContainer=$(grep -E '^deployPlexContainer: yes' "$deploymentSettings")
 ifDeployTorrentsContainer=$(grep -E '^deployTorrentsContainer: yes' "$deploymentSettings")
-ifDeployEmailFinder=$(grep -E '^deployEmailFinder: yes' "$deploymentSettings")
+ifDeployEmailFinderContainer=$(grep -E '^deployEmailFinderContainer: yes' "$deploymentSettings")
+ifDeployAiContainer=$(grep -E '^deployAiContainer: yes' "$deploymentSettings")
 ifDeployEnteContainer=$(grep -E '^deployEnteContainer: yes' "$deploymentSettings")
 ifDeployEntePostInstallSetup=$(grep -E '^deployEntePostInstallSetup: yes' "$deploymentSettings")
 ifDeployKaliVM=$(grep -E '^deployKaliVM: yes' "$deploymentSettings")
@@ -322,10 +323,17 @@ elif [[ ! $ifSkipSilently ]]; then
 fi
 
 # Deploy the Email Finder container using Ansible
-if [[ ! -z $ifDeployEmailFinder ]]; then
+if [[ ! -z $ifDeployEmailFinderContainer ]]; then
     deploy-container "email_finder" || exit 1
 elif [[ ! $ifSkipSilently ]]; then
     echo -e "${YELLOW}Skipping Email Finder container deployment.${NC}"
+fi
+
+# Deploy the AI container using Ansible
+if [[ ! -z $ifDeployAiContainer ]]; then
+    deploy-container "ai" || exit 1
+elif [[ ! $ifSkipSilently ]]; then
+    echo -e "${YELLOW}Skipping AI container deployment.${NC}"
 fi
 
 # Deploy the Ente container using Ansible
