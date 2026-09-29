@@ -116,6 +116,16 @@
       set_fact:
         emailfinder_config_dir: "{{ emailfinder_config_path | dirname }}"
 
+    - name: Installing the llama.cpp API key for Email Finder
+      ansible.builtin.copy:
+        content: "{{ ai_api_key }}"
+        dest: "{{ emailfinder_config_dir }}/ai-agent-{{ item.card }}.api-key"
+        owner: "{{ container_default_user }}"
+        group: "{{ container_default_user_group }}"
+        mode: '0600'
+      loop: "{{ himalaya_email_accounts }}"
+      no_log: true
+
     - name: Creating the Email Finder configuration directory
       ansible.builtin.file:
         path: "{{ emailfinder_config_dir }}"
@@ -136,6 +146,15 @@
         dest: "{{ emailfinder_config_dir }}/email-finder-process.sh"
         group: "{{ container_default_user_group }}"
         mode: '0770'
+
+    - name: Copying Email Finder prompts to the configuration directory
+      ansible.builtin.copy:
+        src: "{{ item }}"
+        dest: "{{ emailfinder_config_dir }}/{{ item | basename }}"
+        group: "{{ container_default_user_group }}"
+        mode: '0640'
+      with_fileglob:
+        - "./support-files/email-finder-prompts-*.txt"
 
     - name: Configuring a cron job to run email-finder-process.sh every 15 minutes
       ansible.builtin.cron:

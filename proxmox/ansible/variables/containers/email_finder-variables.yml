@@ -9,7 +9,7 @@ container_hostname: "email-finder.local"
 container_description: "Email Finder container"
 container_memory: 2048
 container_swap: 0
-container_cores: 2
+container_cores: 12
 container_unprivileged: true
 container_nesting: true
 container_onboot: true
@@ -23,10 +23,15 @@ container_mac_address: "BC:24:11:2B:95:15" # Specify MAC Address in format XX:XX
 container_default_user: "{{ container_name }}"
 container_default_user_group: "{{ container_default_user }}"
 container_default_user_home_path: "/var/lib/{{ container_default_user }}"
-himalaya_config_path: "{{ container_default_user_home_path }}/.config/himalaya/config.toml"
 emailfinder_config_path: "{{ container_default_user_home_path }}/.config/email_finder/config.json"
+himalaya_config_path: "{{ container_default_user_home_path }}/.config/himalaya/config.toml"
 himalaya_email_accounts:
   - provider: gmail
     email: "pedrocesar88@gmail.com"
     password: "pijo xnrm qrqj mkna" #TODO: Remove the password from this file
     filter: from notificaciones@popularenlinea.com and subject \"Notificación de Consumo\"
+    card: jetblue
+    ai_model: "Qwen/Qwen3-8B-GGUF"
+    ai_api_key: c98ec83678a25f6753c692912916de439bb415de4279749c094e2c658ca35096
+    ai_agent_port: 11805
+ai_agent_ip: "{{ proxmox_network_subnet }}.118"
