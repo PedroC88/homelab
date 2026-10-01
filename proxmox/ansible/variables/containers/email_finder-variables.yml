@@ -24,13 +24,34 @@ container_default_user: "{{ container_name }}"
 container_default_user_group: "{{ container_default_user }}"
 container_default_user_home_path: "/var/lib/{{ container_default_user }}"
 emailfinder_config_path: "{{ container_default_user_home_path }}/.config/email_finder/config.json"
+himalaya_install_url: https://raw.githubusercontent.com/pimalaya/himalaya/master/install.sh
+himalaya_ortie_install_url: https://raw.githubusercontent.com/pimalaya/ortie/master/install.sh
 himalaya_config_path: "{{ container_default_user_home_path }}/.config/himalaya/config.toml"
 himalaya_email_accounts:
   - provider: gmail
     email: "pedrocesar88@gmail.com"
-    password: "pijo xnrm qrqj mkna" #TODO: Remove the password from this file
     filter: from notificaciones@popularenlinea.com and subject \"Notificación de Consumo\"
+    maillbox: "INBOX"
     card: jetblue
+    ai_model: "Qwen/Qwen3-8B-GGUF"
+    ai_api_key: c98ec83678a25f6753c692912916de439bb415de4279749c094e2c658ca35096
+    ai_agent_port: 11805
+
+  - provider: gmail
+    email: "pedrocesar88@gmail.com"
+    filter: from notificaciones@qik.do and (subject \"Usaste tu tarjeta de crédito Qik Pro\" or subject \"Se reversó una transacción en tu tarjeta de crédito Qik Pro\")
+    maillbox: "INBOX"
+    card: qik
+    ai_model: "Qwen/Qwen3-8B-GGUF"
+    ai_api_key: c98ec83678a25f6753c692912916de439bb415de4279749c094e2c658ca35096
+    ai_agent_port: 11805
+
+  # Outlook searches must be ascii only
+  - provider: outlook
+    email: "pedroc.sanchez@outlook.com"
+    filter: from servicio@promerica.com.do and (subject \"Aviso de Transacci\" and not subject ATM and not subject Recibida)
+    maillbox: "Inbox/Transacciones"
+    card: promerica
     ai_model: "Qwen/Qwen3-8B-GGUF"
     ai_api_key: c98ec83678a25f6753c692912916de439bb415de4279749c094e2c658ca35096
     ai_agent_port: 11805

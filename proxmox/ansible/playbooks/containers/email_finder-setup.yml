@@ -3,6 +3,7 @@
   vars:
     ansible_user: root
   tasks:
+    # Update container and install required packages
     - name: Updating container packages
       ansible.builtin.apt:
         update_cache: yes
@@ -14,6 +15,9 @@
         name:
           - curl
           - jq
+          - html2text
+          - gnupg
+          - pass
           - unzip # temporarily needed for extracting Himalaya binaries
         state: present
         update_cache: yes
@@ -30,13 +34,12 @@
 
     # - name: Installing Himalaya # THIS STEP IS DISABLED BECAUSE CHANGESET c64bda8 is needed for proper functionality and isn't included in the latest release 2.1
     #   ansible.builtin.shell: |
-    #     curl -sSL https://raw.githubusercontent.com/pimalaya/himalaya/master/install.sh | sh
+    #     curl -sSL {{ himalaya_install_url }} | sh
 
-    # - name: Downloading Himalaya binaries
-    #   become: true
-    #   ansible.builtin.shell: |
-    #     curl -L -o /tmp/himalaya.tar.gz "https://github.com/pimalaya/himalaya/actions/runs/36345070617/artifacts/10939444461"
-    #     chmod 0700 /tmp/himalaya.tar.gz
+    # Install Ortie and Himalaya
+    - name: Installing Ortie
+      ansible.builtin.shell: |
+        curl -sSL {{ himalaya_ortie_install_url }} | sh
 
     - name: Copying Himalaya binaries
       become: true
@@ -55,35 +58,6 @@
         group: "{{ container_default_user_group }}"
         mode: '0770'
 
-    # - name: Installing Himalaya binaries
-    #   become: true
-    #   ansible.builtin.copy:
-    #     src: "/tmp/himalaya/himalaya"
-    #     dest: "/usr/local/bin/himalaya"
-    #     mode: '0775'
-    #     owner: "{{ container_default_user }}"
-    #     group: "{{ container_default_user_group }}"
-
-    # - name: Setting permissions for the cloned Himalaya repository
-    #   ansible.builtin.file:
-    #     path: "{{ container_default_user_home_path }}/source_code"
-    #     state: directory
-    #     owner: "{{ container_default_user }}"
-    #     group: "{{ container_default_user_group }}"
-    #     mode: '0775'
-
-    # - name: Cloning Himalaya repository
-    #   ansible.builtin.shell:
-    #     cmd: |
-    #       git clone -b master https://github.com/pimalaya/himalaya
-    #     chdir: "{{ container_default_user_home_path }}/source_code"
-
-    # - name: Adding a permanent alias for himalaya to run "nix run" from {{ container_default_user_home_path }}/source_code
-    #   ansible.builtin.lineinfile:
-    #     path: "/etc/profile"
-    #     line: "alias himalaya='nix run {{ container_default_user_home_path }}/source_code'"
-    #     state: present
-
     - name: Determining Himalaya configuration directory from himalaya_config_path
       set_fact:
         himalaya_config_dir: "{{ himalaya_config_path | dirname }}"
@@ -95,6 +69,89 @@
         group: "{{ container_default_user_group }}"
         mode: '0770'
 
+    # Configure PASS (Password Store) for root
+    - name: Checking if pass store is already initialized
+      ansible.builtin.stat:
+        path: "~/.password-store"
+      register: pass_store_dir
+
+    - name: Checking if a GPG key already exists for this email
+      ansible.builtin.shell: |
+        set -o pipefail
+        gpg --list-secret-keys $(whoami)
+      register: gpg_key_check
+      failed_when: false
+      changed_when: false
+      when: pass_store_dir.stat.exists == false
+
+    - name: Generating passwordless GPG key using the container default user string
+      ansible.builtin.shell: |
+        gpg --batch --passphrase '' --quick-gen-key "$(whoami)" default default
+      when: pass_store_dir.stat.exists == false and gpg_key_check.rc != 0
+      changed_when: true
+
+    - name: Extracting the GPG Long Key ID
+      ansible.builtin.shell: |
+        set -o pipefail
+        gpg --list-secret-keys --with-colons "$(whoami)" | awk -F: '/^sec:/ {print $5}'
+      register: gpg_key_id
+      changed_when: false
+      when: pass_store_dir.stat.exists == false
+
+    - name: Initializing 'pass' with the new GPG key
+      ansible.builtin.command: "pass init '{{ gpg_key_id.stdout }}'"
+      when: pass_store_dir.stat.exists == false and gpg_key_id.stdout != ""
+
+      # Configure PASS (Password Store) for the container default user
+    - name: Checking if pass store is already initialized
+      become_user: "{{ container_default_user }}"
+      ansible.builtin.stat:
+        path: "~/.password-store"
+      register: pass_store_dir
+
+    - name: Checking if a GPG key already exists for this email
+      become_user: "{{ container_default_user }}"
+      ansible.builtin.shell: |
+        set -o pipefail
+        gpg --list-secret-keys $(whoami)
+      register: gpg_key_check
+      failed_when: false
+      changed_when: false
+      when: pass_store_dir.stat.exists == false
+
+    - name: Generating passwordless GPG key using the container default user string
+      become_user: "{{ container_default_user }}"
+      ansible.builtin.shell: |
+        gpg --batch --passphrase '' --quick-gen-key "$(whoami)" default default
+      when: pass_store_dir.stat.exists == false and gpg_key_check.rc != 0
+      changed_when: true
+
+    - name: Extracting the GPG Long Key ID
+      become_user: "{{ container_default_user }}"
+      ansible.builtin.shell: |
+        set -o pipefail
+        gpg --list-secret-keys --with-colons "$(whoami)" | awk -F: '/^sec:/ {print $5}'
+      register: gpg_key_id
+      changed_when: false
+      when: pass_store_dir.stat.exists == false
+
+    - name: Initializing 'pass' with the new GPG key
+      become_user: "{{ container_default_user }}"
+      ansible.builtin.command: "pass init '{{ gpg_key_id.stdout }}'"
+      when: pass_store_dir.stat.exists == false and gpg_key_id.stdout != ""
+
+    # Pause and wait for the user to configure Ortie
+    - name: Pausing for the user to configure Ortie
+      ansible.builtin.debug:
+        msg:
+          - "Remote into the server and run 'ortie configure' for each account and follow the configuration steps"
+          - "Then for each account, run 'ortie auth get --account <provider>'. Provider being gmail or outlook, for example."
+
+    - name: Pausing for the user to press enter when ready
+      ansible.builtin.pause:
+        prompt: "Press enter when ready"
+
+    # Configure Himalaya
     - name: Generating Himalaya configuration file
       ansible.builtin.copy:
         dest: "{{ himalaya_config_path }}"
@@ -112,26 +169,10 @@
         group: "{{ container_default_user_group }}"
         mode: '0660'
 
+    # Configure Email Finder
     - name: Determining Email Finder configuration directory from emailfinder_config_path
       set_fact:
         emailfinder_config_dir: "{{ emailfinder_config_path | dirname }}"
-
-    - name: Installing the llama.cpp API key for Email Finder
-      ansible.builtin.copy:
-        content: "{{ ai_api_key }}"
-        dest: "{{ emailfinder_config_dir }}/ai-agent-{{ item.card }}.api-key"
-        owner: "{{ container_default_user }}"
-        group: "{{ container_default_user_group }}"
-        mode: '0600'
-      loop: "{{ himalaya_email_accounts }}"
-      no_log: true
-
-    - name: Creating the Email Finder configuration directory
-      ansible.builtin.file:
-        path: "{{ emailfinder_config_dir }}"
-        state: directory
-        group: "{{ container_default_user_group }}"
-        mode: '0770'
 
     - name: Creating the Email Finder configuration file
       ansible.builtin.template:
@@ -155,6 +196,25 @@
         mode: '0640'
       with_fileglob:
         - "./support-files/email-finder-prompts-*.txt"
+      loop_control:
+        label: "{{ emailfinder_config_dir }}/{{ item | basename }}"
+
+    - name: Installing the llama.cpp API key for Email Finder
+      ansible.builtin.copy:
+        content: "{{ ai_api_key }}"
+        dest: "{{ emailfinder_config_dir }}/ai-agent-{{ item.card }}.api-key"
+        owner: "{{ container_default_user }}"
+        group: "{{ container_default_user_group }}"
+        mode: '0600'
+      loop: "{{ himalaya_email_accounts }}"
+      no_log: true
+
+    - name: Creating the Email Finder configuration directory
+      ansible.builtin.file:
+        path: "{{ emailfinder_config_dir }}"
+        state: directory
+        group: "{{ container_default_user_group }}"
+        mode: '0770'
 
     - name: Configuring a cron job to run email-finder-process.sh every 15 minutes
       ansible.builtin.cron:

@@ -1,15 +1,16 @@
 {
   "ai_agent_ip": {{ ai_agent_ip | to_json }},
   "accounts": {
-    {% for email_account in himalaya_email_accounts %}
-    {{ email_account.email | to_json }}: {
+{% for email_account in himalaya_email_accounts %}
+    {{ email_account.card | to_json }} : {
       "provider": {{ email_account.provider | to_json }},
       "filter": "{{ email_account.filter }}",
-      "card": {{ email_account.card | to_json }},
+      "email": {{ email_account.email | to_json }},
       "ai_model": {{ email_account.ai_model | to_json }},
       "ai_api_key": {{ email_account.ai_api_key | to_json }},
       "ai_agent_port": {{ email_account.ai_agent_port | int }}
-    }{% if not loop.last %},{% endif %}
-    {% endfor +%}
+    }{% if not loop.last %},
+{% endif %}
+{% endfor +%}
   }
 }

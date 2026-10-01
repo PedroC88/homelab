@@ -2,8 +2,7 @@
 
 email = {{ email_account.email | to_json }}
 
-imap.server = "imaps://imap.gmail.com:993"
-imap.sasl.plain.authcid = {{ email_account.email | to_json }}
-imap.sasl.plain.passwd.raw = {{ email_account.password | to_json }}
+gmail.auth.token.command = ["ortie", "token", "show", "-a", "gmail"]
+gmail.user-id = "me"
 
-mailbox.alias.inbox = "INBOX"
+mailbox.alias.inbox = {{ email_account.maillbox | to_json }}
