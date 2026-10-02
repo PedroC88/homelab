@@ -9,9 +9,11 @@ emailFinder_configDir="$HOME/.config/email_finder"
 emailFinder_configFile="$emailFinder_configDir/config.json"
 emailFinder_aiApiKeyFile="$emailFinder_configDir/ai-agent.api-key"
 
+firefly_api_token='eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9.eyJhdWQiOiIwMWEwNWYxOS05NTE4LTcyMGYtYjlkOS1jYzA5MWI4ZDBiYWIiLCJqdGkiOiI4ZGZiNDlmOGQ5YmMzYTI4MGM2NDY0NDc3ZmM2YjYxNmJmMDIyM2EyOGNiMTYyZWQ3M2VlYjY0OWVjNjA1YTY0MWI2OTZlNWM2OTY0YWEzYiIsImlhdCI6MTc5MDY0NzE5MC43MTk4MzgsIm5iZiI6MTc5MDY0NzE5MC43MTk4NCwiZXhwIjoxODIyMTgzMTkwLjY3ODU3NCwic3ViIjoiMSIsInNjb3BlcyI6W119.JTteszBcdWMDNwHA5S2Ms7Rt0a6niAZNsVCFL6DtgkWz9nTyqn2y_iAheMMMN6cOhyNpajhEHbWlpykNeeKWzdCHwaLtrYyZaYEVI0FXxn_f4FLgXCteOAWtD6lOSJuQQESQGTpC8wOID56CMF6hH2JTU7RupGM34ruCCe2VNjKDRSfFaRIDun-r-zPIYKRTxFpzNrHF6ElPbz5YNvLC1cksFO-a-R_wbjyAIMTrNJloNzUhkmH67WvSarmV67QAOA7xq5c5Lo2IQRT325qVSXnrUzUyMcEbi91Q8m2gqCCHmF7NjI-TAGqqY76UAywHkS5zs-1UolV0ILZyu5kp9UC9vvGqKLX_1n5G4tS_lClNeJZP8sXsweuwIU4tj-bfNd7YdBCECIQBVrpFriOp8fj6tcoxsdrZlMKcwbX9ZjDla7cX3YmBeVQ9E2EFaRgx97JyxiXiyexI82U3IAdRfJ49Jmz-CigHQydRJOjOUmMkmZKAe_yIxWN2UlpGlqbijj3G_KINwwL0PEjVhEVHpljU3UxceKZAjd2ttGtAGVeDQoxfylouy4NRQzCCb5rYkacqpfL2S9c0qYUGLwZvuzWMMm9hKW9mGzwL7YDglGMdhWmxOQhg300-hmAGIJYqE9VAV8QBRDM3rVrmvoyP2NS6gIT9yTjvwlaKj2DMjFY'
+
 refresh_tokens() {
     grep -oP '(?<=^\[accounts\.).*(?=\])' ~/.config/ortie/config.toml | while read -r account; do
-        echo "Refreshing token for account: $account"
+        echo "  - $account"
         ortie --account "$account" token show --auto-refresh > /dev/null
     done
 }
@@ -69,10 +71,14 @@ process_email_filter() {
     local prompt_file=$4
     local transaction_type=$5
     local email_finder_min_date=$6
+    local ai_api_key=$7
     local system_prompt envelopes emailFinder_dataFile processedEnvelopeIds
     local envelope envelopeId envelopeDate raw_message message authHeader request response jsonResponse
+    local response_with_status http_status
     local fireFlyRequest fireflyResponse currency
     local request_action
+    local message_read_status
+    local -a message_read_command
 
     if ! system_prompt=$(cat "$prompt_file"); then
         echo "  - Failed to read $transaction_type prompt file"
@@ -113,20 +119,34 @@ process_email_filter() {
         fi
 
         echo "- Processing envelope ID: $envelopeId"
-        if ! raw_message=$(himalaya -a "$provider" messages read "$envelopeId"); then
-            echo "  - Failed to retrieve message for envelope ID: $envelopeId"
+        message_read_command=(himalaya -a "$provider" message read "$envelopeId")
+        if [ "${debug_mode:-false}" = true ]; then
+            message_read_command+=(--log-level debug)
+        fi
+        raw_message=$(timeout --foreground 120s "${message_read_command[@]}")
+        message_read_status=$?
+        if [ "$message_read_status" -ne 0 ]; then
+            if [ "$message_read_status" -eq 124 ]; then
+                echo "  - Timed out retrieving message for envelope ID: $envelopeId"
+            else
+                echo "  - Failed to retrieve message for envelope ID: $envelopeId (exit code $message_read_status)"
+            fi
             continue
         fi
         if echo "$raw_message" | grep -q 'Content-Type: text/plain'; then
             message=$(echo "$raw_message" | col -b)
         else
-            message=$(html2text -from_encoding UTF-8 | col -b <<< "$raw_message")
+            message=$(html2text -from_encoding UTF-8 <<< "$raw_message" | col -b)
         fi
         # echo -e "  - Message content:\n--\n$message\n--\n"
 
         # Extracting transaction from message response with AI agent and jq
+        if [ "$transaction_type" = "expenses" ]; then
+            request_action="expense"
+        else
+            request_action="payment"
+        fi
         echo "  - Extracting $request_action from message response with AI agent"
-        authHeader="Authorization: ******"
         request=$(jq -n \
             --arg model "$ai_model" \
             --arg system "$system_prompt" \
@@ -139,20 +159,20 @@ process_email_filter() {
                 ],
                 stream: false
             }') || { echo "  - Failed to construct AI agent request"; continue; }
-
-        if [ "$transaction_type" = "expenses" ]; then
-            request_action="expense"
-        else
-            request_action="payment"
-        fi
         # echo "url: http://$ai_agent_ip:$ai_agent_port/v1/chat/completions"
         # echo "authHeader: $authHeader"
         # echo "request: $request"
-        response=$(curl -sS "http://$ai_agent_ip:$ai_agent_port/v1/chat/completions" \
-                        -H "$authHeader" \
+        response_with_status=$(curl -sS --write-out $'\n%{http_code}' "http://$ai_agent_ip:$ai_agent_port/v1/chat/completions" \
+                        -H "Authorization: Bearer $ai_api_key" \
                         -H "Content-Type: application/json" \
                         -X POST \
                         -d "$request") || { echo "  - Failed to get response from AI agent"; continue; }
+        http_status=${response_with_status##*$'\n'}
+        response=${response_with_status%$'\n'*}
+        if [[ ! "$http_status" =~ ^2[0-9]{2}$ ]]; then
+            echo "  - Failed to get response from AI agent"
+            continue
+        fi
         # echo "response: $response"
         jsonResponse=$(jq -r '.choices[0].message.content' <<< "$response") || { echo "  - Failed to parse JSON response from AI agent"; continue; }
         # echo "jsonResponse: $jsonResponse"
@@ -167,12 +187,18 @@ process_email_filter() {
         fi
 
         # echo "fireFlyRequest: $fireFlyRequest"
-        fireflyResponse=$(curl -sSk 'https://192.168.4.117:11700/api/v1/transactions/' \
+        response_with_status=$(curl -sSk --write-out $'\n%{http_code}' 'https://192.168.4.117:11700/api/v1/transactions/' \
             -H 'Accept: application/json' \
             -H 'Content-Type: application/json' \
-            -H 'Authorization: ******' \
+            -H "Authorization: Bearer $firefly_api_token" \
             -X POST \
             -d "$fireFlyRequest") || { echo "  - Failed to post expense to Firefly III"; continue; }
+        http_status=${response_with_status##*$'\n'}
+        fireflyResponse=${response_with_status%$'\n'*}
+        if [[ ! "$http_status" =~ ^2[0-9]{2}$ ]]; then
+            echo "  - Failed to post expense to Firefly III"
+            continue
+        fi
         # echo "fireflyResponse: $fireflyResponse"
 
         # Save the updated data back to the file

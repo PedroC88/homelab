@@ -34,6 +34,7 @@ export PATH="/usr/local/bin:$PATH"
 source "$(dirname "${BASH_SOURCE[0]}")/email-finder-process-helpers.sh"
 
 # Refreshing Ortie tokens for all accounts
+echo "Refreshing Ortie tokens for all accounts..."
 refresh_tokens
 
 # Creating configuration and data directories
@@ -68,7 +69,8 @@ fi
 emailfinder_config=$(cat "$emailFinder_configFile" | jq)
 ai_agent_ip=$(jq -r '.ai_agent_ip' <<< "$emailfinder_config")
 
-# Iterating through the cards
+# Processing cards
+echo ""
 emailFinderCards=$(jq -r '.accounts | keys[]' <<< "$emailfinder_config")
 #card='jetblue'
 for card in $emailFinderCards; do
@@ -94,16 +96,16 @@ for card in $emailFinderCards; do
     echo -e ""
     echo "> $provider expenses filter: $expenses_filter"
     echo "> $provider payments filter: $payments_filter"
-    echo "> Minimum email date: $email_finder_min_date"
-    echo -e "--\n"
+    echo "> messages AFTER: $email_finder_min_date"
+    echo -e "\n"
 
     # Processing expenses based on expenses_filter
     if [ -n "$expenses_filter" ]; then
-        process_email_filter "$card" "$provider" "$expenses_filter" "$expenses_prompt_file" expenses "$email_finder_min_date"
+        process_email_filter "$card" "$provider" "$expenses_filter" "$expenses_prompt_file" expenses "$email_finder_min_date" "$ai_api_key"
     fi
 
     # Processing Payments based on payments_filter
     if [ -n "$payments_filter" ]; then
-        process_email_filter "$card" "$provider" "$payments_filter" "$payments_prompt_file" payments "$email_finder_min_date"
+        process_email_filter "$card" "$provider" "$payments_filter" "$payments_prompt_file" payments "$email_finder_min_date" "$ai_api_key"
     fi
 done

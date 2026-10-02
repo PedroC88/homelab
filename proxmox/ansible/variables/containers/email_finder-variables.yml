@@ -30,8 +30,9 @@ himalaya_config_path: "{{ container_default_user_home_path }}/.config/himalaya/c
 himalaya_email_accounts:
   - provider: gmail
     email: "pedrocesar88@gmail.com"
-    filter: from notificaciones@popularenlinea.com and subject \"Notificación de Consumo\"
-    maillbox: "INBOX"
+    expenses_filter: from notificaciones@popularenlinea.com and subject \"Notificación de Consumo\"
+    payments_filter: ''
+    mailbox: "INBOX"
     card: jetblue
     ai_model: "Qwen/Qwen3-8B-GGUF"
     ai_api_key: c98ec83678a25f6753c692912916de439bb415de4279749c094e2c658ca35096
@@ -39,8 +40,9 @@ himalaya_email_accounts:
 
   - provider: gmail
     email: "pedrocesar88@gmail.com"
-    filter: from notificaciones@qik.do and (subject \"Usaste tu tarjeta de crédito Qik Pro\" or subject \"Se reversó una transacción en tu tarjeta de crédito Qik Pro\")
-    maillbox: "INBOX"
+    expenses_filter: from notificaciones@qik.do and (subject \"Usaste tu tarjeta de crédito Qik Pro\" or subject \"Se reversó una transacción en tu tarjeta de crédito Qik Pro\")
+    payments_filter: ''
+    mailbox: "INBOX"
     card: qik
     ai_model: "Qwen/Qwen3-8B-GGUF"
     ai_api_key: c98ec83678a25f6753c692912916de439bb415de4279749c094e2c658ca35096
@@ -49,8 +51,9 @@ himalaya_email_accounts:
   # Outlook searches must be ascii only
   - provider: outlook
     email: "pedroc.sanchez@outlook.com"
-    filter: from servicio@promerica.com.do and (subject \"Aviso de Transacci\" and not subject ATM and not subject Recibida)
-    maillbox: "Inbox/Transacciones"
+    expenses_filter: from servicio@promerica.com.do and (subject \"Aviso de Transacci\" and not subject ATM and not subject Recibida)
+    payments_filter: from servicio@promerica.com.do and (subject \"Aviso de Transacci\" and subject Recibida)
+    mailbox: "Inbox/Transacciones"
     card: promerica
     ai_model: "Qwen/Qwen3-8B-GGUF"
     ai_api_key: c98ec83678a25f6753c692912916de439bb415de4279749c094e2c658ca35096
