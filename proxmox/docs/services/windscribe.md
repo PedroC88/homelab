@@ -18,6 +18,8 @@ Services must set their gateway to the IP of this container to route their traff
 - `ansible/variables/vms/windscribe-variables.yml`
 - `ansible/playbooks/vms/windscribe-setup.yml`
 
+The setup enables Windscribe's system helper and user service at boot. It also enables systemd lingering for the configured Windscribe account so its user service starts without an interactive login and remains running after the account logs out. Both services are configured to restart if their processes exit.
+
 ### Firewall
 - Enable a dedicated control variable in `playbooks/proxmox/deploy-firewall.yml` if you add Windscribe-specific firewall rules
   ```yml

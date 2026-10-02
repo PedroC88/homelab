@@ -1,75 +1,125 @@
-# - name: Pause to wait for Cloud init
-#   hosts: pve1
-#   tasks:
-#     - name: Pause to wait for Cloud init
-#       ansible.builtin.pause:
-#         prompt: "In Proxmox, with the VM selected, select the xterm.js option under the 'Console' dropdown and wait for it to finish (no more logs coming in), then press Enter to continue after Cloud init"
+- name: Pause to wait for Cloud init
+  hosts: pve1
+  tasks:
+    - name: Pause to wait for Cloud init
+      ansible.builtin.pause:
+        prompt: "In Proxmox, with the VM selected, select the xterm.js option under the 'Console' dropdown and wait for it to finish (no more logs coming in), then press Enter to continue after Cloud init"
 
 - name: Configure VM {{ vm_id }} - {{ vm_type }}
   hosts: windscribe
   tasks:
-    # - name: Updating repositories
-    #   become: true
-    #   ansible.builtin.apt:
-    #     update_cache: yes
-    #     upgrade: yes
-    #     cache_valid_time: 3600
+    - name: Updating repositories
+      become: true
+      ansible.builtin.apt:
+        update_cache: yes
+        upgrade: yes
+        cache_valid_time: 3600
 
-    # - name: Pause before starting the setup
-    #   ansible.builtin.pause:
-    #     prompt: "TAKE A SNAPSHOT OF THE VM BEFORE CONTINUING. Press Enter to continue with the Windscribe setup"
+    - name: Pause before starting the setup
+      ansible.builtin.pause:
+        prompt: "TAKE A SNAPSHOT OF THE VM BEFORE CONTINUING. Press Enter to continue with the Windscribe setup"
 
-    # - name: Downloading Windscribe CLI package
-    #   ansible.builtin.shell: |
-    #     curl -L "{{ windscribe_download_url }}" -o /tmp/windscribe.deb
+    - name: Getting Windscribe account user details
+      become: true
+      ansible.builtin.getent:
+        database: passwd
+        key: "{{ vm_root_user }}"
 
-    # - name: Installing Windscribe CLI
-    #   become: true
-    #   ansible.builtin.apt:
-    #     deb: /tmp/windscribe.deb
+    - name: Downloading Windscribe CLI package
+      ansible.builtin.shell: |
+        curl -L "{{ windscribe_download_url }}" -o /tmp/windscribe.deb
 
-    # - name: Cleaning up Windscribe CLI package
-    #   become: true
-    #   ansible.builtin.file:
-    #     path: /tmp/windscribe.deb
-    #     state: absent
+    - name: Installing Windscribe CLI
+      become: true
+      ansible.builtin.apt:
+        deb: /tmp/windscribe.deb
 
-    # - name: Displaying manual instructions
-    #   ansible.builtin.debug:
-    #     msg: |
-    #       Since your account has MFA enabled, you will need to login manually on the server
-    #       SSH into the server with an elevated account
-    #       Run windscribe-cli login and follow the prompts to complete the login process.
-    #   when: windscribe_mfa is defined and windscribe_mfa == true
+    - name: Configuring Windscribe system helper restart policy
+      become: true
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/windscribe-helper.service.d/override.conf
+        content: |
+          [Service]
+          Restart=always
+          RestartSec=5s
 
-    # - name: Pausing for user action
-    #   ansible.builtin.pause:
-    #     prompt: "Press Enter to continue with the Windscribe setup"
-    #   when: windscribe_mfa is defined and windscribe_mfa == true
+    - name: Enabling and starting Windscribe system helper
+      become: true
+      ansible.builtin.systemd:
+        name: windscribe-helper.service
+        daemon_reload: true
+        enabled: true
+        state: started
 
-    # - name: Logging in to Windscribe for initial setup
-    #   ansible.builtin.shell: |
-    #     windscribe-cli login "{{ windscribe_username }}" "{{ windscribe_password }}"
-    #   when: windscribe_mfa is not defined or windscribe_mfa == false
+    - name: Cleaning up Windscribe CLI package
+      become: true
+      ansible.builtin.file:
+        path: /tmp/windscribe.deb
+        state: absent
 
-    # - name: Configuring Windscribe
-    #   ansible.builtin.lineinfile:
-    #     path: "/home/{{ vm_root_user }}/.config/Windscribe/windscribe_cli.conf"
-    #     regexp: "{{ item.regex }}"
-    #     line: "{{ item.line }}"
-    #   become: true
-    #   loop:
-    #     - { regex: '^AllowLANTraffic=', line: 'AllowLANTraffic=true' }
-    #     - { regex: '^FirewallMode=', line: 'FirewallMode=Always On' }
-    #     - { regex: '^Autoconnect=', line: 'Autoconnect=true' }
+    - name: Displaying manual instructions
+      ansible.builtin.debug:
+        msg: |
+          Since your account has MFA enabled, you will need to login manually on the server
+          SSH into the server with an elevated account
+          Run windscribe-cli login and follow the prompts to complete the login process.
+      when: windscribe_mfa is defined and windscribe_mfa == true
 
-    # - name: Reloading Windscribe configuration
-    #   ansible.builtin.shell: |
-    #     windscribe-cli preferences reload
+    - name: Pausing for user action
+      ansible.builtin.pause:
+        prompt: "Press Enter to continue with the Windscribe setup"
+      when: windscribe_mfa is defined and windscribe_mfa == true
 
-    # - name: Connecting to preferred Windscribe server
-    #   ansible.builtin.shell: |
-    #     windscribe-cli connect "{{ windscribe_server_location }}"
+    - name: Logging in to Windscribe for initial setup
+      ansible.builtin.shell: |
+        windscribe-cli login "{{ windscribe_username }}" "{{ windscribe_password }}"
+      when: windscribe_mfa is not defined or windscribe_mfa == false
+
+    - name: Configuring Windscribe
+      ansible.builtin.lineinfile:
+        path: "/home/{{ vm_root_user }}/.config/Windscribe/windscribe_cli.conf"
+        regexp: "{{ item.regex }}"
+        line: "{{ item.line }}"
+      become: true
+      loop:
+        - { regex: '^AllowLANTraffic=', line: 'AllowLANTraffic=true' }
+        - { regex: '^FirewallMode=', line: 'FirewallMode=Always On' }
+        - { regex: '^Autoconnect=', line: 'Autoconnect=true' }
+
+    - name: Reloading Windscribe configuration
+      ansible.builtin.shell: |
+        windscribe-cli preferences reload
+
+    - name: Configuring Windscribe user service restart policy
+      become: true
+      ansible.builtin.copy:
+        dest: "/home/{{ vm_root_user }}/.config/systemd/user/windscribe.service.d/override.conf"
+        content: |
+          [Service]
+          Restart=always
+          RestartSec=5s
+
+    - name: Enabling Windscribe account lingering
+      become: true
+      ansible.builtin.command:
+        cmd: "loginctl enable-linger {{ vm_root_user }}"
+        creates: "/var/lib/systemd/linger/{{ vm_root_user }}"
+
+    - name: Enabling and starting Windscribe user service
+      become: true
+      become_user: "{{ vm_root_user }}"
+      ansible.builtin.systemd:
+        name: windscribe.service
+        scope: user
+        daemon_reload: true
+        enabled: true
+        state: started
+      environment:
+        XDG_RUNTIME_DIR: "/run/user/{{ ansible_facts.getent_passwd[vm_root_user][1] }}"
+
+    - name: Connecting to preferred Windscribe server
+      ansible.builtin.shell: |
+        windscribe-cli connect "{{ windscribe_server_location }}"
 
     - name: Getting Windscribe connection status
       ansible.builtin.shell: |
