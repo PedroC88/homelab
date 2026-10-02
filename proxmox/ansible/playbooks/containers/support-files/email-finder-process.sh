@@ -1,9 +1,40 @@
 #!/bin/bash
 
+# Parse command-line arguments
+# Usage: ./email-finder-process.sh [--debug|-d] [min_date]
+# Example: ./email-finder-process.sh --debug 2024-06-01
+debug_mode=false
+min_date_arg=
+for arg in "$@"; do
+    case "$arg" in
+        --debug|-d)
+            debug_mode=true
+            ;;
+        *)
+            if [ -z "$min_date_arg" ]; then
+                min_date_arg=$arg
+            fi
+            ;;
+    esac
+done
+if [ "$debug_mode" = true ]; then
+    set -x
+fi
+
+if [[ $min_date_arg =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] \
+    && parsed_min_date=$(date -d "$min_date_arg" +%F 2>/dev/null) \
+    && [ "$parsed_min_date" = "$min_date_arg" ]; then
+    email_finder_min_date=$(date -d "$parsed_min_date - 1 day" +%F)
+else
+    email_finder_min_date=$(date -d yesterday +%F)
+fi
+
 umask 077
 export PATH="/usr/local/bin:$PATH"
-# set -x
 source "$(dirname "${BASH_SOURCE[0]}")/email-finder-process-helpers.sh"
+
+# Refreshing Ortie tokens for all accounts
+refresh_tokens
 
 # Creating configuration and data directories
 mkdir -p "$himalaya_configDir" -m 0770
@@ -60,16 +91,19 @@ for card in $emailFinderCards; do
     expenses_prompt_file="$emailFinder_configDir/email-finder-prompts-expenses-$card.txt"
     payments_prompt_file="$emailFinder_configDir/email-finder-prompts-payments-$card.txt"
 
+    echo -e ""
     echo "> $provider expenses filter: $expenses_filter"
     echo "> $provider payments filter: $payments_filter"
+    echo "> Minimum email date: $email_finder_min_date"
+    echo -e "--\n"
 
     # Processing expenses based on expenses_filter
     if [ -n "$expenses_filter" ]; then
-        process_email_filter "$card" "$provider" "$expenses_filter" "$expenses_prompt_file" expenses
+        process_email_filter "$card" "$provider" "$expenses_filter" "$expenses_prompt_file" expenses "$email_finder_min_date"
     fi
 
     # Processing Payments based on payments_filter
     if [ -n "$payments_filter" ]; then
-        process_email_filter "$card" "$provider" "$payments_filter" "$payments_prompt_file" payments
+        process_email_filter "$card" "$provider" "$payments_filter" "$payments_prompt_file" payments "$email_finder_min_date"
     fi
 done

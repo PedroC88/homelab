@@ -1,12 +1,20 @@
 # Defining variables
+export PATH="/usr/local/bin:$PATH"
+
 himalaya_configDir="$HOME/.config/himalaya"
 himalaya_configFile="$himalaya_configDir/config.toml"
-email_finder_min_date=${EMAIL_FINDER_MIN_DATE:-"2026-07-15"}
 
 emailFinder_dataDir="$HOME/.local/share/email_finder"
 emailFinder_configDir="$HOME/.config/email_finder"
 emailFinder_configFile="$emailFinder_configDir/config.json"
 emailFinder_aiApiKeyFile="$emailFinder_configDir/ai-agent.api-key"
+
+refresh_tokens() {
+    grep -oP '(?<=^\[accounts\.).*(?=\])' ~/.config/ortie/config.toml | while read -r account; do
+        echo "Refreshing token for account: $account"
+        ortie --account "$account" token show --auto-refresh > /dev/null
+    done
+}
 
 create_withdrawal_transaction_request() {
     local jsonResponse=$1
@@ -60,7 +68,8 @@ process_email_filter() {
     local filter=$3
     local prompt_file=$4
     local transaction_type=$5
-    local system_prompt envelopes emailFinder_dataFile maxProcessedDate
+    local email_finder_min_date=$6
+    local system_prompt envelopes emailFinder_dataFile processedEnvelopeIds
     local envelope envelopeId envelopeDate raw_message message authHeader request response jsonResponse
     local fireFlyRequest fireflyResponse currency
     local request_action
@@ -71,23 +80,19 @@ process_email_filter() {
     fi
 
     # Retrieving emails from the provider based on the filter
-    if ! envelopes=$(himalaya -a "$provider" envelope --json search "$filter" | jq '.envelopes | map({id, date})'); then
+    if ! envelopes=$(himalaya -a "$provider" envelope --json search "($filter) and after \"$email_finder_min_date\"" | jq '.envelopes | map({id, date})'); then
         echo "    - Failed to retrieve envelopes"
         return 1
     fi
 
-    # Filtering envelopes that are newer than the max processed date
+    # Identifying already processed envelopes for the date range
     emailFinder_dataFile="$emailFinder_dataDir/$card-$transaction_type.csv"
     if [ ! -f "$emailFinder_dataFile" ] && ! touch "$emailFinder_dataFile"; then
         echo "    - Failed to create data file"
         return 1
     fi
-    if ! maxProcessedDate=$(awk -F', ' '{print $2}' "$emailFinder_dataFile" | sort -r | head -n 1); then
-        echo "    - Failed to determine max processed date"
-        return 1
-    fi
-    if ! envelopes=$(jq --arg maxDate "$maxProcessedDate" '[.[] | select(.date > $maxDate)]' <<< "$envelopes"); then
-        echo "    - Failed to filter envelopes by max processed date"
+    if ! processedEnvelopeIds=$(awk -F', ' -v minDate="$email_finder_min_date" '$2 > minDate {print $1}' "$emailFinder_dataFile"); then
+        echo "    - Failed to read processed envelope IDs"
         return 1
     fi
 
@@ -100,12 +105,14 @@ process_email_filter() {
     for envelope in $(jq -c '.[]' <<< "$envelopes"); do
         envelopeId=$(jq -r '.id' <<< "$envelope")
         envelopeDate=$(jq -r '.date' <<< "$envelope")
-        if [ "$envelopeDate" \< "$email_finder_min_date" ]; then
-            echo "- Skipping envelope ID: $envelopeId as it is older than the minimum date"
+
+        # Filtering out envelopes that have already been processed
+        if grep -Fxq "$envelopeId" <<< "$processedEnvelopeIds"; then
+            echo "- Skipping envelope ID: $envelopeId as it has already been processed"
             continue
         fi
-        echo "- Processing envelope ID: $envelopeId"
 
+        echo "- Processing envelope ID: $envelopeId"
         if ! raw_message=$(himalaya -a "$provider" messages read "$envelopeId"); then
             echo "  - Failed to retrieve message for envelope ID: $envelopeId"
             continue
@@ -117,6 +124,8 @@ process_email_filter() {
         fi
         # echo -e "  - Message content:\n--\n$message\n--\n"
 
+        # Extracting transaction from message response with AI agent and jq
+        echo "  - Extracting $request_action from message response with AI agent"
         authHeader="Authorization: ******"
         request=$(jq -n \
             --arg model "$ai_model" \
@@ -131,14 +140,11 @@ process_email_filter() {
                 stream: false
             }') || { echo "  - Failed to construct AI agent request"; continue; }
 
-        # Extracting expense from message response with AI agent and jq
-        # Extracting payment from message response with AI agent and jq
         if [ "$transaction_type" = "expenses" ]; then
             request_action="expense"
         else
             request_action="payment"
         fi
-        echo "  - Extracting $request_action from message response with AI agent"
         # echo "url: http://$ai_agent_ip:$ai_agent_port/v1/chat/completions"
         # echo "authHeader: $authHeader"
         # echo "request: $request"
