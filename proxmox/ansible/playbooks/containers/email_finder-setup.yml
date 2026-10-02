@@ -154,8 +154,16 @@
     - name: Pausing for the user to configure Ortie
       ansible.builtin.debug:
         msg:
-          - "Remote into the server and run 'ortie configure' for each account and follow the configuration steps"
-          - "Then for each account, run 'ortie auth get --account <provider>'. Provider being gmail or outlook, for example."
+          - "Remote into the server and su into {{ container_default_user }} to run 'ortie configure' for each account and follow the configuration steps"
+          - "Ensure to use su - {{ container_default_user }}, dash included, to load the user's environment"
+          - "Run nano {{ container_default_user_home_path }}/.config/ortie/config.toml"
+          - "Remove the default property from any account that has it"
+          - "If you configured a gmail account: "
+          - "  Add the following two lines after auto-refresh = true (without the leading > nor the \ with the quotes)"
+          - "  > extras.access_type = \"offline\"  # Google: required for a refresh token"
+          - "  > extras.prompt = \"consent\"       # Google: force the consent screen"
+          - "Save and exit the file"
+          - "Then for each account, run 'ortie auth get --account <provider>' (provider being gmail or outlook, for example) and follow the instructions"
 
     - name: Pausing for the user to press enter when ready
       ansible.builtin.pause:
@@ -180,12 +188,8 @@
         group: "{{ container_default_user_group }}"
         mode: '0660'
 
-    # Configure Email Finder
-    - name: Determining Email Finder configuration directory from emailfinder_config_path
-      set_fact:
-        emailfinder_config_dir: "{{ emailfinder_config_path | dirname }}"
-
-    - name: Adding /usr/local/bin to the Email Finder user's login PATH
+    # Add himalaya and ortie to the default user's PATH
+    - name: Adding /usr/local/bin to the {{ container_default_user }} login PATH
       ansible.builtin.lineinfile:
         path: "{{ container_default_user_home_path }}/.profile"
         line: 'export PATH="/usr/local/bin:$PATH"'
@@ -193,6 +197,19 @@
         create: true
         owner: "{{ container_default_user }}"
         group: "{{ container_default_user_group }}"
+
+    # Configure Email Finder
+    - name: Determining Email Finder configuration directory from emailfinder_config_path
+      set_fact:
+        emailfinder_config_dir: "{{ emailfinder_config_path | dirname }}"
+
+    - name: Creating the Email Finder configuration directory
+      ansible.builtin.file:
+        path: "{{ emailfinder_config_dir }}"
+        state: directory
+        owner: "{{ container_default_user }}"
+        group: "{{ container_default_user_group }}"
+        mode: '0770'
 
     - name: Creating the Email Finder configuration file
       ansible.builtin.template:
