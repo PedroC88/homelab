@@ -238,9 +238,72 @@
       loop_control:
         label: "{{ emailfinder_config_dir }}/{{ item | basename }}"
 
-    # - name: Configuring a cron job to run email-finder-process.sh every 15 minutes
-    #   ansible.builtin.cron:
-    #     name: "Run email-finder-process.sh every 15 minutes"
-    #     minute: "*/15"
-    #     job: "{{ emailfinder_config_dir }}/email-finder-process.sh"
-    #     user: "{{ container_default_user }}"
+    - name: Getting the uid of {{ container_default_user }}
+      ansible.builtin.command: "id -u {{ container_default_user }}"
+      register: container_uid
+      changed_when: false
+
+    # Run email-finder-process.sh through a lingering systemd user service
+    - name: Enabling linger for {{ container_default_user }}
+      ansible.builtin.command:
+        cmd: "loginctl enable-linger {{ container_default_user }}"
+        creates: "/var/lib/systemd/linger/{{ container_default_user }}"
+
+    - name: Creating the systemd user unit directories
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        owner: "{{ container_default_user }}"
+        group: "{{ container_default_user_group }}"
+        mode: '0755'
+      loop:
+        - "{{ container_default_user_home_path }}/.config"
+        - "{{ container_default_user_home_path }}/.config/systemd"
+        - "{{ container_default_user_home_path }}/.config/systemd/user"
+        - "{{ container_default_user_home_path }}/.config/systemd/user/default.target.wants"
+
+    # Restart=always with RestartSec reruns the script 30 minutes after each run ends
+    - name: Creating the email-finder-process systemd user service
+      ansible.builtin.copy:
+        dest: "{{ container_default_user_home_path }}/.config/systemd/user/email-finder-process.service"
+        owner: "{{ container_default_user }}"
+        group: "{{ container_default_user_group }}"
+        mode: '0644'
+        content: |
+          [Unit]
+          Description=Run email-finder-process.sh every 30 minutes
+
+          [Service]
+          Type=simple
+          ExecStart={{ emailfinder_config_dir }}/email-finder-process.sh
+          Restart=always
+          RestartSec=30min
+
+          [Install]
+          WantedBy=default.target
+
+    # Enabled via symlink since no user session bus is available while provisioning
+    - name: Enabling the email-finder-process service for {{ container_default_user }}
+      ansible.builtin.file:
+        src: "../email-finder-process.service"
+        dest: "{{ container_default_user_home_path }}/.config/systemd/user/default.target.wants/email-finder-process.service"
+        state: link
+        owner: "{{ container_default_user }}"
+        group: "{{ container_default_user_group }}"
+
+    - name: Getting the uid of {{ container_default_user }}
+      ansible.builtin.command: "id -u {{ container_default_user }}"
+      register: container_uid
+      changed_when: false
+
+    - name: Starting the email-finder-process service
+      ansible.builtin.systemd:
+        name: email-finder-process.service
+        scope: user
+        state: started
+        daemon_reload: true
+      become: true
+      become_user: "{{ container_default_user }}"
+      environment:
+        XDG_RUNTIME_DIR: "/run/user/{{ container_uid.stdout }}"
+      failed_when: false
