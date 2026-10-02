@@ -6,4 +6,4 @@ imap.server = "imaps://outlook.office365.com:993"
 imap.sasl.xoauth2.token.command = ["ortie", "token", "show", "-a", "outlook"]
 imap.sasl.xoauth2.username = {{ email_account.email | to_json }}
 
-mailbox.alias.inbox = {{ email_account.maillbox | to_json }}
+mailbox.alias.inbox = {{ email_account.mailbox | to_json }}

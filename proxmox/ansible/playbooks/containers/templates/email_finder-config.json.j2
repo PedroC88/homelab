@@ -4,8 +4,9 @@
 {% for email_account in himalaya_email_accounts %}
     {{ email_account.card | to_json }} : {
       "provider": {{ email_account.provider | to_json }},
-      "filter": "{{ email_account.filter }}",
       "email": {{ email_account.email | to_json }},
+      "expenses_filter": "{{ email_account.expenses_filter }}",
+      "payments_filter": "{{ email_account.payments_filter }}",
       "ai_model": {{ email_account.ai_model | to_json }},
       "ai_api_key": {{ email_account.ai_api_key | to_json }},
       "ai_agent_port": {{ email_account.ai_agent_port | int }}
