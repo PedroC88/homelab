@@ -26,7 +26,9 @@ if [[ $min_date_arg =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] \
     && [ "$parsed_min_date" = "$min_date_arg" ]; then
     email_finder_min_date=$(date -d "$parsed_min_date - 1 day" +%F)
 else
-    email_finder_min_date=$(date -d yesterday +%F)
+    # For automatic processing we go back two days instead of one, to give some buffer for late-arriving emails,
+    # and to allow retries the next day if the the ones coming in EoD fail
+    email_finder_min_date=$(date -d "2 days ago" +%F)
 fi
 
 umask 077
