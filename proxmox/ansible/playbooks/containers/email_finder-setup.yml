@@ -70,12 +70,12 @@
         mode: '0770'
 
     # Configure PASS (Password Store) for root
-    - name: Checking if pass store is already initialized
+    - name: Checking if pass store is already initialized for root
       ansible.builtin.stat:
         path: "~/.password-store"
       register: pass_store_dir
 
-    - name: Checking if a GPG key already exists for this email
+    - name: Checking if a GPG key already exists for this email for root
       ansible.builtin.shell: |
         set -o pipefail
         gpg --list-secret-keys $(whoami)
@@ -84,13 +84,13 @@
       changed_when: false
       when: pass_store_dir.stat.exists == false
 
-    - name: Generating passwordless GPG key using the container default user string
+    - name: Generating passwordless GPG key using the container default user string for root
       ansible.builtin.shell: |
         gpg --batch --passphrase '' --quick-gen-key "$(whoami)" default default
       when: pass_store_dir.stat.exists == false and gpg_key_check.rc != 0
       changed_when: true
 
-    - name: Extracting the GPG Long Key ID
+    - name: Extracting the GPG Long Key ID for root
       ansible.builtin.shell: |
         set -o pipefail
         gpg --list-secret-keys --with-colons "$(whoami)" | awk -F: '/^sec:/ {print $5}'
@@ -98,18 +98,22 @@
       changed_when: false
       when: pass_store_dir.stat.exists == false
 
-    - name: Initializing 'pass' with the new GPG key
+    - name: Initializing 'pass' with the new GPG key for root
       ansible.builtin.command: "pass init '{{ gpg_key_id.stdout }}'"
       when: pass_store_dir.stat.exists == false and gpg_key_id.stdout != ""
 
-      # Configure PASS (Password Store) for the container default user
-    - name: Checking if pass store is already initialized
+    # Configure PASS (Password Store) for the container default user
+    - name: Checking if pass store is already initialized for {{ container_default_user }}
+      become: true
+      become_method: su
       become_user: "{{ container_default_user }}"
       ansible.builtin.stat:
-        path: "~/.password-store"
+        path: "{{ container_default_user_home_path }}/.password-store"
       register: pass_store_dir
 
-    - name: Checking if a GPG key already exists for this email
+    - name: Checking if a GPG key already exists for this email for {{ container_default_user }}
+      become: true
+      become_method: su
       become_user: "{{ container_default_user }}"
       ansible.builtin.shell: |
         set -o pipefail
@@ -119,14 +123,18 @@
       changed_when: false
       when: pass_store_dir.stat.exists == false
 
-    - name: Generating passwordless GPG key using the container default user string
+    - name: Generating passwordless GPG key using the container default user string for {{ container_default_user }}
+      become: true
+      become_method: su
       become_user: "{{ container_default_user }}"
       ansible.builtin.shell: |
         gpg --batch --passphrase '' --quick-gen-key "$(whoami)" default default
       when: pass_store_dir.stat.exists == false and gpg_key_check.rc != 0
       changed_when: true
 
-    - name: Extracting the GPG Long Key ID
+    - name: Extracting the GPG Long Key ID for {{ container_default_user }}
+      become: true
+      become_method: su
       become_user: "{{ container_default_user }}"
       ansible.builtin.shell: |
         set -o pipefail
@@ -135,7 +143,9 @@
       changed_when: false
       when: pass_store_dir.stat.exists == false
 
-    - name: Initializing 'pass' with the new GPG key
+    - name: Initializing 'pass' with the new GPG key for {{ container_default_user }}
+      become: true
+      become_method: su
       become_user: "{{ container_default_user }}"
       ansible.builtin.command: "pass init '{{ gpg_key_id.stdout }}'"
       when: pass_store_dir.stat.exists == false and gpg_key_id.stdout != ""
