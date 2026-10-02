@@ -166,10 +166,11 @@
       ansible.builtin.copy:
         dest: "{{ himalaya_config_path }}"
         content: |
-          {% for email_account in himalaya_email_accounts %}
+          {% for provider in himalaya_email_accounts | map(attribute='provider') | unique %}
+          {% set email_account = himalaya_email_accounts | selectattr('provider', 'equalto', provider) | first %}
           {{ lookup(
             'ansible.builtin.template',
-            './templates/email_finder-himalaya-' ~ email_account.provider ~ '-config.toml.j2',
+            './templates/email_finder-himalaya-' ~ provider ~ '-config.toml.j2',
             template_vars={'email_account': email_account}
           ) | trim }}
           {% if not loop.last %}
