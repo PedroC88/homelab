@@ -1,0 +1,75 @@
+# Email Finder
+
+## 🎯 Overview
+
+Email Finder is a containerized pipeline that reads card-notification emails (expenses and payments) from Gmail and Outlook and sends them to an AI agent (container `.118`) to extract the transaction data, and then post them in FireFly III (container `.117`). It uses [Himalaya](https://github.com/pimalaya/himalaya) to read mail and [Ortie](https://github.com/pimalaya/ortie) for OAuth tokens.
+
+## 🚀 Deployment
+
+### Service
+
+- Set deployEmailFinderContainer in `configure-proxmox.yml`
+   ``` yml
+   deployEmailFinderContainer: yes
+   ```
+
+- `ansible/variables/containers/email_finder-variables.yml`
+- `ansible/playbooks/containers/email_finder-setup.yml`
+
+### Firewall
+- Enable deploy_email_finder_firewall in `playbooks/proxmox/deploy-firewall.yml`
+  ```yml
+  deploy_email_finder_firewall: true
+  ```
+- `ansible/playbooks/proxmox/firewalls/119_email_finder.yml` (no inbound rules)
+
+## ⚙️ Configuration
+
+Accounts are defined in `himalaya_email_accounts` (`email_finder-variables.yml`). Each entry is one **card**: provider, email, expenses/payments filters, mailbox, AI model and agent port.
+
+- Outlook searches must be ASCII only.
+- Several cards can share the same email account (e.g. two Gmail cards on one address).
+
+### ⚠️ Caveat: one email account per provider
+
+Himalaya and Ortie are configured **per provider**, and the playbook uses only the first account found for each provider. Two *different* emails on the same provider (e.g. two Gmail addresses) are **not supported**.
+
+## 🔐 Manual setup
+
+The playbook pauses so you can authorize the accounts:
+
+1. `su - email_finder` (the dash is required to load the environment).
+2. Run `ortie configure` for each account.
+3. Edit `~/.config/ortie/config.toml`: remove `default` from any account that has it. For Gmail, add after `auto-refresh = true`:
+   ```toml
+   extras.access_type = "offline"
+   extras.prompt = "consent"
+   ```
+4. Run `ortie auth get --account <gmail|outlook>` and follow the instructions.
+5. Press enter in the playbook to continue.
+
+## ⏱️ Scheduling
+
+`email-finder-process.sh` runs as a lingering systemd **user** service of `email_finder`, so it starts at boot without a login. It restarts itself 30 minutes after each run ends (`Restart=always`, `RestartSec=30min`).
+
+### 30-minute trigger vs 2-day lookback
+
+The script runs every 30 minutes, but by default it searches emails since **2 days ago**. These are different things:
+
+- The **30 minutes** is how quickly new emails get picked up.
+- The **2 days** is a safety buffer: if an email fails to process (AI agent down, late-arriving mail, token issue), it is retried on every following run until it falls out of the window.
+
+Re-processing the same emails is expected. To process from a specific date, run the script manually:
+
+```bash
+~/.config/email_finder/email-finder-process.sh [--debug|-d] [YYYY-MM-DD]
+```
+
+### Operations
+
+Run as `email_finder` (`su - email_finder`):
+
+```bash
+systemctl --user status email-finder-process.service
+journalctl --user -u email-finder-process.service -n 50
+```

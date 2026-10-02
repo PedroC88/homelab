@@ -1,0 +1,8 @@
+[accounts.{{ email_account.provider }}]
+
+email = {{ email_account.email | to_json }}
+
+gmail.auth.token.command = ["ortie", "token", "show", "-a", "gmail"]
+gmail.user-id = "me"
+
+mailbox.alias.inbox = {{ email_account.mailbox | to_json }}

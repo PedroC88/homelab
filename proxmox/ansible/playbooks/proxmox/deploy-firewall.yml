@@ -13,8 +13,9 @@
     deploy_services_monitor_firewall: false
     deploy_home_assistant_firewall: false
     deploy_media_servers_firewall: false
-    deploy_torrents_firewall: false
     deploy_openrgb_firewall: false
+    deploy_torrents_firewall: false
+    deploy_email_finder_firewall: false
     deploy_websites_firewall: false
     deploy_charter_nextcloud_firewall: false
     deploy_paperless_ngx_firewall: false

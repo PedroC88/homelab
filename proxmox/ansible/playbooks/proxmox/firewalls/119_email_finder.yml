@@ -1,0 +1,7 @@
+- name: Running container firewall template for 119
+  ansible.builtin.include_tasks: template.yml
+  when: deploy_email_finder_firewall
+  vars:
+    container_id: "119"
+    firewall_ipset_name: ipset_services_email_finder
+    firewall_rules: []
