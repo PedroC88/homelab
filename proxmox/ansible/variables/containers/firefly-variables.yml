@@ -346,3 +346,166 @@ firefly_subscriptions:
     repeat_freq: monthly
     skip: 0
     active: 1
+
+# Rule groups and rules are created if missing and updated in place if they already exist (matched by title).
+# Triggers/actions are replaced with the ones listed here when a rule is updated.
+firefly_rule_groups:
+  - title: Subscriptions
+    order: 2
+    active: true
+  - title: Categories
+    order: 3
+    active: true
+
+firefly_rules:
+  - title: "Apple iCloud"
+    rule_group: "Subscriptions"
+    description: "This rule is based on transaction \"APPLE.COM/BILL\". It will match transactions that are exactly the same."
+    order: 5
+    active: true
+    strict: true
+    stop_processing: false
+    trigger: store-journal
+    triggers:
+      - { type: transaction_type, value: "Withdrawal" }
+      - { type: currency_is, value: "United States Dollar (USD)" }
+      - { type: amount_more, value: "2.9" }
+      - { type: description_is, value: "APPLE.COM/BILL" }
+      - { type: amount_less, value: "4" }
+    actions:
+      - { type: link_to_bill, value: "Apple" }
+
+  - title: "Spotify"
+    rule_group: "Subscriptions"
+    description: "This rule is based on transaction \"PAYPAL *SPOTIFY*P45E01\". It will match transactions that are exactly the same."
+    order: 1
+    active: true
+    strict: true
+    stop_processing: false
+    trigger: store-journal
+    triggers:
+      - { type: transaction_type, value: "Withdrawal" }
+      - { type: currency_is, value: "United States Dollar (USD)" }
+      - { type: description_contains, value: "SPOTIFY" }
+    actions:
+      - { type: link_to_bill, value: "Spotify" }
+
+  - title: "HBO MAX"
+    rule_group: "Subscriptions"
+    description: "This rule is based on transaction \"HELP.HBOMAX.COM\". It will match transactions that are exactly the same."
+    order: 2
+    active: true
+    strict: true
+    stop_processing: false
+    trigger: store-journal
+    triggers:
+      - { type: transaction_type, value: "Withdrawal" }
+      - { type: currency_is, value: "Dominican Peso (DOP)" }
+      - { type: description_contains, value: "HBOMAX" }
+    actions:
+      - { type: link_to_bill, value: "HBO" }
+
+  - title: "Amazon Prime"
+    rule_group: "Subscriptions"
+    description: "This rule is based on transaction \"AMAZON PRIME\". It will match transactions that are exactly the same."
+    order: 4
+    active: true
+    strict: true
+    stop_processing: false
+    trigger: store-journal
+    triggers:
+      - { type: transaction_type, value: "Withdrawal" }
+      - { type: currency_is, value: "United States Dollar (USD)" }
+      - { type: amount_more, value: "15" }
+      - { type: description_is, value: "AMAZON PRIME" }
+      - { type: amount_less, value: "18" }
+    actions:
+      - { type: link_to_bill, value: "Amazon Prime" }
+
+  - title: "Github Copilot"
+    rule_group: "Subscriptions"
+    description: "This rule is based on transaction \"PAYPAL *GITHUB INC\". It will match transactions that are exactly the same."
+    order: 3
+    active: true
+    strict: true
+    stop_processing: false
+    trigger: store-journal
+    triggers:
+      - { type: transaction_type, value: "Withdrawal" }
+      - { type: currency_is, value: "United States Dollar (USD)" }
+      - { type: description_is, value: "PAYPAL *GITHUB INC" }
+    actions:
+      - { type: link_to_bill, value: "Github Copilot" }
+
+  - title: "WESTGATE RESORTS"
+    rule_group: "Subscriptions"
+    description: "This rule is based on transaction \"WESTGATE RESORTS 2026\". It will match transactions that are exactly the same."
+    order: 6
+    active: true
+    strict: true
+    stop_processing: false
+    trigger: store-journal
+    triggers:
+      - { type: transaction_type, value: "Withdrawal" }
+      - { type: currency_is, value: "United States Dollar (USD)" }
+      - { type: description_is, value: "WESTGATE RESORTS 2026" }
+    actions:
+      - { type: link_to_bill, value: "Westgate Resorts" }
+
+  - title: "Xbox Game Pass"
+    rule_group: "Subscriptions"
+    description: "This rule is based on transaction \"Microsoft*Xbox Game Pa\". It will match transactions that are exactly the same."
+    order: 7
+    active: true
+    strict: true
+    stop_processing: false
+    trigger: store-journal
+    triggers:
+      - { type: transaction_type, value: "Withdrawal" }
+      - { type: currency_is, value: "United States Dollar (USD)" }
+      - { type: amount_is, value: "14.99" }
+      - { type: description_contains, value: "Xbox Game" }
+    actions:
+      - { type: link_to_bill, value: "Xbox Game Pass" }
+
+  - title: "Seguros Universal"
+    rule_group: "Subscriptions"
+    description: "This rule is based on transaction \"SEGUROS UNIV CAUTOMA\". It will match transactions that are exactly the same."
+    order: 8
+    active: true
+    strict: true
+    stop_processing: false
+    trigger: store-journal
+    triggers:
+      - { type: transaction_type, value: "Withdrawal" }
+      - { type: currency_is, value: "Dominican Peso (DOP)" }
+      - { type: description_is, value: "SEGUROS UNIV CAUTOMA" }
+    actions:
+      - { type: link_to_bill, value: "Seguros Universal" }
+
+  - title: "Uber Rides"
+    rule_group: "Categories"
+    description: "This rule is based on transaction \"UBER*RIDES\". It will match transactions that are exactly the same."
+    order: 1
+    active: true
+    strict: true
+    stop_processing: false
+    trigger: store-journal
+    triggers:
+      - { type: transaction_type, value: "Withdrawal" }
+      - { type: description_is, value: "UBER*RIDES" }
+    actions:
+      - { type: set_category, value: "Uber Rides" }
+
+  - title: "PedidosYa"
+    rule_group: "Categories"
+    description: "This rule is based on transaction \"PedidosYa*Las Empanada\". It will match transactions that are exactly the same."
+    order: 2
+    active: true
+    strict: true
+    stop_processing: false
+    trigger: store-journal
+    triggers:
+      - { type: description_contains, value: "PedidosYa" }
+    actions:
+      - { type: set_category, value: "PedidosYa" }

@@ -588,6 +588,112 @@
     #   loop: "{{ existing_subscriptions }}"
     #   when: existing_subscriptions | length > 0
 
+    # Configure rule groups
+    - name: Retrieving existing rule groups
+      ansible.builtin.uri:
+        url: "{{ firefly_url }}/api/v1/rule-groups"
+        method: GET
+        validate_certs: false
+        headers:
+          Authorization: "Bearer {{ user_token_input.user_input }}"
+          Accept: "application/json"
+      register: existing_rule_groups_response
+
+    - name: Adding missing rule groups
+      ansible.builtin.uri:
+        url: "{{ firefly_url }}/api/v1/rule-groups"
+        method: POST
+        validate_certs: false
+        headers:
+          Authorization: "Bearer {{ user_token_input.user_input }}"
+          Accept: "application/json"
+          Content-Type: "application/json"
+        body: "{{ item | to_json }}"
+        body_format: json
+        status_code: 200
+      loop: "{{ firefly_rule_groups | rejectattr('title', 'in', existing_rule_groups_response.json.data | map(attribute='attributes.title') | list) | list }}"
+      loop_control:
+        label: "{{ item.title }}"
+
+    - name: Updating existing rule groups
+      ansible.builtin.uri:
+        url: "{{ firefly_url }}/api/v1/rule-groups/{{ (existing_rule_groups_response.json.data | selectattr('attributes.title', 'equalto', item.title) | first).id }}"
+        method: PUT
+        validate_certs: false
+        headers:
+          Authorization: "Bearer {{ user_token_input.user_input }}"
+          Accept: "application/json"
+          Content-Type: "application/json"
+        body: "{{ item | to_json }}"
+        body_format: json
+      loop: "{{ firefly_rule_groups | selectattr('title', 'in', existing_rule_groups_response.json.data | map(attribute='attributes.title') | list) | list }}"
+      loop_control:
+        label: "{{ item.title }}"
+
+    # Configure rules
+    - name: Retrieving rule groups again to get the ids of newly created groups
+      ansible.builtin.uri:
+        url: "{{ firefly_url }}/api/v1/rule-groups"
+        method: GET
+        validate_certs: false
+        headers:
+          Authorization: "Bearer {{ user_token_input.user_input }}"
+          Accept: "application/json"
+      register: rule_groups_response
+
+    - name: Retrieving existing rules
+      ansible.builtin.uri:
+        url: "{{ firefly_url }}/api/v1/rules?limit=1000"
+        method: GET
+        validate_certs: false
+        headers:
+          Authorization: "Bearer {{ user_token_input.user_input }}"
+          Accept: "application/json"
+      register: existing_rules_response
+
+    - name: Building the rule group and existing rule id lookups
+      ansible.builtin.set_fact:
+        rule_group_ids: "{{ dict(rule_groups_response.json.data | map(attribute='attributes.title') | zip(rule_groups_response.json.data | map(attribute='id'))) }}"
+        existing_rule_ids: >-
+          {{ dict(existing_rules_response.json.data
+                  | map(attribute='attributes')
+                  | map(attribute='rule_group_title')
+                  | zip(existing_rules_response.json.data | map(attribute='attributes.title'))
+                  | map('join', '/')
+                  | zip(existing_rules_response.json.data | map(attribute='id'))) }}
+
+    - name: Adding missing rules
+      ansible.builtin.uri:
+        url: "{{ firefly_url }}/api/v1/rules"
+        method: POST
+        validate_certs: false
+        headers:
+          Authorization: "Bearer {{ user_token_input.user_input }}"
+          Accept: "application/json"
+          Content-Type: "application/json"
+        body: "{{ item | combine({'rule_group_id': rule_group_ids[item.rule_group]}) | to_json }}"
+        body_format: json
+      loop: "{{ firefly_rules }}"
+      loop_control:
+        label: "{{ item.rule_group }}/{{ item.title }}"
+      when: (item.rule_group ~ '/' ~ item.title) not in existing_rule_ids
+
+    - name: Updating existing rules
+      ansible.builtin.uri:
+        url: "{{ firefly_url }}/api/v1/rules/{{ existing_rule_ids[item.rule_group ~ '/' ~ item.title] }}"
+        method: PUT
+        validate_certs: false
+        headers:
+          Authorization: "Bearer {{ user_token_input.user_input }}"
+          Accept: "application/json"
+          Content-Type: "application/json"
+        body: "{{ item | combine({'rule_group_id': rule_group_ids[item.rule_group]}) | to_json }}"
+        body_format: json
+      loop: "{{ firefly_rules }}"
+      loop_control:
+        label: "{{ item.rule_group }}/{{ item.title }}"
+      when: (item.rule_group ~ '/' ~ item.title) in existing_rule_ids
+
 # # - name: Start/Stop container {{ container_id }} - {{ container_name }} as per settings
 # #   hosts: pve1
 # #   tasks:
