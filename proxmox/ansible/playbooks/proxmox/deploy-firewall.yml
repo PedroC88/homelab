@@ -15,6 +15,7 @@
     deploy_media_servers_firewall: false
     deploy_openrgb_firewall: false
     deploy_torrents_firewall: false
+    deploy_firefly_firewall: false
     deploy_email_finder_firewall: false
     deploy_websites_firewall: false
     deploy_charter_nextcloud_firewall: false

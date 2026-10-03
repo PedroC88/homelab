@@ -1,0 +1,586 @@
+# FireFly III Container Configuration for Proxmox
+# This file contains the configuration for a FireFly III container in Proxmox.
+
+# LXC Container Details
+container_type: "lxc"
+container_id: 117
+container_name: "firefly"
+container_hostname: "firefly.local"
+container_description: "FireFly III container"
+container_memory: 2048 # Consider lowering this amount after the service is built and running, it doesn't need much RAM.
+container_swap: 0
+container_cores: 2
+container_unprivileged: true
+container_nesting: true
+container_onboot: true
+container_start: true
+container_storage: "local-zfs"
+container_storage_size: 8
+container_template: "debian-13-standard_13.1-2_amd64.tar.zst"
+container_mac_address: "BC:24:11:CE:19:A2" # Specify MAC Address in format XX:XX:XX:XX:XX:XX (usefull for redeploying with the same MAC for DHCP reservations)
+
+# Container-Specific Configuration
+container_default_user: "{{ container_name }}"
+container_default_user_group: "{{ container_default_user }}"
+container_default_user_home_path: "/var/lib/{{ container_default_user }}"
+# firefly_default_currency: "DOP"
+firefly_currencies:
+  - code: DOP
+    name: Dominican Peso
+    symbol: "RD$"
+    decimal_places: 2
+    primary: true
+    enabled: true
+
+  - code: USD
+    enabled: true
+
+  - code: EUR
+    enabled: false
+
+firefly_accounts:
+    # Bank Accounts
+  - name: Cuenta Corriente
+    notes: Cuenta corriente para nomina BPD
+    currency_code: DOP
+    type: asset
+    account_role: defaultAsset
+    account_number: "0511"
+    opening_balance: 0
+
+  - name: Ahorro USD
+    notes: Cuenta de ahorro en dolares BPD
+    currency_code: USD
+    type: asset
+    account_role: savingAsset
+    account_number: "5960"
+    opening_balance: 5460
+
+  - name: Promerica
+    note: Cuenta de ahorro en pesos Promerica
+    currency_code: DOP
+    type: asset
+    account_role: savingAsset
+    account_number: 3422
+    opening_balance: 40000
+
+  - name: Sebastian
+    note: Ahorros de Sebastian Vimenca
+    currency_code: DOP
+    type: asset
+    account_role: savingAsset
+    account_number: "4140"
+    opening_balance: 53000
+
+  - name: Ahorro carros
+    note: Cuenta de ahorro para vehiculos Vimenca
+    currency_code: DOP
+    type: asset
+    account_role: savingAsset
+    account_number: "2950"
+    opening_balance: 6700
+
+  # Credit Cards
+  - name: TC JetBlue DOP
+    notes: Tarjeta de Credito JetBlue MasterCard DOP BPD
+    currency_code: DOP
+    type: asset
+    account_role: ccAsset
+    credit_card_type: monthlyFull
+    monthly_payment_date: "2026-09-30" # This, and all T/C dates, need to be changed to the day of the month and the date constructed on the setup
+    account_number: DOP4519
+    opening_balance: 0
+
+  - name: TC JetBlue USD
+    notes: Tarjeta de Credito JetBlue MasterCard USD BPD
+    currency_code: USD
+    type: asset
+    account_role: ccAsset
+    credit_card_type: monthlyFull
+    monthly_payment_date: "2026-09-30"
+    account_number: USD4519
+    opening_balance: 0
+
+  - name: TC Qik DOP
+    note: Tarjeta de Credito Qik Pro MasterCard DOP
+    currency_code: DOP
+    type: asset
+    account_role: ccAsset
+    credit_card_type: monthlyFull
+    monthly_payment_date: "2026-09-30"
+    account_number: DOP0945
+    opening_balance: 0
+
+  - name: TC Qik USD
+    note: Tarjeta de Credito Qik Pro MasterCard USD
+    currency_code: USD
+    type: asset
+    account_role: ccAsset
+    credit_card_type: monthlyFull
+    monthly_payment_date: "2026-09-30"
+    account_number: USD0945
+    opening_balance: 0
+
+  - name: TC Promerica DOP
+    note: Tarjeta de Credito Promerica Premium DOP
+    currency_code: DOP
+    type: asset
+    account_role: ccAsset
+    credit_card_type: monthlyFull
+    monthly_payment_date: "2026-09-30"
+    account_number: DOP8594
+    opening_balance: 0
+
+  - name: TC Promerica USD
+    note: Tarjeta de Credito Promerica Premium USD
+    currency_code: USD
+    type: asset
+    account_role: ccAsset
+    credit_card_type: monthlyFull
+    monthly_payment_date: "2026-09-30"
+    account_number: USD8594
+    opening_balance: 0
+
+  # External Accounts
+  - name: FrankCrum
+    notes: Cuenta simulada de FrankCrum, solo para ser la fuente de los depositos de nomina
+    currency_code: DOP
+    type: revenue
+    account_number: SMFC
+    opening_balance: 0
+
+  - name: Gardenias II
+    notes: Cuenta simulada de Gardenias II, solo para el destino de los pagos
+    currency_code: DOP
+    type: expense
+    account_number: SCGII
+    opening_balance: 0
+
+  - name: Glenis Terrero
+    notes: Cuenta simulada de mami, solo para ser el destino de sus transferencias
+    currency_code: DOP
+    type: expense
+    account_number: SMGT
+    opening_balance: 0
+
+  - name: Urbe Vista Lux
+    note: Cuenta simulada de constructora Urbe, para llevar el tracking del gasto a la fecha
+    currency_code: USD
+    type: expense
+    account_number: SMUVL
+    opening_balance: 37269.25
+
+firefly_recurrences:
+  - type: deposit
+    title: Salario de FrankCrum
+    description: Salario regular de FrankCrum
+    first_date: 2026-10-01 # This needs to be changed to the day of the month and the date constructed on the setup
+    repeat_until: null
+    nr_of_repetitions: null
+    apply_rules: true
+    repetitions:
+      - type: monthly
+        moment: 1
+        skip: 0
+        weekend: 1
+    transactions:
+      - description: Salario
+        amount: 397000
+        currency_code: DOP
+        source_account: FrankCrum
+        destination_account: Cuenta Corriente
+
+  - type: withdrawal
+    title: Gardenias II
+    description: Renta mensual
+    first_date: 2026-09-15
+    repeat_until: null
+    nr_of_repetitions: null
+    apply_rules: true
+    repetitions:
+      - type: monthly
+        moment: 1
+        skip: 0
+        weekend: 1
+    transactions:
+      - description: Renta
+        amount: 55000
+        currency_code: DOP
+        source_account: Cuenta Corriente
+        destination_account: Gardenias II
+
+  - type: withdrawal
+    title: Aporte a mami
+    description: Aporte mensual a mami para el apartamento y gastgos
+    first_date: 2026-09-05
+    repeat_until: null
+    nr_of_repetitions: null
+    apply_rules: true
+    repetitions:
+      - type: monthly
+        moment: 1
+        skip: 0
+        weekend: 1
+    transactions:
+      - description: Aporte a mami
+        amount: 6000
+        currency_code: DOP
+        source_account: Cuenta Corriente
+        destination_account: Glenis Terrero
+
+  - type: withdrawal
+    title: Cuota de Urbe Vista Lux
+    description: Cuota mensual de 980.77 USD para Urbe Vista Lux
+    first_date: 2026-09-30
+    repeat_until: null
+    nr_of_repetitions: null
+    apply_rules: true
+    repetitions:
+      - type: monthly
+        moment: 1
+        skip: 0
+        weekend: 1
+    transactions:
+      - description: Cuota de Urbe Vista Lux
+        amount: 980.77
+        currency_code: USD
+        source_account: Cuenta Corriente
+        destination_account: Urbe Vista Lux
+
+firefly_subscriptions:
+  - name: Amazon Prime
+    currency_code: USD
+    amount_min: 15
+    amount_max: 20
+    date: 2026-09-10
+    repeat_freq: monthly
+    skip: 0
+    active: 1
+
+  - name: Apple
+    currency_code: USD
+    amount_min: 2
+    amount_max: 5
+    date: 2026-09-22
+    repeat_freq: monthly
+    skip: 0
+    active: 1
+
+  - name: Crunchyroll
+    currency_code: DOP
+    amount_min: 200
+    amount_max: 300
+    date: 2026-09-13
+    repeat_freq: monthly
+    skip: 0
+    active: 1
+
+  - name: Github Copilot
+    currency_code: USD
+    amount_min: 10
+    amount_max: 15
+    date: 2026-09-30
+    repeat_freq: monthly
+    skip: 0
+    active: 1
+
+  - name: Google One
+    currency_code: USD
+    amount_min: 2
+    amount_max: 10
+    date: 2026-09-29
+    repeat_freq: monthly
+    skip: 0
+    active: 1
+
+  - name: HBO
+    currency_code: DOP
+    amount_min: 150
+    amount_max: 250
+    date: 2026-09-27
+    repeat_freq: monthly
+    skip: 0
+    active: 1
+
+  - name: Seguros Universal
+    currency_code: DOP
+    amount_min: 23000
+    amount_max: 25000
+    date: 2026-09-16
+    repeat_freq: monthly
+    skip: 0
+    active: 1
+
+  - name: Spotify
+    currency_code: USD
+    amount_min: 10
+    amount_max: 12
+    date: 2026-09-20
+    repeat_freq: monthly
+    skip: 0
+    active: 1
+
+  - name: Westgate Resorts
+    currency_code: USD
+    amount_min: 500
+    amount_max: 600
+    date: 2026-09-14
+    repeat_freq: monthly
+    skip: 0
+    active: 1
+
+  - name: Windscribe
+    currency_code: USD
+    amount_min: 3
+    amount_max: 4
+    date: 2026-09-05
+    repeat_freq: monthly
+    skip: 0
+    active: 1
+
+  - name: Xbox Game Pass
+    currency_code: USD
+    amount_min: 12
+    amount_max: 20
+    date: 2026-09-18
+    repeat_freq: monthly
+    skip: 0
+    active: 1
+
+
+# Categories are created if missing and updated in place if they already exist (matched by name).
+firefly_categories:
+  - name: Amazon
+    notes: ''
+  - name: Claro
+    notes: ''
+  - name: PedidosYa
+    notes: ''
+  - name: Uber Eats
+    notes: ''
+  - name: Uber Rides
+    notes: ''
+
+# Tags are created if missing and updated in place if they already exist (matched by tag).
+firefly_tags:
+  - tag: "Comida"
+  - tag: "Utilidades"
+
+# Rule groups and rules are created if missing and updated in place if they already exist (matched by title).
+# Triggers/actions are replaced with the ones listed here when a rule is updated.
+firefly_rule_groups:
+  - title: Subscriptions
+    order: 2
+    active: true
+  - title: Categories
+    order: 3
+    active: true
+
+firefly_rules:
+  - title: "Amazon"
+    rule_group: "Categories"
+    description: "Link Amazon expenses to the Amazon category."
+    order: 1
+    active: true
+    strict: true
+    stop_processing: false
+    trigger: store-journal
+    triggers:
+      - { type: description_contains, value: "AMAZON" }
+      - { type: description_contains, value: "PRIME", prohibited: true }
+    actions:
+      - { type: set_category, value: "Amazon" }
+
+  - title: Claro
+    rule_group: "Categories"
+    description: "Link Claro expenses to the Claro category."
+    order: 2
+    active: true
+    strict: true
+    stop_processing: false
+    trigger: store-journal
+    triggers:
+      - { type: description_contains, value: "CLARO" }
+    actions:
+      - { type: set_category, value: "Claro" }
+      - { type: add_tag, value: "Utilidades" }
+
+  - title: "PedidosYa"
+    rule_group: "Categories"
+    description: "Link PedidosYa expenses to the PedidosYa category."
+    order: 3
+    active: true
+    strict: true
+    stop_processing: false
+    trigger: store-journal
+    triggers:
+      - { type: description_contains, value: "PedidosYa" }
+    actions:
+      - { type: set_category, value: "PedidosYa" }
+      - { type: add_tag, value: "Comida" }
+
+  - title: "Pizzarelli"
+    rule_group: "Categories"
+    description: ""
+    order: 4
+    active: true
+    strict: true
+    stop_processing: false
+    trigger: store-journal
+    triggers:
+      - { type: description_contains, value: "PIZZARELLI" }
+    actions:
+      - { type: add_tag, value: "Comida" }
+
+  - title: "Uber Eats"
+    rule_group: "Categories"
+    description: "Link Uber Eats expenses to the Uber Eats category."
+    order: 5
+    active: true
+    strict: true
+    stop_processing: false
+    trigger: store-journal
+    triggers:
+      - { type: description_contains, value: "UBER" }
+      - { type: description_contains, value: "EATS" }
+    actions:
+      - { type: set_category, value: "Uber Eats" }
+      - { type: add_tag, value: "Comida" }
+
+  - title: "Uber Rides"
+    rule_group: "Categories"
+    description: "Link Uber Rides expenses to the Uber Rides category."
+    order: 6
+    active: true
+    strict: true
+    stop_processing: false
+    trigger: store-journal
+    triggers:
+      - { type: description_contains, value: "UBER" }
+      - { type: description_contains, value: "RIDES" }
+    actions:
+      - { type: set_category, value: "Uber Rides" }
+
+  - title: "Amazon Prime"
+    rule_group: "Subscriptions"
+    description: "Link Amazon Prime expenses to the Amazon Prime category"
+    order: 1
+    active: true
+    strict: true
+    stop_processing: false
+    trigger: store-journal
+    triggers:
+      - { type: description_is, value: "AMAZON PRIME" }
+      - { type: amount_more, value: "15" }
+      - { type: amount_less, value: "18" }
+    actions:
+      - { type: link_to_bill, value: "Amazon Prime" }
+
+  - title: "Apple iCloud"
+    rule_group: "Subscriptions"
+    description: "Link Apple iCloud expenses to the Apple iCloud category"
+    order: 2
+    active: true
+    strict: true
+    stop_processing: false
+    trigger: store-journal
+    triggers:
+      - { type: description_is, value: "APPLE.COM/BILL" }
+      - { type: amount_more, value: "2" }
+      - { type: amount_less, value: "4" }
+    actions:
+      - { type: link_to_bill, value: "Apple" }
+
+  - title: "Github Copilot"
+    rule_group: "Subscriptions"
+    description: "Link Github Copilot expenses to the Github Copilot category"
+    order: 3
+    active: true
+    strict: true
+    stop_processing: false
+    trigger: store-journal
+    triggers:
+      - { type: description_contains, value: "PAYPAL" }
+      - { type: description_contains, value: "GITHUB" }
+    actions:
+      - { type: link_to_bill, value: "Github Copilot" }
+
+  - title: "Google One"
+    rule_group: "Subscriptions"
+    description: "Link Google One expenses to the Google One category"
+    order: 4
+    active: true
+    strict: true
+    stop_processing: false
+    trigger: store-journal
+    triggers:
+      - { type: description_contains, value: "Google One" }
+    actions:
+      - { type: link_to_bill, value: "Google One" }
+
+  - title: "HBO MAX"
+    rule_group: "Subscriptions"
+    description: "Link HBO MAX expenses to the HBO MAX category"
+    order: 5
+    active: true
+    strict: true
+    stop_processing: false
+    trigger: store-journal
+    triggers:
+      - { type: description_contains, value: "HBOMAX" }
+    actions:
+      - { type: link_to_bill, value: "HBO" }
+
+  - title: "Seguros Universal"
+    rule_group: "Subscriptions"
+    description: "Link Seguros Universal expenses to the Seguros Universal category"
+    order: 6
+    active: true
+    strict: true
+    stop_processing: false
+    trigger: store-journal
+    triggers:
+      - { type: description_is, value: "SEGUROS UNIV CAUTOMA" }
+    actions:
+      - { type: link_to_bill, value: "Seguros Universal" }
+
+  - title: "Spotify"
+    rule_group: "Subscriptions"
+    description: "Link Spotify expenses to the Spotify category"
+    order: 7
+    active: true
+    strict: true
+    stop_processing: false
+    trigger: store-journal
+    triggers:
+      - { type: description_contains, value: "SPOTIFY" }
+    actions:
+      - { type: link_to_bill, value: "Spotify" }
+
+  - title: "Westgate Resorts"
+    rule_group: "Subscriptions"
+    description: "Link Westgate Resorts expenses to the Westgate Resorts category"
+    order: 8
+    active: true
+    strict: true
+    stop_processing: false
+    trigger: store-journal
+    triggers:
+      - { type: description_contains, value: "WESTGATE RESORTS" }
+    actions:
+      - { type: link_to_bill, value: "Westgate Resorts" }
+
+  - title: "Xbox Game Pass"
+    rule_group: "Subscriptions"
+    description: "Link Xbox Game Pass expenses to the Xbox Game Pass category"
+    order: 9
+    active: true
+    strict: true
+    stop_processing: false
+    trigger: store-journal
+    triggers:
+      - { type: description_contains, value: "Xbox Game" }
+      - { type: amount_more, value: "15" }
+      - { type: amount_less, value: "18" }
+    actions:
+      - { type: link_to_bill, value: "Xbox Game Pass" }

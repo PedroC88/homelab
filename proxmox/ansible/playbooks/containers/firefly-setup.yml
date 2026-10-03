@@ -1,0 +1,820 @@
+- name: Configure container {{ container_id }} - {{ container_name }}
+  hosts: "{{ container_name }}"
+  vars:
+    ansible_user: root
+    firefly_port: "{{ container_id }}00"
+    firefly_url: https://{{ proxmox_network_subnet }}.{{ container_id }}:{{ firefly_port }}
+  tasks:
+    # Update apt, upgrade system and install dependencies
+    - name: Adding Docker's official GPG key
+      ansible.builtin.deb822_repository:
+        name: docker-ce
+        types: deb
+        uris: "https://download.docker.com/linux/{{ ansible_distribution | lower }}"
+        suites: "{{ ansible_distribution_release }}"
+        components: stable
+        architectures: amd64
+        signed_by: "https://download.docker.com/linux/{{ ansible_distribution | lower }}/gpg"
+        state: present
+
+    - name: Upgrade System Packages
+      ansible.builtin.apt:
+        update_cache: yes
+        upgrade: dist
+
+    - name: Updating LXC container and installing dependencies
+      ansible.builtin.apt:
+        name:
+          - ca-certificates
+          - curl
+          - docker-ce
+          - docker-ce-cli
+          - containerd.io
+          - docker-buildx-plugin
+          - docker-compose-plugin
+        state: latest
+        update_cache: yes
+        cache_valid_time: 3600
+
+    - name: Validating Docker service is running
+      ansible.builtin.systemd:
+        name: docker
+        state: started
+        enabled: true
+
+    # Setup and Start FireFly III using Docker Compose
+    - name: Downloading FireFly III Docker Compose Files
+      ansible.builtin.get_url:
+        url: "{{ item.url }}"
+        dest: "{{ container_default_user_home_path }}/{{ item.filename }}"
+      loop:
+        - { url: "https://raw.githubusercontent.com/firefly-iii/docker/main/docker-compose.yml", filename: "docker-compose.yml" }
+        - { url: "https://raw.githubusercontent.com/firefly-iii/firefly-iii/main/.env.example", filename: ".env" }
+        - { url: "https://raw.githubusercontent.com/firefly-iii/docker/main/database.env", filename: ".db.env" }
+
+    - name: Generating the docker compose override for Nginx and imapFilter
+      ansible.builtin.copy:
+        dest: "{{ container_default_user_home_path }}/docker-compose.override.yml"
+        content: |
+          services:
+            nginx:
+              image: nginx:alpine
+              container_name: nginx
+              restart: always
+              ports:
+                - "{{ firefly_port }}:{{ firefly_port }}"
+              volumes:
+                # Mount your self-signed SSL certificates from the host machine
+                - {{ container_default_user_home_path }}/.ssl/{{ container_name }}.crt:/etc/nginx/ssl/fullchain.crt:ro
+                - {{ container_default_user_home_path }}/.ssl/{{ container_name }}.key:/etc/nginx/ssl/privkey.key:ro
+                # Inline Nginx configuration override
+                - ./nginx.conf:/etc/nginx/nginx.conf:ro
+              networks:
+                - firefly_iii
+              depends_on:
+                - app
+            imapfilter:
+              image: ghcr.io/sandipb/imapfilter:latest
+              container_name: imapfilter
+              restart: always
+              user: "1025:1025" # Explicitly matches the image's secure non-root user
+              environment:
+                - IMAPFILTER_CONFIG=/config/config.lua
+              volumes:
+                # Mounts your local configuration file
+                - ./config:/config
+                # Mounts your custom Bash scripts directory
+                - ./scripts:/scripts:ro
+
+    - name: Creating directory structure for imapFilter
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        mode: '0775'
+        owner: "1025"
+        group: "1025"
+      loop:
+        - "{{ container_default_user_home_path }}/imapfilter"
+        - "{{ container_default_user_home_path }}/imapfilter/config"
+        - "{{ container_default_user_home_path }}/imapfilter/scripts"
+
+    - name: Creating lua.config for imapfilter
+      ansible.builtin.copy:
+        dest: "{{ container_default_user_home_path }}/imapfilter/config/config.lua"
+        mode: '0775'
+        content: |
+          -- Configure connection options globally
+          options.timeout = 30
+          options.subscribe = true
+
+          function check_mail()
+              -- 1. DEFINE YOUR ACCOUNTS
+              -- (Replace with your actual IMAP details and App Passwords)
+              account1 = IMAP {
+                  server = '://gmail.com',
+                  username = 'your_email@gmail.com',
+                  password = 'abcd-efgh-ijkl-mnop',
+                  ssl = 'tls1'
+              }
+
+              -- 2. FETCH UNREAD EMAILS
+              results = account1.INBOX:is_unseen()
+
+              -- 3. FILTER LOGIC EXAMPLE
+              -- Look for specific text in the subject line
+              matched_emails = results:match_subject('DEPLOY')
+
+              -- 4. EXECUTE ACTIONS
+              for _, msg in ipairs(matched_emails) do
+                  -- Trigger your custom Bash script located in the scripts volume
+                  -- (Note: This script executes INSIDE the container filesystem context)
+                  os.execute("/scripts/my_action.sh")
+
+                  -- Optional: Mark it read so it doesn't fire again on the next loop
+                  account1.INBOX:mark_seen(msg)
+              end
+          end
+
+          -- RUNS AS A SYSTEM SERVICE
+          -- 180 means it will wake up and execute the check every 3 minutes (180 seconds)
+          become_daemon(180, check_mail)
+
+    - name: Creating Nginx configuration file for Firefly III
+      ansible.builtin.copy:
+        dest: "{{ container_default_user_home_path }}/nginx.conf"
+        mode: '0644'
+        content: |
+          events {
+              worker_connections 1024;
+          }
+
+          http {
+              include       /etc/nginx/mime.types;
+              default_type  application/octet-stream;
+
+              server {
+                  listen {{ firefly_port }} ssl;
+                  server_name localhost;
+
+                  ssl_certificate     /etc/nginx/ssl/fullchain.crt;
+                  ssl_certificate_key /etc/nginx/ssl/privkey.key;
+
+                  ssl_protocols TLSv1.2 TLSv1.3;
+                  ssl_ciphers HIGH:!aNULL:!MD5;
+
+                  location / {
+                      proxy_pass http://app:8080;
+
+                      proxy_set_header X-Forwarded-Proto $scheme;
+                      proxy_set_header X-Forwarded-Host $host;
+                      proxy_set_header X-Forwarded-Server $host;
+                      proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+                      proxy_set_header Host $host;
+                      proxy_set_header X-Forwarded-Port $server_port;
+                      client_max_body_size 64M;
+                      proxy_read_timeout 300s;
+                  }
+              }
+          }
+
+    - name: Generating new app key
+      ansible.builtin.command:
+        cmd: head /dev/urandom | LC_ALL=C tr -dc 'A-Za-z0-9' | head -c 32 && echo
+      register: app_key
+
+    - name: Generating new database password
+      ansible.builtin.command:
+        cmd: head /dev/urandom | LC_ALL=C tr -dc 'A-Za-z0-9' | head -c 32 && echo
+      register: db_password
+
+    - name: Retrieving container time zone
+      ansible.builtin.command:
+        cmd: cat /etc/timezone
+      register: container_time_zone
+
+    - name: Updating .env file
+      ansible.builtin.lineinfile:
+        path: "{{ container_default_user_home_path }}/.env"
+        regexp: ''
+        line: ""
+      loop:
+        - { regex: '^DB_PASSWORD=', line: 'DB_PASSWORD={{ db_password.stdout }}' }
+        - { regex: '^APP_KEY=', line: 'APP_KEY={{ app_key.stdout }}' }
+        - { regex: '^TZ=', line: 'TZ={{ container_time_zone.stdout }}' }
+        - { regex: '^APP_URL=', line: 'APP_URL={{ firefly_url | replace(':' ~ firefly_port, '') }}' }
+        - { regex: '^TRUSTED_PROXIES=', line: 'TRUSTED_PROXIES=**' }
+
+    - name: Updating .db.env with new database password
+      ansible.builtin.lineinfile:
+        path: "{{ container_default_user_home_path }}/.db.env"
+        regexp: '^MYSQL_PASSWORD='
+        line: "MYSQL_PASSWORD={{ db_password.stdout }}"
+
+
+    - name: Starting FireFly III containers
+      ansible.builtin.command:
+        chdir: "{{ container_default_user_home_path }}"
+        cmd: docker compose down && docker compose up -d --force-recreate
+
+    # # Get FireFly III User Token for API access
+    # # - name: Requesting user token through terminal for FireFly III API access
+    # #   ansible.builtin.debug:
+    # #     msg: "Please generate a user token through the FireFly III web interface for API access."
+
+    # # - name: Capturing user token input for FireFly III API access
+    # #   ansible.builtin.pause:
+    # #     prompt: "Enter the user token obtained from the FireFly III web interface: "
+    # #   register: user_token_input
+
+    - name: Waiting for FireFly to be available
+      ansible.builtin.uri:
+        url: "{{ firefly_url }}"
+        method: GET
+        validate_certs: false
+        status_code: 200
+      register: api_result
+      until: api_result.status == 200
+      retries: 6
+      delay: 10
+
+    - name: Temporarily setting user_token_input to hardcoded value for testing purposes
+      ansible.builtin.set_fact:
+        user_token_input:
+          user_input: "eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9.eyJhdWQiOiIwMWEwNWYxOS05NTE4LTcyMGYtYjlkOS1jYzA5MWI4ZDBiYWIiLCJqdGkiOiJjZTY3ZDZkM2UyOTIzNzA2ZDU2ZDE5ZGEzOTkwMWE2MTFhNGZlZjEzZTkyYzhkYzI5NzMxMGIwNTBhZGFlYjEwNWZjYzdiM2ZlY2EzYzg3MyIsImlhdCI6MTc4ODMwMTkxNC4xNjM3OTEsIm5iZiI6MTc4ODMwMTkxNC4xNjM3OTQsImV4cCI6MTgxOTgzNzkxNC4xMTgzMzUsInN1YiI6IjEiLCJzY29wZXMiOltdfQ.UVmfAZMY5JhFd4-8TyA5g3Qa9UegW0mTR7IqN0WwIFrnjpP0teuj-3TYocLknBWzxIX5aXYHCH_xSVtQHbIea7wJUMnx1kokN8CtLWIv7-i0Wzlg65JpePO9L-9L6keXdMTg6PRO5QNDFM-uYXaq0RvOXhMzhVIPAvGDfk32t1CDDNcPY2lnW2gzhJuU9uf_vcxQMjsImOykgxVUZUdZI6i7SVU5oJ0d_zcb32W4pasPj4D66esu56TkA3JMqFKB6AhNCjIpVtkappx7qPBjp0H9LFm1ezaBLsKvXCqs9EH1pKgfob0Cn2rEaQbo0PPOK73-ueDm6PLQ5uy0Jsw1j8VFaXtOeHn2Wuf4Coce5SDT9Pu6_B0LOaelvFO9I3PG5qGbvnZgbC6IAVCLu84dxPu-cNLxPv3A7DyZ7N_M_Cp4280o5H3T5XeGfRgSF3NHc5B1HLTdvmokrN4O4P6Wvyx7IeJMM2W9fGWy_qAxH-AXbTQ_YZskCiQ3EFWJ5UnplYYDWj4QrnLGncEEJXXS4aUKjhJ-fo-tR6LAEfYucQdq8o5klAtfFQzvGncSNslrb8qkJso5cuWifJ7xhluevphaF3_GIYz6U7KOryhntuyBgfkNjCRqEspyduK1AItiH7a6No3-sZMP0vNtO_K4a5ocE_VLwKQ4b_q1HXkoAis"
+
+    # Configure Currencies
+    - name: Retrieving existing currencies from FireFly III API
+      ansible.builtin.uri:
+        url: "{{ firefly_url }}/api/v1/currencies"
+        method: GET
+        validate_certs: false
+        headers:
+          Authorization: "Bearer {{ user_token_input.user_input }}"
+          Accept: "application/json"
+      register: existing_currencies_response
+
+    - name: Determining currencies to add or update in FireFly III
+      ansible.builtin.set_fact:
+        missing_currencies: "{{ firefly_currencies | rejectattr('code', 'in', existing_currencies_response.json.data | map(attribute='attributes.code') | list) | list }}"
+        existing_currencies_to_update: "{{ firefly_currencies | selectattr('code', 'in', existing_currencies_response.json.data | map(attribute='attributes.code') | list) | list }}"
+
+    - name: Displaying currencies to be added or updated in FireFly III
+      ansible.builtin.debug:
+        msg:
+          missing_currencies: "{{ missing_currencies }}"
+          existing_currencies_to_update: "{{ existing_currencies_to_update }}"
+
+    - name: Adding missing currencies to FireFly III
+      ansible.builtin.uri:
+        url: "{{ firefly_url }}/api/v1/currencies"
+        method: POST
+        validate_certs: false
+        headers:
+          Authorization: "Bearer {{ user_token_input.user_input }}"
+          Accept: "application/json"
+          Content-Type: "application/json"
+        body: "{{ item | to_json }}"
+        body_format: json
+      loop: "{{ missing_currencies }}"
+      when: missing_currencies | length > 0
+
+    - name: Enabling required currencies
+      ansible.builtin.uri:
+        url: "{{ firefly_url }}/api/v1/currencies/{{ item.code }}/enable"
+        method: POST
+        validate_certs: false
+        headers:
+          Authorization: "Bearer {{ user_token_input.user_input }}"
+          Accept: "application/json"
+          Content-Type: "application/json"
+      loop: "{{ firefly_currencies | selectattr('enabled') | list }}"
+      when: firefly_currencies | selectattr('enabled') | length > 0
+
+    - name: Setting primary currency
+      ansible.builtin.uri:
+        url: "{{ firefly_url }}/api/v1/currencies/{{ item.code }}/primary"
+        method: POST
+        validate_certs: false
+        headers:
+          Authorization: "Bearer {{ user_token_input.user_input }}"
+          Accept: "application/json"
+          Content-Type: "application/json"
+        body_format: json
+      loop: "{{ firefly_currencies | selectattr('primary', 'defined') | selectattr('primary') | list }}"
+      when: firefly_currencies | selectattr('primary', 'defined') | selectattr('primary') | length > 0
+
+    - name: Disabling all enabled currencies not needed
+      ansible.builtin.uri:
+        url: "{{ firefly_url }}/api/v1/currencies/{{ item.code }}/disable"
+        method: POST
+        validate_certs: false
+        headers:
+          Authorization: "Bearer {{ user_token_input.user_input }}"
+          Accept: "application/json"
+          Content-Type: "application/json"
+      loop: "{{ firefly_currencies | selectattr('enabled', 'equalto', false) | list }}"
+      when: firefly_currencies | selectattr('enabled', 'equalto', false) | length > 0
+
+    # Configure Accounts
+    - name: Retrieving existing accounts from FireFly III
+      ansible.builtin.uri:
+        url: "{{ firefly_url }}/api/v1/accounts"
+        method: GET
+        validate_certs: false
+        headers:
+          Authorization: "Bearer {{ user_token_input.user_input }}"
+          Accept: "application/json"
+        return_content: yes
+      register: existing_accounts_response
+
+    - name: Determining accounts to add or update in FireFly III
+      set_fact:
+        missing_accounts: "{{ firefly_accounts | rejectattr('name', 'in', existing_accounts_response.json.data | map(attribute='attributes.name') | list) | list }}"
+        existing_accounts_to_update: "{{ firefly_accounts | selectattr('name', 'in', existing_accounts_response.json.data | map(attribute='attributes.name') | list) | list }}"
+
+    - name: Initializing exising_accounts array
+      ansible.builtin.set_fact:
+        existing_accounts: []
+
+    - name: Adding 'id' property to list of existing accounts
+      set_fact:
+        existing_accounts: >-
+          {{
+            existing_accounts + [
+              item | combine({
+                'id': (
+                  existing_accounts_response.json.data
+                  | selectattr('attributes.name', 'equalto', item.name)
+                  | map(attribute='id')
+                  | first
+              )})
+            ]
+          }}
+      loop: "{{ existing_accounts_to_update }}"
+      loop_control:
+        label: "{{ item.name }}"
+
+    - name: Converting existing_accounts array to list
+      ansible.builtin.set_fact:
+        existing_accounts: "{{ existing_accounts | list }}"
+
+    - name: Displaying accounts to be added or updated in FireFly III
+      debug:
+        msg:
+          missing_accounts: "{{ missing_accounts }}"
+          existing_accounts: "{{ existing_accounts }}"
+
+    - name: Adding missing accounts to FireFly III
+      ansible.builtin.uri:
+        url: "{{ firefly_url }}/api/v1/accounts"
+        method: POST
+        validate_certs: false
+        headers:
+          Authorization: "Bearer {{ user_token_input.user_input }}"
+          Accept: "application/json"
+          Content-Type: "application/json"
+        body: "{{ item | combine({'opening_balance_date': ansible_date_time.date}) | to_json }}"
+        body_format: json
+      loop: "{{ missing_accounts }}"
+      when: missing_accounts | length > 0
+
+    - name: Updating existing accounts in FireFly III
+      ansible.builtin.uri:
+        url: "{{ firefly_url }}/api/v1/accounts/{{ item.id }}"
+        method: PUT
+        validate_certs: false
+        headers:
+          Authorization: "Bearer {{ user_token_input.user_input }}"
+          Accept: "application/json"
+          Content-Type: "application/json"
+        body: "{{ item | combine({'opening_balance_date': ansible_date_time.date}) | to_json }}"
+        body_format: json
+      loop: "{{ existing_accounts }}"
+      when: existing_accounts | length > 0
+
+    # Configure recurring transactions
+    - name: Retrieving existing accounts
+      ansible.builtin.uri:
+        url: "{{ firefly_url }}/api/v1/accounts"
+        method: GET
+        validate_certs: false
+        headers:
+          Authorization: "Bearer {{ user_token_input.user_input }}"
+          Accept: "application/json"
+        return_content: yes
+      register: existing_accounts_response
+
+    - name: Creating mapping of existing account names and ids
+      ansible.builtin.set_fact:
+        existing_accounts_ids: "{{ dict(existing_accounts_response.json.data | map(attribute='attributes.name') | zip(existing_accounts_response.json.data | map(attribute='id') | map('int'))) }}"
+
+    - name: Retrieving existing recurrences
+      ansible.builtin.uri:
+        url: "{{ firefly_url }}/api/v1/recurrences"
+        method: GET
+        validate_certs: false
+        headers:
+          Authorization: "Bearer {{ user_token_input.user_input }}"
+          Accept: "application/json"
+        return_content: yes
+      register: existing_recurring_transactions_response
+
+    - name: Determining recurrent transactions to add or update
+      ansible.builtin.set_fact:
+        missing_recurrences: "{{ firefly_recurrences | rejectattr('title', 'in', existing_recurring_transactions_response.json.data | map(attribute='attributes.title') | list) | list }}"
+        existing_recurrences_to_update: "{{ firefly_recurrences | selectattr('title', 'in', existing_recurring_transactions_response.json.data | map(attribute='attributes.title') | list) | list }}"
+
+    - name: Initializing existing_recurrences array
+      ansible.builtin.set_fact:
+        existing_recurrences: []
+
+    - name: Adding 'id' property to list of existing recurrences
+      ansible.builtin.set_fact:
+        existing_recurrences: >-
+          {{
+            existing_recurrences + [
+              item | combine({
+                'id': (
+                  existing_recurring_transactions_response.json.data
+                  | selectattr('attributes.title', 'equalto', item.title)
+                  | map(attribute='id')
+                  | first
+              )})
+            ]
+          }}
+      loop: "{{ existing_recurrences_to_update }}"
+      loop_control:
+        label: "{{ item.title }}"
+
+    - name: Converting existing_recurrences array to list
+      ansible.builtin.set_fact:
+        existing_recurrences: "{{ existing_recurrences | list }}"
+
+    - name: Displaying recurrences to be added or deleted
+      ansible.builtin.debug:
+        msg:
+          missing_recurrences: "{{ missing_recurrences }}"
+          existing_recurrences: "{{ existing_recurrences }}"
+
+    - name: Adding missing recurrences
+      ansible.builtin.uri:
+        url: "{{ firefly_url }}/api/v1/recurrences"
+        method: POST
+        validate_certs: false
+        headers:
+          Authorization: "Bearer {{ user_token_input.user_input }}"
+          Accept: "application/json"
+          Content-Type: "application/json"
+        body: >-
+          {% set updated_transactions = [] %}
+          {% for t in item.transactions %}
+            {% set _ = updated_transactions.append(t | combine({
+              'source_id': (existing_accounts_ids[t.source_account] if t.source_account is defined else t.source_id) | int,
+              'destination_id': (existing_accounts_ids[t.destination_account] if t.destination_account is defined else t.destination_id) | int
+            })) %}
+          {% endfor %}
+          {{ item | combine({'transactions': updated_transactions}) | to_json }}
+        body_format: json
+      loop: "{{ missing_recurrences }}"
+      when: missing_recurrences | length > 0
+
+    - name: Updating existing recurrences
+      ansible.builtin.uri:
+        url: "{{ firefly_url }}/api/v1/recurrences/{{ item.id }}"
+        method: PUT
+        validate_certs: false
+        headers:
+          Authorization: "Bearer {{ user_token_input.user_input }}"
+          Accept: "application/json"
+          Content-Type: "application/json"
+        body: >-
+          {% set updated_transactions = [] %}
+          {% for t in item.transactions %}
+            {% set _ = updated_transactions.append(t | combine({
+              'source_id': (existing_accounts_ids[t.source_account] if t.source_account is defined else t.source_id) | int,
+              'destination_id': (existing_accounts_ids[t.destination_account] if t.destination_account is defined else t.destination_id) | int
+            })) %}
+          {% endfor %}
+          {{ item | combine({'transactions': updated_transactions}) | to_json }}
+        body_format: json
+      loop: "{{ existing_recurrences }}"
+      when: existing_recurrences | length > 0
+
+    # Configure subscriptions (bills)
+    - name: Retrieving existing subscriptions
+      ansible.builtin.uri:
+        url: "{{ firefly_url }}/api/v1/bills"
+        method: GET
+        validate_certs: false
+        headers:
+          Authorization: "Bearer {{ user_token_input.user_input }}"
+          Accept: "application/json"
+        return_content: yes
+      register: existing_subscriptions_response
+
+    - name: Determining subscriptions to add or update in FireFly III
+      ansible.builtin.set_fact:
+        missing_subscriptions: "{{ firefly_subscriptions | rejectattr('name', 'in', existing_subscriptions_response.json.data | map(attribute='attributes.name') | list) }}"
+        existing_subscriptions_to_update: "{{ firefly_subscriptions | selectattr('name', 'in', existing_subscriptions_response.json.data | map(attribute='attributes.name') | list) }}"
+
+    - name: Initializing existing subscriptions array
+      ansible.builtin.set_fact:
+        existing_subscriptions: []
+
+    - name: Adding 'id' property to list of existing subscriptions
+      ansible.builtin.set_fact:
+        existing_subscriptions: >-
+          {{ existing_subscriptions + [
+              item | combine({
+                'id': (
+                  existing_subscriptions_response.json.data
+                  | selectattr('attributes.name', 'equalto', item.name)
+                  | map(attribute='id')
+                  | first
+                )
+              })
+            ]
+          }}
+      loop: "{{ existing_subscriptions_to_update }}"
+      loop_control:
+        label: "{{ item.name }}"
+
+    - name: Converting existing_subscriptions array to list
+      ansible.builtin.set_fact:
+        existing_subscriptions: "{{ existing_subscriptions | list }}"
+
+    - name: Displaying subscriptions to be added or updated
+      ansible.builtin.debug:
+        msg:
+          missing_subscriptions: "{{ missing_subscriptions }}"
+          existing_subscriptions: "{{ existing_subscriptions }}"
+
+    - name: Adding missing subscriptions
+      ansible.builtin.uri:
+        url: "{{ firefly_url }}/api/v1/bills"
+        method: POST
+        validate_certs: false
+        headers:
+          Authorization: "Bearer {{ user_token_input.user_input }}"
+          Accept: "application/json"
+          Content-Type: "application/json"
+        body: >-
+          {{
+            item | combine({
+              'currency_id': existing_currencies_response.json.data
+                             | selectattr('attributes.code', 'equalto', item.currency_code)
+                             | map(attribute='id')
+                             | first,
+              'amount_min': item.amount_min | string,
+              'amount_max': item.amount_max | string
+            }) | to_json
+          }}
+        body_format: json
+      loop: "{{ missing_subscriptions }}"
+      when: missing_subscriptions | length > 0
+
+    - name: Updating subscriptions
+      ansible.builtin.uri:
+        url: "{{ firefly_url }}/api/v1/bills/{{ item.id }}"
+        method: PATCH
+        validate_certs: false
+        headers:
+          Authorization: "Bearer {{ user_token_input.user_input }}"
+          Accept: "application/json"
+          Content-Type: "application/json"
+        body: "{{ item | combine({'currency_id': existing_currencies_response.json.data | selectattr('attributes.name', 'equalto', item.currency_name) | map(attribute='id') | first }) | to_json }}"
+        body_format: json
+      loop: "{{ existing_subscriptions }}"
+      when: existing_subscriptions | length > 0
+
+    # Enable optional transaction fields (attachments and notes)
+    - name: Retrieving the optional transaction fields preference
+      ansible.builtin.uri:
+        url: "{{ firefly_url }}/api/v1/preferences/transaction_journal_optional_fields"
+        method: GET
+        validate_certs: false
+        headers:
+          Authorization: "Bearer {{ user_token_input.user_input }}"
+          Accept: "application/json"
+      register: optional_fields_response
+
+    - name: Enabling attachments and notes on transactions
+      ansible.builtin.uri:
+        url: "{{ firefly_url }}/api/v1/preferences/transaction_journal_optional_fields"
+        method: PUT
+        validate_certs: false
+        headers:
+          Authorization: "Bearer {{ user_token_input.user_input }}"
+          Accept: "application/json"
+          Content-Type: "application/json"
+        body:
+          data: "{{ (optional_fields_response.json.data.attributes.data or {}) | combine({'attachments': true, 'notes': true}) }}"
+        body_format: json
+      when: >-
+        not (optional_fields_response.json.data.attributes.data.attachments | default(false))
+        or not (optional_fields_response.json.data.attributes.data.notes | default(false))
+
+    # Configure categories
+    - name: Retrieving existing categories
+      ansible.builtin.uri:
+        url: "{{ firefly_url }}/api/v1/categories?limit=1000"
+        method: GET
+        validate_certs: false
+        headers:
+          Authorization: "Bearer {{ user_token_input.user_input }}"
+          Accept: "application/json"
+      register: existing_categories_response
+
+    - name: Adding missing categories
+      ansible.builtin.uri:
+        url: "{{ firefly_url }}/api/v1/categories"
+        method: POST
+        validate_certs: false
+        headers:
+          Authorization: "Bearer {{ user_token_input.user_input }}"
+          Accept: "application/json"
+          Content-Type: "application/json"
+        body: "{{ item | to_json }}"
+        body_format: json
+      loop: "{{ firefly_categories | rejectattr('name', 'in', existing_categories_response.json.data | map(attribute='attributes.name') | list) | list }}"
+      loop_control:
+        label: "{{ item.name }}"
+
+    - name: Updating existing categories
+      ansible.builtin.uri:
+        url: "{{ firefly_url }}/api/v1/categories/{{ (existing_categories_response.json.data | selectattr('attributes.name', 'equalto', item.name) | first).id }}"
+        method: PUT
+        validate_certs: false
+        headers:
+          Authorization: "Bearer {{ user_token_input.user_input }}"
+          Accept: "application/json"
+          Content-Type: "application/json"
+        body: "{{ item | to_json }}"
+        body_format: json
+      loop: "{{ firefly_categories | selectattr('name', 'in', existing_categories_response.json.data | map(attribute='attributes.name') | list) | list }}"
+      loop_control:
+        label: "{{ item.name }}"
+
+    # Configure tags
+    - name: Retrieving existing tags
+      ansible.builtin.uri:
+        url: "{{ firefly_url }}/api/v1/tags?limit=1000"
+        method: GET
+        validate_certs: false
+        headers:
+          Authorization: "Bearer {{ user_token_input.user_input }}"
+          Accept: "application/json"
+      register: existing_tags_response
+
+    - name: Adding missing tags
+      ansible.builtin.uri:
+        url: "{{ firefly_url }}/api/v1/tags"
+        method: POST
+        validate_certs: false
+        headers:
+          Authorization: "Bearer {{ user_token_input.user_input }}"
+          Accept: "application/json"
+          Content-Type: "application/json"
+        body: "{{ item | to_json }}"
+        body_format: json
+      loop: "{{ firefly_tags | rejectattr('tag', 'in', existing_tags_response.json.data | map(attribute='attributes.tag') | list) | list }}"
+      loop_control:
+        label: "{{ item.tag }}"
+
+    - name: Updating existing tags
+      ansible.builtin.uri:
+        url: "{{ firefly_url }}/api/v1/tags/{{ (existing_tags_response.json.data | selectattr('attributes.tag', 'equalto', item.tag) | first).id }}"
+        method: PUT
+        validate_certs: false
+        headers:
+          Authorization: "Bearer {{ user_token_input.user_input }}"
+          Accept: "application/json"
+          Content-Type: "application/json"
+        body: "{{ item | to_json }}"
+        body_format: json
+      loop: "{{ firefly_tags | selectattr('tag', 'in', existing_tags_response.json.data | map(attribute='attributes.tag') | list) | list }}"
+      loop_control:
+        label: "{{ item.tag }}"
+
+    # Configure rule groups
+    - name: Retrieving existing rule groups
+      ansible.builtin.uri:
+        url: "{{ firefly_url }}/api/v1/rule-groups"
+        method: GET
+        validate_certs: false
+        headers:
+          Authorization: "Bearer {{ user_token_input.user_input }}"
+          Accept: "application/json"
+      register: existing_rule_groups_response
+
+    - name: Adding missing rule groups
+      ansible.builtin.uri:
+        url: "{{ firefly_url }}/api/v1/rule-groups"
+        method: POST
+        validate_certs: false
+        headers:
+          Authorization: "Bearer {{ user_token_input.user_input }}"
+          Accept: "application/json"
+          Content-Type: "application/json"
+        body: "{{ item | to_json }}"
+        body_format: json
+        status_code: 200
+      loop: "{{ firefly_rule_groups | rejectattr('title', 'in', existing_rule_groups_response.json.data | map(attribute='attributes.title') | list) | list }}"
+      loop_control:
+        label: "{{ item.title }}"
+
+    - name: Updating existing rule groups
+      ansible.builtin.uri:
+        url: "{{ firefly_url }}/api/v1/rule-groups/{{ (existing_rule_groups_response.json.data | selectattr('attributes.title', 'equalto', item.title) | first).id }}"
+        method: PUT
+        validate_certs: false
+        headers:
+          Authorization: "Bearer {{ user_token_input.user_input }}"
+          Accept: "application/json"
+          Content-Type: "application/json"
+        body: "{{ item | to_json }}"
+        body_format: json
+      loop: "{{ firefly_rule_groups | selectattr('title', 'in', existing_rule_groups_response.json.data | map(attribute='attributes.title') | list) | list }}"
+      loop_control:
+        label: "{{ item.title }}"
+
+    # Configure rules
+    - name: Retrieving rule groups again to get the ids of newly created groups
+      ansible.builtin.uri:
+        url: "{{ firefly_url }}/api/v1/rule-groups"
+        method: GET
+        validate_certs: false
+        headers:
+          Authorization: "Bearer {{ user_token_input.user_input }}"
+          Accept: "application/json"
+      register: rule_groups_response
+
+    - name: Retrieving existing rules
+      ansible.builtin.uri:
+        url: "{{ firefly_url }}/api/v1/rules?limit=1000"
+        method: GET
+        validate_certs: false
+        headers:
+          Authorization: "Bearer {{ user_token_input.user_input }}"
+          Accept: "application/json"
+      register: existing_rules_response
+
+    - name: Building the rule group and existing rule id lookups
+      ansible.builtin.set_fact:
+        rule_group_ids: "{{ dict(rule_groups_response.json.data | map(attribute='attributes.title') | zip(rule_groups_response.json.data | map(attribute='id'))) }}"
+        existing_rule_ids: >-
+          {{ dict(existing_rules_response.json.data
+                  | map(attribute='attributes')
+                  | map(attribute='rule_group_title')
+                  | zip(existing_rules_response.json.data | map(attribute='attributes.title'))
+                  | map('join', '/')
+                  | zip(existing_rules_response.json.data | map(attribute='id'))) }}
+
+    - name: Adding missing rules
+      ansible.builtin.uri:
+        url: "{{ firefly_url }}/api/v1/rules"
+        method: POST
+        validate_certs: false
+        headers:
+          Authorization: "Bearer {{ user_token_input.user_input }}"
+          Accept: "application/json"
+          Content-Type: "application/json"
+        body: "{{ item | combine({'rule_group_id': rule_group_ids[item.rule_group]}) | to_json }}"
+        body_format: json
+      loop: "{{ firefly_rules }}"
+      loop_control:
+        label: "{{ item.rule_group }}/{{ item.title }}"
+      when: (item.rule_group ~ '/' ~ item.title) not in existing_rule_ids
+
+    - name: Updating existing rules
+      ansible.builtin.uri:
+        url: "{{ firefly_url }}/api/v1/rules/{{ existing_rule_ids[item.rule_group ~ '/' ~ item.title] }}"
+        method: PUT
+        validate_certs: false
+        headers:
+          Authorization: "Bearer {{ user_token_input.user_input }}"
+          Accept: "application/json"
+          Content-Type: "application/json"
+        body: "{{ item | combine({'rule_group_id': rule_group_ids[item.rule_group]}) | to_json }}"
+        body_format: json
+      loop: "{{ firefly_rules }}"
+      loop_control:
+        label: "{{ item.rule_group }}/{{ item.title }}"
+      when: (item.rule_group ~ '/' ~ item.title) in existing_rule_ids
+
+- name: Start/Stop container {{ container_id }} - {{ container_name }} as per settings
+  hosts: pve1
+  tasks:
+    - name: "Stop container when requested"
+      ansible.builtin.shell:
+        cmd: pct stop {{ container_id }}
+      when: not (container_start | default(false))
+
+    - name: "Get container status"
+      ansible.builtin.command:
+        cmd: pct status {{ container_id }}
+      register: container_status
+
+    - name: "Display container status"
+      debug:
+        msg: "Container {{ container_id }} status: {{ container_status.stdout }}"

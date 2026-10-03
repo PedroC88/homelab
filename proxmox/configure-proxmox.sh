@@ -13,6 +13,7 @@ ifUpdateSystem=$(grep -E '^updateSystem: yes' "$deploymentSettings")
 ifGenerateProxmoxSslCert=$(grep -E '^generateProxmoxSslCert: yes' "$deploymentSettings")
 ifGenerateProxmoxSshKey=$(grep -E '^generateProxmoxSshKey: yes' "$deploymentSettings")
 ifDeployFirewalls=$(grep -E '^deployFirewalls: yes' "$deploymentSettings")
+ifUpdateContainers=$(grep -E '^updateContainers: yes' "$deploymentSettings")
 ifInstallAnsible=$(grep -E '^installAnsible: yes' "$deploymentSettings")
 ifUpdateProxmoxDataCenterSettings=$(grep -E '^updateProxmoxDataCenterSettings: yes' "$deploymentSettings")
 ifDeployTrueNasVM=$(grep -E '^deployTrueNasVM: yes' "$deploymentSettings")
@@ -39,6 +40,7 @@ ifDeployChartinSites=$(grep -E '^deployChartinSites: yes' "$deploymentSettings")
 ifDeployCharterNextCloud=$(grep -E '^deployCharterNextCloud: yes' "$deploymentSettings")
 ifDeployPaperlessNgx=$(grep -E '^deployPaperlessNgx: yes' "$deploymentSettings")
 ifDeployN8nContainer=$(grep -E '^deployN8nContainer: yes' "$deploymentSettings")
+ifDeployFireFlyContainer=$(grep -E '^deployFireFlyContainer: yes' "$deploymentSettings")
 
 if [[ ! -z $ifUpdateSystem ]]; then
     if update-system -yes; then
@@ -99,6 +101,20 @@ if [[ ! -z $ifDeployFirewalls ]]; then
     fi
 elif [[ ! $ifSkipSilently ]]; then
     echo -e "${YELLOW}Skipping Proxmox Firewall deployment.${NC}"
+fi
+
+if [[ ! -z $ifUpdateContainers ]]; then
+    echo "Updating Proxmox host and containers..."
+    if ! ansible-playbook \
+            -i "./ansible/inventories/pve1-inventory.ini" \
+            -e "@./ansible/variables/source-code-variables.yml" \
+            -e "@./ansible/variables/proxmox-infrastructure.yml" \
+            ansible/playbooks/proxmox/update-containers.yml; then
+        echo -e "$FINAL_MESSAGE_ERROR"
+        exit 1
+    fi
+elif [[ ! $ifSkipSilently ]]; then
+    echo -e "${YELLOW}Skipping Proxmox host and container updates.${NC}"
 fi
 
 if [[ ! -z $ifInstallAnsible ]]; then
@@ -410,6 +426,13 @@ if [[ ! -z $ifDeployN8nContainer ]]; then
     deploy-container "n8n" || exit 1
 elif [[ ! $ifSkipSilently ]]; then
     echo -e "${YELLOW}Skipping n8n container deployment.${NC}"
+fi
+
+# Deploy the FireFly III container using Ansible
+if [[ ! -z $ifDeployFireFlyContainer ]]; then
+    deploy-container "firefly" || exit 1
+elif [[ ! $ifSkipSilently ]]; then
+    echo -e "${YELLOW}Skipping FireFly container deployment.${NC}"
 fi
 
 # -- No more code after this line --
