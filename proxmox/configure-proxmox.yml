@@ -19,6 +19,7 @@ deployHassVM: no
 configureMountPoints: no
 deployPlexContainer: no
 deployTorrentsContainer: no
+deployFireFlyContainer: no
 deployEmailFinderContainer: no
 deployAiContainer: no
 deployEnteContainer: no
@@ -30,4 +31,3 @@ deployChartinSites: no
 deployCharterNextCloud: no
 deployPaperlessNgx: no
 deployN8nContainer: no
-deployFireFlyContainer: no
