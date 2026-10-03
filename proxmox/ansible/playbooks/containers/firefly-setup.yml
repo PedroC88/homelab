@@ -241,7 +241,6 @@
       ansible.builtin.set_fact:
         user_token_input:
           user_input: "eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9.eyJhdWQiOiIwMWEwNWYxOS05NTE4LTcyMGYtYjlkOS1jYzA5MWI4ZDBiYWIiLCJqdGkiOiJjZTY3ZDZkM2UyOTIzNzA2ZDU2ZDE5ZGEzOTkwMWE2MTFhNGZlZjEzZTkyYzhkYzI5NzMxMGIwNTBhZGFlYjEwNWZjYzdiM2ZlY2EzYzg3MyIsImlhdCI6MTc4ODMwMTkxNC4xNjM3OTEsIm5iZiI6MTc4ODMwMTkxNC4xNjM3OTQsImV4cCI6MTgxOTgzNzkxNC4xMTgzMzUsInN1YiI6IjEiLCJzY29wZXMiOltdfQ.UVmfAZMY5JhFd4-8TyA5g3Qa9UegW0mTR7IqN0WwIFrnjpP0teuj-3TYocLknBWzxIX5aXYHCH_xSVtQHbIea7wJUMnx1kokN8CtLWIv7-i0Wzlg65JpePO9L-9L6keXdMTg6PRO5QNDFM-uYXaq0RvOXhMzhVIPAvGDfk32t1CDDNcPY2lnW2gzhJuU9uf_vcxQMjsImOykgxVUZUdZI6i7SVU5oJ0d_zcb32W4pasPj4D66esu56TkA3JMqFKB6AhNCjIpVtkappx7qPBjp0H9LFm1ezaBLsKvXCqs9EH1pKgfob0Cn2rEaQbo0PPOK73-ueDm6PLQ5uy0Jsw1j8VFaXtOeHn2Wuf4Coce5SDT9Pu6_B0LOaelvFO9I3PG5qGbvnZgbC6IAVCLu84dxPu-cNLxPv3A7DyZ7N_M_Cp4280o5H3T5XeGfRgSF3NHc5B1HLTdvmokrN4O4P6Wvyx7IeJMM2W9fGWy_qAxH-AXbTQ_YZskCiQ3EFWJ5UnplYYDWj4QrnLGncEEJXXS4aUKjhJ-fo-tR6LAEfYucQdq8o5klAtfFQzvGncSNslrb8qkJso5cuWifJ7xhluevphaF3_GIYz6U7KOryhntuyBgfkNjCRqEspyduK1AItiH7a6No3-sZMP0vNtO_K4a5ocE_VLwKQ4b_q1HXkoAis"
-          #k7$mP9qlX2Nr!4#v
 
     # Configure Currencies
     - name: Retrieving existing currencies from FireFly III API
@@ -587,6 +586,115 @@
         body_format: json
       loop: "{{ existing_subscriptions }}"
       when: existing_subscriptions | length > 0
+
+    # Enable optional transaction fields (attachments and notes)
+    - name: Retrieving the optional transaction fields preference
+      ansible.builtin.uri:
+        url: "{{ firefly_url }}/api/v1/preferences/transaction_journal_optional_fields"
+        method: GET
+        validate_certs: false
+        headers:
+          Authorization: "Bearer {{ user_token_input.user_input }}"
+          Accept: "application/json"
+      register: optional_fields_response
+
+    - name: Enabling attachments and notes on transactions
+      ansible.builtin.uri:
+        url: "{{ firefly_url }}/api/v1/preferences/transaction_journal_optional_fields"
+        method: PUT
+        validate_certs: false
+        headers:
+          Authorization: "Bearer {{ user_token_input.user_input }}"
+          Accept: "application/json"
+          Content-Type: "application/json"
+        body:
+          data: "{{ (optional_fields_response.json.data.attributes.data or {}) | combine({'attachments': true, 'notes': true}) }}"
+        body_format: json
+      when: >-
+        not (optional_fields_response.json.data.attributes.data.attachments | default(false))
+        or not (optional_fields_response.json.data.attributes.data.notes | default(false))
+
+    # Configure categories
+    - name: Retrieving existing categories
+      ansible.builtin.uri:
+        url: "{{ firefly_url }}/api/v1/categories?limit=1000"
+        method: GET
+        validate_certs: false
+        headers:
+          Authorization: "Bearer {{ user_token_input.user_input }}"
+          Accept: "application/json"
+      register: existing_categories_response
+
+    - name: Adding missing categories
+      ansible.builtin.uri:
+        url: "{{ firefly_url }}/api/v1/categories"
+        method: POST
+        validate_certs: false
+        headers:
+          Authorization: "Bearer {{ user_token_input.user_input }}"
+          Accept: "application/json"
+          Content-Type: "application/json"
+        body: "{{ item | to_json }}"
+        body_format: json
+      loop: "{{ firefly_categories | rejectattr('name', 'in', existing_categories_response.json.data | map(attribute='attributes.name') | list) | list }}"
+      loop_control:
+        label: "{{ item.name }}"
+
+    - name: Updating existing categories
+      ansible.builtin.uri:
+        url: "{{ firefly_url }}/api/v1/categories/{{ (existing_categories_response.json.data | selectattr('attributes.name', 'equalto', item.name) | first).id }}"
+        method: PUT
+        validate_certs: false
+        headers:
+          Authorization: "Bearer {{ user_token_input.user_input }}"
+          Accept: "application/json"
+          Content-Type: "application/json"
+        body: "{{ item | to_json }}"
+        body_format: json
+      loop: "{{ firefly_categories | selectattr('name', 'in', existing_categories_response.json.data | map(attribute='attributes.name') | list) | list }}"
+      loop_control:
+        label: "{{ item.name }}"
+
+    # Configure tags
+    - name: Retrieving existing tags
+      ansible.builtin.uri:
+        url: "{{ firefly_url }}/api/v1/tags?limit=1000"
+        method: GET
+        validate_certs: false
+        headers:
+          Authorization: "Bearer {{ user_token_input.user_input }}"
+          Accept: "application/json"
+      register: existing_tags_response
+
+    - name: Adding missing tags
+      ansible.builtin.uri:
+        url: "{{ firefly_url }}/api/v1/tags"
+        method: POST
+        validate_certs: false
+        headers:
+          Authorization: "Bearer {{ user_token_input.user_input }}"
+          Accept: "application/json"
+          Content-Type: "application/json"
+        body: "{{ item | to_json }}"
+        body_format: json
+      loop: "{{ firefly_tags | rejectattr('tag', 'in', existing_tags_response.json.data | map(attribute='attributes.tag') | list) | list }}"
+      loop_control:
+        label: "{{ item.tag }}"
+
+    - name: Updating existing tags
+      ansible.builtin.uri:
+        url: "{{ firefly_url }}/api/v1/tags/{{ (existing_tags_response.json.data | selectattr('attributes.tag', 'equalto', item.tag) | first).id }}"
+        method: PUT
+        validate_certs: false
+        headers:
+          Authorization: "Bearer {{ user_token_input.user_input }}"
+          Accept: "application/json"
+          Content-Type: "application/json"
+        body: "{{ item | to_json }}"
+        body_format: json
+      loop: "{{ firefly_tags | selectattr('tag', 'in', existing_tags_response.json.data | map(attribute='attributes.tag') | list) | list }}"
+      loop_control:
+        label: "{{ item.tag }}"
 
     # Configure rule groups
     - name: Retrieving existing rule groups
