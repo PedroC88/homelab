@@ -36,7 +36,7 @@ himalaya_email_accounts:
     card: jetblue
     ai_model: "Qwen/Qwen3-8B-GGUF"
     ai_api_key: c98ec83678a25f6753c692912916de439bb415de4279749c094e2c658ca35096
-    ai_agent_port: 11805
+    ai_agent_port: 11800
 
   - provider: gmail
     email: "pedrocesar88@gmail.com"
@@ -46,7 +46,7 @@ himalaya_email_accounts:
     card: qik
     ai_model: "Qwen/Qwen3-8B-GGUF"
     ai_api_key: c98ec83678a25f6753c692912916de439bb415de4279749c094e2c658ca35096
-    ai_agent_port: 11805
+    ai_agent_port: 11800
 
   # Outlook searches must be ascii only
   - provider: outlook
@@ -57,5 +57,5 @@ himalaya_email_accounts:
     card: promerica
     ai_model: "Qwen/Qwen3-8B-GGUF"
     ai_api_key: c98ec83678a25f6753c692912916de439bb415de4279749c094e2c658ca35096
-    ai_agent_port: 11805
+    ai_agent_port: 11800
 ai_agent_ip: "{{ proxmox_network_subnet }}.118"

@@ -21,10 +21,14 @@ refresh_tokens() {
 create_withdrawal_transaction_request() {
     local jsonResponse=$1
     local card=$2
+    local envelopeId=$3
+    local postingDate
+    postingDate=$(date '+%Y-%m-%d %H:%M:%S %z')
 
     jq -n \
         --argjson transaction "$jsonResponse" \
         --arg card "$card" \
+        --arg notes "Email ID: $envelopeId"$'\n'"Posting date: $postingDate" \
         '{
             apply_rules: true,
             transactions: [
@@ -34,6 +38,7 @@ create_withdrawal_transaction_request() {
                   type: "withdrawal",
                   amount: ($transaction.amount | tostring),
                   currency: $transaction.currency,
+                  notes: $notes,
                   source_name: ("TC " + $card + " " + $transaction.currency),
                   destination_name: $transaction.description
               }
@@ -44,10 +49,14 @@ create_withdrawal_transaction_request() {
 create_transfer_transaction_request() {
     local jsonResponse=$1
     local card=$2
+    local envelopeId=$3
+    local postingDate
+    postingDate=$(date '+%Y-%m-%d %H:%M:%S %z')
 
     jq -n \
         --argjson transaction "$jsonResponse" \
         --arg card "$card" \
+        --arg notes "Email ID: $envelopeId"$'\n'"Posting date: $postingDate" \
         '{
             apply_rules: true,
             transactions: [
@@ -57,6 +66,7 @@ create_transfer_transaction_request() {
                   type: "transfer",
                   amount: ($transaction.amount | tostring),
                   currency: $transaction.currency,
+                  notes: $notes,
                   source_name: "Cuenta Corriente",
                   destination_name: ("TC " + $card + " " + $transaction.currency)
               }
@@ -118,7 +128,7 @@ process_email_filter() {
             continue
         fi
 
-        echo "- Processing envelope ID: $envelopeId"
+        echo "- Processing envelope ID: $envelopeId from $envelopeDate"
         message_read_command=(himalaya -a "$provider" message read "$envelopeId")
         if [ "${debug_mode:-false}" = true ]; then
             message_read_command+=(--log-level debug)
@@ -181,9 +191,9 @@ process_email_filter() {
         echo "  - Posting expense to Firefly III"
         currency=$(jq -r '.currency' <<< "$jsonResponse") || { echo "  - Failed to extract currency from JSON response"; continue; }
         if [ "$transaction_type" = "expenses" ]; then
-            fireFlyRequest=$(create_withdrawal_transaction_request "$jsonResponse" "$card") || { echo "  - Failed to construct Firefly III request"; continue; }
+            fireFlyRequest=$(create_withdrawal_transaction_request "$jsonResponse" "$card" "$envelopeId") || { echo "  - Failed to construct Firefly III request"; continue; }
         else
-            fireFlyRequest=$(create_transfer_transaction_request "$jsonResponse" "$card") || { echo "  - Failed to construct Firefly III request"; continue; }
+            fireFlyRequest=$(create_transfer_transaction_request "$jsonResponse" "$card" "$envelopeId") || { echo "  - Failed to construct Firefly III request"; continue; }
         fi
 
         # echo "fireFlyRequest: $fireFlyRequest"

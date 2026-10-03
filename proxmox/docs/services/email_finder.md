@@ -52,12 +52,12 @@ The playbook pauses so you can authorize the accounts:
 
 `email-finder-process.sh` runs as a lingering systemd **user** service of `email_finder`, so it starts at boot without a login. It restarts itself 30 minutes after each run ends (`Restart=always`, `RestartSec=30min`).
 
-### 30-minute trigger vs 2-day lookback
+### 30-minute trigger vs 1-day lookback
 
-The script runs every 30 minutes, but by default it searches emails since **2 days ago**. These are different things:
+The script runs every 30 minutes, but by default it searches emails from **1 day ago** (yesterday, inclusive). These are different things:
 
 - The **30 minutes** is how quickly new emails get picked up.
-- The **2 days** is a safety buffer: if an email fails to process (AI agent down, late-arriving mail, token issue), it is retried on every following run until it falls out of the window.
+- The **1 day** is a safety buffer: if an email fails to process (AI agent down, late-arriving mail, token issue), it is retried on every following run until it falls out of the window.
 
 Re-processing the same emails is expected. To process from a specific date, run the script manually:
 

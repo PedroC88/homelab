@@ -14,7 +14,7 @@ Extraction rules:
 - Map "Reversado" to a negative amount with status "approved".
 - Map "RD$" or "Peso dominicano" to "DOP"; map "US$" or "Dólar estadounidense" to "USD".
 - If present, ignore the propery "Balance Disponible"
-- Convert dates from DD/MM/YYYY to YYYY-MM-DD.
+- Convert dates from MM/DD/YYYY to YYYY-MM-DD.
 - Email text may contain extra whitespace, line breaks inside a table cell, HTML/MIME artifacts, or quoted-printable encoding. Join wrapped merchant text when needed, decode obvious email-encoding artifacts, and ignore signatures, links, disclaimers, and attachment metadata.
 - Do not guess missing or ambiguous values. Use null for any field that cannot be determined from the email.
 - Return only the JSON object: no Markdown, explanation, or additional text.

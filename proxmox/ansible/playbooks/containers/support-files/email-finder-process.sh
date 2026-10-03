@@ -24,11 +24,11 @@ fi
 if [[ $min_date_arg =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] \
     && parsed_min_date=$(date -d "$min_date_arg" +%F 2>/dev/null) \
     && [ "$parsed_min_date" = "$min_date_arg" ]; then
-    email_finder_min_date=$(date -d "$parsed_min_date - 1 day" +%F)
+    email_finder_min_date=$parsed_min_date
 else
-    # For automatic processing we go back two days instead of one, to give some buffer for late-arriving emails,
-    # and to allow retries the next day if the the ones coming in EoD fail
-    email_finder_min_date=$(date -d "2 days ago" +%F)
+    # For automatic processing we go back one day, to give some buffer for late-arriving emails,
+    # and to allow retries the next day if the ones coming in EoD fail
+    email_finder_min_date=$(date -d "1 day ago" +%F)
 fi
 
 umask 077
@@ -98,7 +98,7 @@ for card in $emailFinderCards; do
     echo -e ""
     echo "> $provider expenses filter: $expenses_filter"
     echo "> $provider payments filter: $payments_filter"
-    echo "> messages AFTER: $email_finder_min_date"
+    echo "> messages from: $email_finder_min_date"
     echo -e "\n"
 
     # Processing expenses based on expenses_filter

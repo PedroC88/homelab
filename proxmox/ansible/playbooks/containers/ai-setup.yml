@@ -115,7 +115,6 @@
         mode: '0400'
       loop: "{{ llama_models }}"
 
-    #TODO: Port {{ container_id }}05 is used temporarily while setting up an older container (it should be changed to 00)
     - name: Creating model services for llama.cpp
       ansible.builtin.copy:
         dest: "/etc/systemd/system/{{ llama_service_name }}-{{ item.id }}.service"
@@ -135,7 +134,7 @@
           # Execution command pointing to your build binary and model parameters
           ExecStart={{ container_default_user_home_path }}/llama.cpp/build/bin/llama-server \
             --hf-repo {{ item.huggingfaceModel }} \
-            --port {{ container_id }}0{{ (model_index | int) + 5 }} \
+            --port {{ container_id }}0{{ model_index }} \
             --threads {{ item.llama_threads }} \
             --threads-batch {{ item.llama_threads }} \
             --parallel {{ item.llama_parallel_slots }} \
@@ -163,3 +162,20 @@
         enabled: true
         daemon_reload: false
       loop: "{{ llama_models }}"
+
+- name: Start/Stop container {{ container_id }} - {{ container_name }} as per settings
+  hosts: pve1
+  tasks:
+    - name: "Stop container when requested"
+      ansible.builtin.shell:
+        cmd: pct stop {{ container_id }}
+      when: not (container_start | default(false))
+
+    - name: "Get container status"
+      ansible.builtin.command:
+        cmd: pct status {{ container_id }}
+      register: container_status
+
+    - name: "Display container status"
+      debug:
+        msg: "Container {{ container_id }} status: {{ container_status.stdout }}"
