@@ -218,7 +218,7 @@
         group: "{{ container_default_user_group }}"
         mode: '0660'
 
-    - name: Copying email-finder-process.sh to the Email Finder configuration directory
+    - name: Copying email-finder-process*.sh to the Email Finder configuration directory
       ansible.builtin.copy:
         src: "{{ item }}"
         dest: "{{ emailfinder_config_dir }}/{{ item | basename }}"

@@ -92,8 +92,8 @@ for card in $emailFinderCards; do
     ai_model=$(jq -er '.ai_model' <<< "$config")
     ai_api_key=$(jq -er '.ai_api_key' <<< "$config")
     ai_agent_port=$(jq -er '.ai_agent_port' <<< "$config")
-    expenses_prompt_file="$emailFinder_configDir/email-finder-prompts-expenses-$card.txt"
-    payments_prompt_file="$emailFinder_configDir/email-finder-prompts-payments-$card.txt"
+    expenses_prompt_file="$emailFinder_configDir/email-finder-prompts-$card-expenses.txt"
+    payments_prompt_file="$emailFinder_configDir/email-finder-prompts-$card-payments.txt"
 
     echo -e ""
     echo "> $provider expenses filter: $expenses_filter"

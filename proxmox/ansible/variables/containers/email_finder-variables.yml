@@ -40,8 +40,8 @@ himalaya_email_accounts:
 
   - provider: gmail
     email: "pedrocesar88@gmail.com"
-    expenses_filter: from notificaciones@qik.do and (subject \"Usaste tu tarjeta de crédito Qik Pro\" or subject \"Se reversó una transacción en tu tarjeta de crédito Qik Pro\")
-    payments_filter: ''
+    expenses_filter: from notificaciones@qik.do and subject \"Usaste tu tarjeta de crédito Qik Pro\"
+    payments_filter: from notificaciones@qik.do and subject \"Se reversó una transacción en tu tarjeta de crédito Qik Pro\"
     mailbox: "INBOX"
     card: qik
     ai_model: "Qwen/Qwen3-8B-GGUF"
