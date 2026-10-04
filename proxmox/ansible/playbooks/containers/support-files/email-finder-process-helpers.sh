@@ -113,7 +113,7 @@ process_email_filter() {
     fi
 
     if [ -z "$envelopes" ] || [ "$envelopes" = "[]" ]; then
-        echo -e "===========   No new envelopes to process for $card   ===========\n"
+        echo "> No new $transaction_type envelopes for $card"
         return 0
     fi
 
@@ -124,7 +124,7 @@ process_email_filter() {
 
         # Filtering out envelopes that have already been processed
         if grep -Fxq "$envelopeId" <<< "$processedEnvelopeIds"; then
-            echo "- Skipping envelope ID: $envelopeId as it has already been processed"
+            echo "- Skipping envelope ID: $envelopeId from $envelopeDate: already processed"
             continue
         fi
 

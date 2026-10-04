@@ -44,10 +44,6 @@ mkdir -p "$himalaya_configDir" -m 0770
 mkdir -p "$emailFinder_dataDir" -m 0770
 mkdir -p "$emailFinder_configDir" -m 0770
 
-# echo "Himalaya configuration directory: $himalaya_configDir"
-# echo "Email Finder data directory: $emailFinder_dataDir"
-# echo "Email Finder configuration directory: $emailFinder_configDir"
-
 # Checking if the Himalaya configuration file exists
 if [ ! -f "$himalaya_configFile" ]; then
     echo "Himalaya configuration file does not exist: $himalaya_configFile"
@@ -55,13 +51,8 @@ if [ ! -f "$himalaya_configFile" ]; then
     exit 1
 fi
 
-# echo "Found Himalaya configuration file: $himalaya_configFile"
-# echo "Identifying user accounts..."
+#Identifying user accounts
 emailAccounts=$(grep -Po "^email = \"(\K[^\"]+)" "$himalaya_configFile")
-
-# for email in $emailAccounts; do
-#     echo "  - $email"
-# done
 
 # Checking if the Email Finder configuration file exists
 if [ ! -f "$emailFinder_configFile" ]; then
@@ -72,7 +63,6 @@ emailfinder_config=$(cat "$emailFinder_configFile" | jq)
 ai_agent_ip=$(jq -r '.ai_agent_ip' <<< "$emailfinder_config")
 
 # Processing cards
-echo ""
 emailFinderCards=$(jq -r '.accounts | keys[]' <<< "$emailfinder_config")
 #card='jetblue'
 for card in $emailFinderCards; do
@@ -95,19 +85,21 @@ for card in $emailFinderCards; do
     expenses_prompt_file="$emailFinder_configDir/email-finder-prompts-$card-expenses.txt"
     payments_prompt_file="$emailFinder_configDir/email-finder-prompts-$card-payments.txt"
 
-    echo -e ""
     echo "> $provider expenses filter: $expenses_filter"
-    echo "> $provider payments filter: $payments_filter"
+    echo "> $provider payments filter: ${payments_filter:-'-'}"
     echo "> messages from: $email_finder_min_date"
-    echo -e "\n"
 
     # Processing expenses based on expenses_filter
     if [ -n "$expenses_filter" ]; then
         process_email_filter "$card" "$provider" "$expenses_filter" "$expenses_prompt_file" expenses "$email_finder_min_date" "$ai_api_key"
+    else
+        echo "> No expenses filter defined for $card"
     fi
 
     # Processing Payments based on payments_filter
     if [ -n "$payments_filter" ]; then
         process_email_filter "$card" "$provider" "$payments_filter" "$payments_prompt_file" payments "$email_finder_min_date" "$ai_api_key"
+    else
+        echo "> No payments filter defined for $card"
     fi
 done
