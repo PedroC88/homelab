@@ -41,6 +41,12 @@
         description: https://192.168.4.117:11700
         siteMonitor: https://192.168.4.117:11700
 
+    - FireFly Integrator:
+        href: http://192.168.4.119:11900
+        icon: firefly
+        description: http://192.168.4.119:11900
+        siteMonitor: http://192.168.4.119:11900
+
 - Personal Internal and Support Services:
     - Proxmox (pve1):
         href: https://192.168.4.99:8006
@@ -77,6 +83,12 @@
         icon: prometheus
         description: https://192.168.4.102:9090
         siteMonitor: https://192.168.4.102:9090
+
+    - Qwen3-8B:
+        href: http://192.168.4.118:11800
+        icon: sh-llama-cpp
+        description: http://192.168.4.118:11800
+        siteMonitor: http://192.168.4.118:11800/health
 
 - Charter Public Services:
     - corredorescharter.com (public):

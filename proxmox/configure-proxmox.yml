@@ -20,8 +20,8 @@ configureMountPoints: no
 deployPlexContainer: no
 deployTorrentsContainer: no
 deployFireFlyContainer: no
-deployEmailFinderContainer: no
 deployAiContainer: no
+deployFireflyIntegratorContainer: no
 deployEnteContainer: no
 deployEntePostInstallSetup: no
 deployKaliVM: no

@@ -29,8 +29,9 @@ ifDeployHassVM=$(grep -E '^deployHassVM: yes' "$deploymentSettings")
 ifConfigureMountPoints=$(grep -E '^configureMountPoints: yes' "$deploymentSettings")
 ifDeployPlexContainer=$(grep -E '^deployPlexContainer: yes' "$deploymentSettings")
 ifDeployTorrentsContainer=$(grep -E '^deployTorrentsContainer: yes' "$deploymentSettings")
-ifDeployEmailFinderContainer=$(grep -E '^deployEmailFinderContainer: yes' "$deploymentSettings")
+ifDeployFireFlyContainer=$(grep -E '^deployFireFlyContainer: yes' "$deploymentSettings")
 ifDeployAiContainer=$(grep -E '^deployAiContainer: yes' "$deploymentSettings")
+ifDeployFireflyIntegratorContainer=$(grep -E '^deployFireflyIntegratorContainer: yes' "$deploymentSettings")
 ifDeployEnteContainer=$(grep -E '^deployEnteContainer: yes' "$deploymentSettings")
 ifDeployEntePostInstallSetup=$(grep -E '^deployEntePostInstallSetup: yes' "$deploymentSettings")
 ifDeployKaliVM=$(grep -E '^deployKaliVM: yes' "$deploymentSettings")
@@ -40,7 +41,6 @@ ifDeployChartinSites=$(grep -E '^deployChartinSites: yes' "$deploymentSettings")
 ifDeployCharterNextCloud=$(grep -E '^deployCharterNextCloud: yes' "$deploymentSettings")
 ifDeployPaperlessNgx=$(grep -E '^deployPaperlessNgx: yes' "$deploymentSettings")
 ifDeployN8nContainer=$(grep -E '^deployN8nContainer: yes' "$deploymentSettings")
-ifDeployFireFlyContainer=$(grep -E '^deployFireFlyContainer: yes' "$deploymentSettings")
 
 if [[ ! -z $ifUpdateSystem ]]; then
     if update-system -yes; then
@@ -338,18 +338,24 @@ elif [[ ! $ifSkipSilently ]]; then
     echo -e "${YELLOW}Skipping Torrents container deployment.${NC}"
 fi
 
-# Deploy the Email Finder container using Ansible
-if [[ ! -z $ifDeployEmailFinderContainer ]]; then
-    deploy-container "email_finder" || exit 1
+# Deploy the FireFly III container using Ansible
+if [[ ! -z $ifDeployFireFlyContainer ]]; then
+    deploy-container "firefly" || exit 1
 elif [[ ! $ifSkipSilently ]]; then
-    echo -e "${YELLOW}Skipping Email Finder container deployment.${NC}"
+    echo -e "${YELLOW}Skipping FireFly container deployment.${NC}"
 fi
-
 # Deploy the AI container using Ansible
 if [[ ! -z $ifDeployAiContainer ]]; then
     deploy-container "ai" || exit 1
 elif [[ ! $ifSkipSilently ]]; then
     echo -e "${YELLOW}Skipping AI container deployment.${NC}"
+fi
+
+# Deploy the Firefly Integrator container using Ansible
+if [[ ! -z $ifDeployFireflyIntegratorContainer ]]; then
+    deploy-container "firefly_integrator" || exit 1
+elif [[ ! $ifSkipSilently ]]; then
+    echo -e "${YELLOW}Skipping Firefly Integrator container deployment.${NC}"
 fi
 
 # Deploy the Ente container using Ansible
@@ -426,13 +432,6 @@ if [[ ! -z $ifDeployN8nContainer ]]; then
     deploy-container "n8n" || exit 1
 elif [[ ! $ifSkipSilently ]]; then
     echo -e "${YELLOW}Skipping n8n container deployment.${NC}"
-fi
-
-# Deploy the FireFly III container using Ansible
-if [[ ! -z $ifDeployFireFlyContainer ]]; then
-    deploy-container "firefly" || exit 1
-elif [[ ! $ifSkipSilently ]]; then
-    echo -e "${YELLOW}Skipping FireFly container deployment.${NC}"
 fi
 
 # -- No more code after this line --

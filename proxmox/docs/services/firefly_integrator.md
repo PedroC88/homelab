@@ -1,4 +1,8 @@
-# Email Finder
+# Firefly Integrator
+
+The container hosts two services: **Email Finder** (below) and the [Firefly III integrator portal](https://github.com/PedroC88/firefly_iii_integrator), a Dockerized web app (installed with its `install.sh`, see `firefly_integrator_portal_install_url`) served over HTTP on port `11900` (`{{container_id}}00`).
+
+## Email Finder
 
 ## 🎯 Overview
 
@@ -8,24 +12,24 @@ Email Finder is a containerized pipeline that reads card-notification emails (ex
 
 ### Service
 
-- Set deployEmailFinderContainer in `configure-proxmox.yml`
+- Set deployFireflyIntegratorContainer in `configure-proxmox.yml`
    ``` yml
-   deployEmailFinderContainer: yes
+   deployFireflyIntegratorContainer: yes
    ```
 
-- `ansible/variables/containers/email_finder-variables.yml`
-- `ansible/playbooks/containers/email_finder-setup.yml`
+- `ansible/variables/containers/firefly_integrator-variables.yml`
+- `ansible/playbooks/containers/firefly_integrator-setup.yml`
 
 ### Firewall
-- Enable deploy_email_finder_firewall in `playbooks/proxmox/deploy-firewall.yml`
+- Enable deploy_firefly_integrator_firewall in `playbooks/proxmox/deploy-firewall.yml`
   ```yml
-  deploy_email_finder_firewall: true
+  deploy_firefly_integrator_firewall: true
   ```
-- `ansible/playbooks/proxmox/firewalls/119_email_finder.yml` (no inbound rules)
+- `ansible/playbooks/proxmox/firewalls/119_firefly_integrator.yml` (inbound 11900 from control devices)
 
 ## ⚙️ Configuration
 
-Accounts are defined in `himalaya_email_accounts` (`email_finder-variables.yml`). Each entry is one **card**: provider, email, expenses/payments filters, mailbox, AI model and agent port.
+Accounts are defined in `himalaya_email_accounts` (`firefly_integrator-variables.yml`). Each entry is one **card**: provider, email, expenses/payments filters, mailbox, AI model and agent port.
 
 - Outlook searches must be ASCII only.
 - Several cards can share the same email account (e.g. two Gmail cards on one address).
@@ -50,13 +54,13 @@ The playbook pauses so you can authorize the accounts:
 
 ## ⏱️ Scheduling
 
-`email-finder-process.sh` runs as a lingering systemd **user** service of `email_finder`, so it starts at boot without a login. It restarts itself 30 minutes after each run ends (`Restart=always`, `RestartSec=30min`).
+`email-finder-process.sh` runs as a lingering systemd **user** service of `email_finder`, so it starts at boot without a login. It restarts itself 1 hour after each run ends (`Restart=always`, `RestartSec=1h`).
 
-### 30-minute trigger vs 1-day lookback
+### 1-hour trigger vs 1-day lookback
 
-The script runs every 30 minutes, but by default it searches emails from **1 day ago** (yesterday, inclusive). These are different things:
+The script runs every hour, but by default it searches emails from **1 day ago** (yesterday, inclusive). These are different things:
 
-- The **30 minutes** is how quickly new emails get picked up.
+- The **1 minutes** is how quickly new emails get picked up.
 - The **1 day** is a safety buffer: if an email fails to process (AI agent down, late-arriving mail, token issue), it is retried on every following run until it falls out of the window.
 
 Re-processing the same emails is expected. To process from a specific date, run the script manually:

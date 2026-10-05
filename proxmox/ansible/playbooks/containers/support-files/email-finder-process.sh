@@ -24,11 +24,12 @@ fi
 if [[ $min_date_arg =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] \
     && parsed_min_date=$(date -d "$min_date_arg" +%F 2>/dev/null) \
     && [ "$parsed_min_date" = "$min_date_arg" ]; then
-    email_finder_min_date=$parsed_min_date
+    # Himalaya's "after" filter is exclusive, so subtract a day to include the requested date
+    email_finder_min_date=$(date -d "$parsed_min_date - 1 day" +%F)
 else
     # For automatic processing we go back one day, to give some buffer for late-arriving emails,
     # and to allow retries the next day if the ones coming in EoD fail
-    email_finder_min_date=$(date -d "1 day ago" +%F)
+    email_finder_min_date=$(date -d "2 days ago" +%F)
 fi
 
 umask 077
@@ -44,10 +45,6 @@ mkdir -p "$himalaya_configDir" -m 0770
 mkdir -p "$emailFinder_dataDir" -m 0770
 mkdir -p "$emailFinder_configDir" -m 0770
 
-# echo "Himalaya configuration directory: $himalaya_configDir"
-# echo "Email Finder data directory: $emailFinder_dataDir"
-# echo "Email Finder configuration directory: $emailFinder_configDir"
-
 # Checking if the Himalaya configuration file exists
 if [ ! -f "$himalaya_configFile" ]; then
     echo "Himalaya configuration file does not exist: $himalaya_configFile"
@@ -55,13 +52,8 @@ if [ ! -f "$himalaya_configFile" ]; then
     exit 1
 fi
 
-# echo "Found Himalaya configuration file: $himalaya_configFile"
-# echo "Identifying user accounts..."
+#Identifying user accounts
 emailAccounts=$(grep -Po "^email = \"(\K[^\"]+)" "$himalaya_configFile")
-
-# for email in $emailAccounts; do
-#     echo "  - $email"
-# done
 
 # Checking if the Email Finder configuration file exists
 if [ ! -f "$emailFinder_configFile" ]; then
@@ -72,7 +64,6 @@ emailfinder_config=$(cat "$emailFinder_configFile" | jq)
 ai_agent_ip=$(jq -r '.ai_agent_ip' <<< "$emailfinder_config")
 
 # Processing cards
-echo ""
 emailFinderCards=$(jq -r '.accounts | keys[]' <<< "$emailfinder_config")
 #card='jetblue'
 for card in $emailFinderCards; do
@@ -92,22 +83,24 @@ for card in $emailFinderCards; do
     ai_model=$(jq -er '.ai_model' <<< "$config")
     ai_api_key=$(jq -er '.ai_api_key' <<< "$config")
     ai_agent_port=$(jq -er '.ai_agent_port' <<< "$config")
-    expenses_prompt_file="$emailFinder_configDir/email-finder-prompts-expenses-$card.txt"
-    payments_prompt_file="$emailFinder_configDir/email-finder-prompts-payments-$card.txt"
+    expenses_prompt_file="$emailFinder_configDir/email-finder-prompts-$card-expenses.txt"
+    payments_prompt_file="$emailFinder_configDir/email-finder-prompts-$card-payments.txt"
 
-    echo -e ""
     echo "> $provider expenses filter: $expenses_filter"
-    echo "> $provider payments filter: $payments_filter"
-    echo "> messages from: $email_finder_min_date"
-    echo -e "\n"
+    echo "> $provider payments filter: ${payments_filter:-'-'}"
+    echo "> messages from: $(date -d "$email_finder_min_date + 1 day" +%F)"
 
     # Processing expenses based on expenses_filter
     if [ -n "$expenses_filter" ]; then
         process_email_filter "$card" "$provider" "$expenses_filter" "$expenses_prompt_file" expenses "$email_finder_min_date" "$ai_api_key"
+    else
+        echo "> No expenses filter defined for $card"
     fi
 
     # Processing Payments based on payments_filter
     if [ -n "$payments_filter" ]; then
         process_email_filter "$card" "$provider" "$payments_filter" "$payments_prompt_file" payments "$email_finder_min_date" "$ai_api_key"
+    else
+        echo "> No payments filter defined for $card"
     fi
 done
