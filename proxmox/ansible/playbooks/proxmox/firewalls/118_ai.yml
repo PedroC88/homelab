@@ -10,7 +10,7 @@
         dports: "{{ container_id }}00"
         action: ACCEPT
         log: info
-      - source: "+ipset_services_email_finder"
+      - source: "+ipset_services_firefly_integrator"
         proto: tcp
         dports: "{{ container_id }}00"
         action: ACCEPT

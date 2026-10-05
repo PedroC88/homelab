@@ -1,5 +1,5 @@
-- name: Create Email Finder File Share in NAS
-  hosts: email_finder
+- name: Configure container {{ container_id }} - {{ container_name }}
+  hosts: "{{ container_name }}"
   vars:
     ansible_user: root
   tasks:
@@ -19,8 +19,44 @@
           - gnupg
           - pass
           - unzip # temporarily needed for extracting Himalaya binaries
+          - openssl
         state: present
         update_cache: yes
+
+    # Install Docker (needed by the Firefly III manual transactions portal)
+    - name: Adding Docker's official GPG key
+      ansible.builtin.deb822_repository:
+        name: docker-ce
+        types: deb
+        uris: "https://download.docker.com/linux/{{ ansible_distribution | lower }}"
+        suites: "{{ ansible_distribution_release }}"
+        components: stable
+        architectures: amd64
+        signed_by: "https://download.docker.com/linux/{{ ansible_distribution | lower }}/gpg"
+        state: present
+
+    - name: Refreshing the apt cache to include the Docker repository
+      ansible.builtin.apt:
+        update_cache: yes
+
+    - name: Installing Docker
+      ansible.builtin.apt:
+        name:
+          - ca-certificates
+          - docker-ce
+          - docker-ce-cli
+          - containerd.io
+          - docker-buildx-plugin
+          - docker-compose-plugin
+        state: latest
+        update_cache: yes
+        cache_valid_time: 3600
+
+    - name: Validating Docker service is running
+      ansible.builtin.systemd:
+        name: docker
+        state: started
+        enabled: true
 
     # - name: Setting system-wide locale environment
     #   become: true
@@ -32,7 +68,8 @@
     #     - { name: LANG, value: "C.UTF-8" }
     #     - { name: LC_ALL, value: "C.UTF-8" }
 
-    # - name: Installing Himalaya # THIS STEP IS DISABLED BECAUSE CHANGESET c64bda8 is needed for proper functionality and isn't included in the latest release 2.1
+    # # TEMPORARILY disabled because changesets c64bda8 and 763ecc1 are needed for proper functionality and aren't included in the latest release 2.1
+    # - name: Installing Himalaya
     #   ansible.builtin.shell: |
     #     curl -sSL {{ himalaya_install_url }} | sh
 
@@ -154,12 +191,13 @@
     - name: Pausing for the user to configure Ortie
       ansible.builtin.debug:
         msg:
-          - "Remote into the server and su into {{ container_default_user }} to run 'ortie configure' for each account and follow the configuration steps"
-          - "Ensure to use su - {{ container_default_user }}, dash included, to load the user's environment"
+          - "Remote into the server and su into {{ container_default_user }}"
+          - "use su - {{ container_default_user }}, dash included, to load the user's environment"
+          - "Run 'ortie configure' for each account and follow the configuration steps"
           - "Run nano {{ container_default_user_home_path }}/.config/ortie/config.toml"
           - "Remove the default property from any account that has it"
           - "If you configured a gmail account: "
-          - "  Add the following two lines after auto-refresh = true (without the leading > nor the \ with the quotes)"
+          - "  Add the following two lines after auto-refresh = true (without the leading > nor the \\ with the quotes)"
           - "  > extras.access_type = \"offline\"  # Google: required for a refresh token"
           - "  > extras.prompt = \"consent\"       # Google: force the consent screen"
           - "Save and exit the file"
@@ -198,6 +236,22 @@
         owner: "{{ container_default_user }}"
         group: "{{ container_default_user_group }}"
 
+    # Lets `systemctl --user` work in any shell (SSH, su, su -) without root
+    - name: Exporting the user bus environment for {{ container_default_user }} shells
+      ansible.builtin.blockinfile:
+        path: "{{ container_default_user_home_path }}/{{ item }}"
+        marker: "# {mark} ANSIBLE MANAGED: systemd user bus"
+        block: |
+          export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+          export DBUS_SESSION_BUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:-unix:path=$XDG_RUNTIME_DIR/bus}"
+        create: true
+        owner: "{{ container_default_user }}"
+        group: "{{ container_default_user_group }}"
+        mode: '0644'
+      loop:
+        - .profile
+        - .bashrc
+
     # Configure Email Finder
     - name: Determining Email Finder configuration directory from emailfinder_config_path
       set_fact:
@@ -210,6 +264,36 @@
         owner: "{{ container_default_user }}"
         group: "{{ container_default_user_group }}"
         mode: '0770'
+
+    # One API key per distinct AI model, shared by every account using that model
+    - name: Prompting for the API key of each AI model
+      ansible.builtin.pause:
+        prompt: "Enter the API key for the AI model {{ item }}"
+        echo: false
+      loop: "{{ himalaya_email_accounts | map(attribute='ai_model') | unique | list }}"
+      register: ai_model_key_prompts
+
+    - name: Building the AI model to API key map
+      ansible.builtin.set_fact:
+        ai_model_api_keys: "{{ ai_model_api_keys | default({}) | combine({item.item: item.user_input | trim}) }}"
+      loop: "{{ ai_model_key_prompts.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+
+    - name: Prompting for the Firefly III API token
+      ansible.builtin.pause:
+        prompt: "Enter the Firefly III API token"
+        echo: false
+      register: firefly_api_token_prompt
+
+    - name: Saving the Firefly III API token to a secure file
+      ansible.builtin.copy:
+        dest: "{{ emailfinder_config_dir }}/firefly.api-token"
+        content: "{{ firefly_api_token_prompt.user_input | trim }}"
+        owner: "{{ container_default_user }}"
+        group: "{{ container_default_user_group }}"
+        mode: '0600'
+      no_log: true
 
     - name: Creating the Email Finder configuration file
       ansible.builtin.template:
@@ -249,6 +333,12 @@
         cmd: "loginctl enable-linger {{ container_default_user }}"
         creates: "/var/lib/systemd/linger/{{ container_default_user }}"
 
+    # Linger starts the manager at boot, but start it now so /run/user/<uid> exists during provisioning
+    - name: Starting the systemd user manager for {{ container_default_user }}
+      ansible.builtin.systemd:
+        name: "user@{{ container_uid.stdout }}.service"
+        state: started
+
     - name: Creating the systemd user unit directories
       ansible.builtin.file:
         path: "{{ item }}"
@@ -262,7 +352,7 @@
         - "{{ container_default_user_home_path }}/.config/systemd/user"
         - "{{ container_default_user_home_path }}/.config/systemd/user/default.target.wants"
 
-    # Restart=always with RestartSec reruns the script 30 minutes after each run ends
+    # Restart=always with RestartSec reruns the script 1 hour after each run ends
     - name: Creating the email-finder-process systemd user service
       ansible.builtin.copy:
         dest: "{{ container_default_user_home_path }}/.config/systemd/user/email-finder-process.service"
@@ -271,13 +361,13 @@
         mode: '0644'
         content: |
           [Unit]
-          Description=Run email-finder-process.sh every 30 minutes
+          Description=Run email-finder-process.sh every hour
 
           [Service]
           Type=simple
           ExecStart={{ emailfinder_config_dir }}/email-finder-process.sh
           Restart=always
-          RestartSec=30min
+          RestartSec=1h
 
           [Install]
           WantedBy=default.target
@@ -307,6 +397,40 @@
       environment:
         XDG_RUNTIME_DIR: "/run/user/{{ container_uid.stdout }}"
       failed_when: false
+
+    # Install the Firefly III integrator portal (creates the secrets and compose.yaml, pulls the image)
+    - name: Preparing the Firefly III integrator portal with the installer
+      ansible.builtin.shell: |
+        set -o pipefail
+        curl -fsSL {{ firefly_integrator_portal_install_url }} | sh
+      args:
+        executable: /bin/bash
+        creates: "{{ firefly_integrator_portal_path }}/compose.yaml"
+      environment:
+        INSTALL_DIR: "{{ firefly_integrator_portal_path }}"
+        NO_START: "1"
+
+    - name: Creating the portal certs directory
+      ansible.builtin.file:
+        path: "{{ firefly_integrator_portal_path }}/certs"
+        state: directory
+        mode: '0755'
+
+    - name: Adding the root CA certificate
+      ansible.builtin.copy:
+        src: "{{ temp_dir }}/ssl_certs/rootCA.crt"
+        dest: "{{ firefly_integrator_portal_path }}/certs/root_ca.crt"
+        mode: '0644'
+
+    # The portal is served over plain HTTP, so the secure cookie flag must be disabled
+    - name: Starting the Firefly III integrator portal
+      ansible.builtin.command:
+        cmd: docker compose up -d
+        chdir: "{{ firefly_integrator_portal_path }}"
+      environment:
+        APP_PORT: "{{ container_id }}00"
+        COOKIE_SECURE: "false"
+      changed_when: true
 
 - name: Start/Stop container {{ container_id }} - {{ container_name }} as per settings
   hosts: pve1

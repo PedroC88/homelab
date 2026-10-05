@@ -2,7 +2,7 @@
 
 ## 🎯 Overview
 
-A containerized local LLM server. It builds [llama.cpp](https://github.com/ggerganov/llama.cpp) from source and serves an OpenAI-compatible API (`/v1/chat/completions`) protected by an API key. Currently used by [Email Finder](email_finder.md) to extract transactions from emails.
+A containerized local LLM server. It builds [llama.cpp](https://github.com/ggerganov/llama.cpp) from source and serves an OpenAI-compatible API (`/v1/chat/completions`) protected by an API key. Currently used by [Firefly Integrator](firefly_integrator.md) to extract transactions from emails.
 
 ## 🚀 Deployment
 
@@ -47,7 +47,7 @@ Models listen on port `118` + `0` + the model's position in the list (first mode
   Protocol: "tcp"
   Port: "11800"
 
-- Source: "+ipset_services_email_finder"
+- Source: "+ipset_services_firefly_integrator"
   Protocol: "tcp"
   Port: "11800"
 ```

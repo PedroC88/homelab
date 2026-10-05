@@ -164,9 +164,9 @@ firefly_accounts:
     opening_balance: 0
 
   - name: Urbe Vista Lux
-    note: Cuenta simulada de constructora Urbe, para llevar el tracking del gasto a la fecha
+    notes: Cuenta simulada de constructora Urbe, para llevar el tracking del gasto a la fecha
     currency_code: USD
-    type: expense
+    type: asset
     account_number: SMUVL
     opening_balance: 37269.25
 
@@ -174,7 +174,7 @@ firefly_recurrences:
   - type: deposit
     title: Salario de FrankCrum
     description: Salario regular de FrankCrum
-    first_date: 2026-10-01 # This needs to be changed to the day of the month and the date constructed on the setup
+    first_date: 2026-10-30 # This needs to be changed to the day of the month and the date constructed on the setup
     repeat_until: null
     nr_of_repetitions: null
     apply_rules: true
@@ -185,7 +185,7 @@ firefly_recurrences:
         weekend: 1
     transactions:
       - description: Salario
-        amount: 397000
+        amount: 397995
         currency_code: DOP
         source_account: FrankCrum
         destination_account: Cuenta Corriente
@@ -227,25 +227,6 @@ firefly_recurrences:
         currency_code: DOP
         source_account: Cuenta Corriente
         destination_account: Glenis Terrero
-
-  - type: withdrawal
-    title: Cuota de Urbe Vista Lux
-    description: Cuota mensual de 980.77 USD para Urbe Vista Lux
-    first_date: 2026-09-30
-    repeat_until: null
-    nr_of_repetitions: null
-    apply_rules: true
-    repetitions:
-      - type: monthly
-        moment: 1
-        skip: 0
-        weekend: 1
-    transactions:
-      - description: Cuota de Urbe Vista Lux
-        amount: 980.77
-        currency_code: USD
-        source_account: Cuenta Corriente
-        destination_account: Urbe Vista Lux
 
 firefly_subscriptions:
   - name: Amazon Prime
