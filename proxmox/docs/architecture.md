@@ -184,7 +184,7 @@ it has no meaningful host privileges.
 ```
 Proxmox Host
 ├── local                   Container/VM templates (ISO images, LXC tarballs)
-├── m2-thin-pool            Container root filesystems (fast local NVMe)
+├── local-zfs            Container root filesystems (fast local NVMe)
 ├── nas-thin-pool           VM disks backed by NAS storage
 └── Mount points (on host)
     ├── /mnt/smb/plex               SMB share from TrueNAS (media library)

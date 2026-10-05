@@ -1,0 +1,17 @@
+- name: Running container firewall template for 118
+  ansible.builtin.include_tasks: template.yml
+  when: deploy_ai_firewall
+  vars:
+    container_id: "118"
+    firewall_ipset_name: ipset_services_ai
+    firewall_rules:
+      - source: "+ipset_control_devices"
+        proto: tcp
+        dports: "{{ container_id }}00"
+        action: ACCEPT
+        log: info
+      - source: "+ipset_services_firefly_integrator"
+        proto: tcp
+        dports: "{{ container_id }}00"
+        action: ACCEPT
+        log: info

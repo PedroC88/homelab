@@ -13,7 +13,7 @@ container_unprivileged: true
 container_nesting: true
 container_onboot: true
 container_start: true
-container_storage: "m2-thin-pool"
+container_storage: "local-zfs"
 container_storage_size: 8
 container_template: "ubuntu-25.04-standard_25.04-1.1_amd64.tar.zst"
 #container_mac_address: "" # Specify MAC Address in format XX:XX:XX:XX:XX:XX (usefull for redeploying with the same MAC for DHCP reservations)

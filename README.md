@@ -143,7 +143,7 @@ ssh -i tmp/ssh_keys/pbs_id_ed25519 root@192.168.1.101
 | **Monitor** | Container | Proxmox Hardware Monitoring | 3000,9090,9221 | 102 | Onboot | - |
 | **Nginx** | Container | Proxy Server | - | 103 | Onboot | - |
 | **Cloudflare** | Container | Cloudflare Tunnel | - | 104 | Onboot | - |
-| **OpenVPN** | Virtual Machine | Windscribe VPN Gateway | - | 106 | 15 | 60 |
+| **Windscribe** | Virtual Machine | Windscribe VPN Gateway | - | 106 | 15 | 60 |
 | **Kali** | Virtual Machine | Kali Linux | - | 108 | 50 | - |
 | **GetHomepage** | Container | Services Monitor and Dashboards | 3000 | 109 | Onboot | - |
 | **Home Assistant** | Virtual Machine | Home Assistant Server | 8123 | 110 | 15 | - |
@@ -152,6 +152,9 @@ ssh -i tmp/ssh_keys/pbs_id_ed25519 root@192.168.1.101
 | **OpenRGB** | Container | OpenRGB Server with Health Service | 5742,6742 | 113 | Onboot | - |
 | **Paperless NGX** | Container | Paperless NGX Document Archive | 11401 | 114 | Onboot | - |
 | **N8n** | Container | N8n Automation Service | 11501 | 115 | OnBoot | - |
+| **Firefly III** | Container | Firefly III Personal Finance Manager | 11700 | 117 | Onboot | - |
+| **AI** | Container | Local LLM Server (llama.cpp) | 11800 | 118 | Onboot | - |
+| **Firefly Integrator** | Container | Card Email Transactions Processor and FireFly III Manual Transactions Portal | 11900 | 119 | Onboot | - |
 | **Chartin Sites** | Container | Website Hosting with Caddy | 15001-150xx | 150 | Onboot | - |
 | **Charter NextCloud** | Container | NextCloud AIO for Corredores Charter | 8080,15100 | 151 | Onboot | - |
 
@@ -230,6 +233,7 @@ SSL certificates are automatically generated and deployed to services. To trust 
 | [containers.md](proxmox/docs/containers.md) | How to add new container services |
 | [vms.md](proxmox/docs/vms.md) | How to add new VM services |
 | [firewalls.md](proxmox/docs/firewalls.md) | How to deploy Firewall rules for each container |
+| [updates.md](proxmox/docs/updates.md) | How to update the host and each container |
 | [troubleshooting.md](proxmox/docs/troubleshooting.md) | Common issues and solutions |
 | [architecture.md](proxmox/docs/architecture.md) | System design and architecture |
 | [ansible.md](proxmox/docs/ansible.md) | How the Ansible directory is structured |

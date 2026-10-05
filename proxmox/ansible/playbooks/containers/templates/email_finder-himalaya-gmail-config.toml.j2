@@ -1,0 +1,9 @@
+[accounts.{{ email_account.provider }}]
+
+email = {{ email_account.email | to_json }}
+
+imap.server = "imaps://imap.gmail.com:993"
+imap.sasl.oauthbearer.token.command = ["ortie", "token", "show", "-a", "gmail"]
+imap.sasl.oauthbearer.username = {{ email_account.email | to_json }}
+
+mailbox.alias.inbox = {{ email_account.mailbox | to_json }}

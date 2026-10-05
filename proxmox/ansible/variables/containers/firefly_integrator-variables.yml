@@ -1,0 +1,62 @@
+# Firefly Integrator Container Configuration for Proxmox
+# This file contains the configuration for the Firefly Integrator container in Proxmox.
+# It hosts the Email Finder service and the Firefly III manual transactions portal.
+
+# LXC Container Details
+container_type: "lxc"
+container_id: 119
+container_name: "firefly_integrator"
+container_hostname: "firefly-integrator.local"
+container_description: "Firefly Integrator container"
+container_memory: 2048
+container_swap: 0
+container_cores: 12
+container_unprivileged: true
+container_nesting: true
+container_onboot: true
+container_start: true
+container_storage: "local-zfs"
+container_storage_size: 8
+container_template: "debian-13-standard_13.6-1_amd64.tar.zst"
+container_mac_address: "BC:24:11:2B:95:15" # Specify MAC Address in format XX:XX:XX:XX:XX:XX (usefull for redeploying with the same MAC for DHCP reservations)
+
+# Container-Specific Configuration
+firefly_integrator_portal_install_url: "https://raw.githubusercontent.com/PedroC88/firefly_iii_integrator/main/install.sh"
+container_default_user: "{{ container_name }}"
+container_default_user_group: "{{ container_default_user }}"
+container_default_user_home_path: "/var/lib/{{ container_default_user }}"
+firefly_integrator_portal_port: "{{ container_id }}00"
+firefly_integrator_portal_path: "{{ container_default_user_home_path }}/firefly-iii-integrator"
+emailfinder_config_path: "{{ container_default_user_home_path }}/.config/email_finder/config.json"
+himalaya_install_url: https://raw.githubusercontent.com/pimalaya/himalaya/master/install.sh
+himalaya_ortie_install_url: https://raw.githubusercontent.com/pimalaya/ortie/master/install.sh
+himalaya_config_path: "{{ container_default_user_home_path }}/.config/himalaya/config.toml"
+himalaya_email_accounts:
+  - provider: gmail
+    email: "pedrocesar88@gmail.com"
+    expenses_filter: from notificaciones@popularenlinea.com and subject \"Notificación de Consumo\"
+    payments_filter: ''
+    mailbox: "[Gmail]/All Mail"
+    card: jetblue
+    ai_model: "Qwen/Qwen3-8B-GGUF"
+    ai_agent_port: 11800
+
+  - provider: gmail
+    email: "pedrocesar88@gmail.com"
+    expenses_filter: from notificaciones@qik.do and subject \"Usaste tu tarjeta de crédito Qik Pro\"
+    payments_filter: from notificaciones@qik.do and subject \"Se reversó una transacción en tu tarjeta de crédito Qik Pro\"
+    mailbox: "[Gmail]/All Mail"
+    card: qik
+    ai_model: "Qwen/Qwen3-8B-GGUF"
+    ai_agent_port: 11800
+
+  # Outlook searches must be ascii only
+  - provider: outlook
+    email: "pedroc.sanchez@outlook.com"
+    expenses_filter: from servicio@promerica.com.do and (subject \"Aviso de Transacci\" and not subject ATM and not subject Recibida)
+    payments_filter: from servicio@promerica.com.do and (subject \"Aviso de Transacci\" and subject Recibida)
+    mailbox: "Inbox/Transacciones"
+    card: promerica
+    ai_model: "Qwen/Qwen3-8B-GGUF"
+    ai_agent_port: 11800
+ai_agent_ip: "{{ proxmox_network_subnet }}.118"

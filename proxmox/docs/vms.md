@@ -33,7 +33,7 @@ vm_disk_0_url: <string>               # URL of the disk to be mounted (see type 
 vm_disk_0_content_type: <string>      # Use "import" for raw and qcow2 images; and "iso" for ISO images
 vm_disk_0_file_format: <string>       # File format for imported disk images (e.g., "qcow2", "raw", "iso")
 vm_disk_0_interface: "virtio0"
-vm_disk_0_mount_as_cdrom: false
+vm_disk_0_mount_as_cdrom: <bool>
 vm_network_mac_address: ""            # Optional propertu to specify a MAC Address as XX:XX:XX:XX:XX:XX, usefull to redeploy with DHCP reservations
 
 # System Configuration
@@ -44,10 +44,10 @@ vm_qemu_agent_enabled: <bool>         # Whether the QEMU agent is available on t
 # User Accounts
 vm_setup_cloud_init: <bool>           # Set to true if the VM being deployed supports configuration with a Cloud Init drive
 vm_root_user: "root"                  # User account of the root user. Used when Cloud Init is enabled
-vm_root_password: "<string>"          # Password of the root user account. Used when Cloud Init is enabled
+vm_root_password: "<string>"          # Optional password of the root user account. Used when Cloud Init is enabled. Leave blank or ommit for passwordless auth
 vm_default_user: "<string>"           # User account. Used when Cloud Init is enabled
-vm_default_user_group: "<string"      # Group for the user account. Used when Cloud Init is enabled
-vm_default_user_password: "<string>"  # Passowrd of the user account. Used when Cloud Init is enabled
+vm_default_user_group: "<string>"     # Group for the user account. Used when Cloud Init is enabled
+vm_default_user_password: "<string>"  # Optional password of the default user account. Used when Cloud Init is enabled. Leave blank or ommit for passwordless auth
 vm_default_user_home_path: "/var/lib/{{ vm_default_user }}" # Home path for the user account. Used when Cloud Init is enabled
 
 ```

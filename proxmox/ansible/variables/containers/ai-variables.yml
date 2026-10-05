@@ -1,0 +1,34 @@
+# AI Container Configuration for Proxmox
+# This file contains the configuration for an AI container in Proxmox.
+
+# LXC Container Details
+container_type: "lxc"
+container_id: 118
+container_name: "ai"
+container_hostname: "ai.local"
+container_description: "AI container"
+container_memory: 16384 # 16 GB; sufficient for Qwen3-8B Q4_K_M with an 8K context and runtime headroom
+container_swap: 0
+container_cores: 12
+container_unprivileged: true
+container_nesting: true
+container_onboot: true
+container_start: true
+container_storage: "local-zfs"
+container_storage_size: 8
+container_template: "debian-13-standard_13.6-1_amd64.tar.zst"
+container_mac_address: "BC:24:11:2B:91:11" # Specify MAC Address in format XX:XX:XX:XX:XX:XX (usefull for redeploying with the same MAC for DHCP reservations)
+
+# Container-Specific Configuration
+container_default_user: "{{ container_name }}"
+container_default_user_group: "{{ container_default_user }}"
+container_default_user_home_path: "/var/lib/{{ container_default_user }}"
+
+llama_service_name: llama-server
+llama_models:
+  - id: qwen3-8b-hf
+    huggingfaceModel: Qwen/Qwen3-8B-GGUF:q4_k_m
+    llama_threads: "{{ (container_cores | int) - 1 }}"
+    llama_context_size: 8192
+    llama_parallel_slots: 1
+    host: 0.0.0.0

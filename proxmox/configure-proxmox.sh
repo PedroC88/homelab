@@ -13,6 +13,7 @@ ifUpdateSystem=$(grep -E '^updateSystem: yes' "$deploymentSettings")
 ifGenerateProxmoxSslCert=$(grep -E '^generateProxmoxSslCert: yes' "$deploymentSettings")
 ifGenerateProxmoxSshKey=$(grep -E '^generateProxmoxSshKey: yes' "$deploymentSettings")
 ifDeployFirewalls=$(grep -E '^deployFirewalls: yes' "$deploymentSettings")
+ifUpdateContainers=$(grep -E '^updateContainers: yes' "$deploymentSettings")
 ifInstallAnsible=$(grep -E '^installAnsible: yes' "$deploymentSettings")
 ifUpdateProxmoxDataCenterSettings=$(grep -E '^updateProxmoxDataCenterSettings: yes' "$deploymentSettings")
 ifDeployTrueNasVM=$(grep -E '^deployTrueNasVM: yes' "$deploymentSettings")
@@ -21,15 +22,18 @@ ifDeployProxmoxBackupServer=$(grep -E '^deployProxmoxBackupServer: yes' "$deploy
 ifEnableProxmoxHardwareMonitoring=$(grep -E '^enableProxmoxHardwareMonitoring: yes' "$deploymentSettings")
 ifDeployNginxProxy=$(grep -E '^deployNginxProxy: yes' "$deploymentSettings")
 ifDeployCloudflare=$(grep -E '^deployCloudflare: yes' "$deploymentSettings")
-ifDeployOpenVpnVM=$(grep -E '^deployOpenVpnVM: yes' "$deploymentSettings")
+ifDeployWindscribeVM=$(grep -E '^deployWindscribeVM: yes' "$deploymentSettings")
+ifDeployOpenRGBContainer=$(grep -E '^deployOpenRGBContainer: yes' "$deploymentSettings")
 ifDeployGetHomepageContainer=$(grep -E '^deployGetHomepageContainer: yes' "$deploymentSettings")
 ifDeployHassVM=$(grep -E '^deployHassVM: yes' "$deploymentSettings")
 ifConfigureMountPoints=$(grep -E '^configureMountPoints: yes' "$deploymentSettings")
 ifDeployPlexContainer=$(grep -E '^deployPlexContainer: yes' "$deploymentSettings")
 ifDeployTorrentsContainer=$(grep -E '^deployTorrentsContainer: yes' "$deploymentSettings")
+ifDeployFireFlyContainer=$(grep -E '^deployFireFlyContainer: yes' "$deploymentSettings")
+ifDeployAiContainer=$(grep -E '^deployAiContainer: yes' "$deploymentSettings")
+ifDeployFireflyIntegratorContainer=$(grep -E '^deployFireflyIntegratorContainer: yes' "$deploymentSettings")
 ifDeployEnteContainer=$(grep -E '^deployEnteContainer: yes' "$deploymentSettings")
 ifDeployEntePostInstallSetup=$(grep -E '^deployEntePostInstallSetup: yes' "$deploymentSettings")
-ifDeployOpenRGBContainer=$(grep -E '^deployOpenRGBContainer: yes' "$deploymentSettings")
 ifDeployKaliVM=$(grep -E '^deployKaliVM: yes' "$deploymentSettings")
 ifDeployNextCloudContainer=$(grep -E '^deployNextCloudContainer: yes' "$deploymentSettings")
 ifDeployMailcowVM=$(grep -E '^deployMailcowVM: yes' "$deploymentSettings")
@@ -97,6 +101,20 @@ if [[ ! -z $ifDeployFirewalls ]]; then
     fi
 elif [[ ! $ifSkipSilently ]]; then
     echo -e "${YELLOW}Skipping Proxmox Firewall deployment.${NC}"
+fi
+
+if [[ ! -z $ifUpdateContainers ]]; then
+    echo "Updating Proxmox host and containers..."
+    if ! ansible-playbook \
+            -i "./ansible/inventories/pve1-inventory.ini" \
+            -e "@./ansible/variables/source-code-variables.yml" \
+            -e "@./ansible/variables/proxmox-infrastructure.yml" \
+            ansible/playbooks/proxmox/update-containers.yml; then
+        echo -e "$FINAL_MESSAGE_ERROR"
+        exit 1
+    fi
+elif [[ ! $ifSkipSilently ]]; then
+    echo -e "${YELLOW}Skipping Proxmox host and container updates.${NC}"
 fi
 
 if [[ ! -z $ifInstallAnsible ]]; then
@@ -227,11 +245,11 @@ elif [[ ! $ifSkipSilently ]]; then
     echo -e "${YELLOW}Skipping Cloudflare container deployment.${NC}"
 fi
 
-# Deploy the OpenVPN VM using Ansible
-if [[ ! -z $ifDeployOpenVpnVM ]]; then
-    deploy-vm "openVPN" || exit 1
+# Deploy the Windscribe VM using Ansible
+if [[ ! -z $ifDeployWindscribeVM ]]; then
+    deploy-vm "windscribe" true || exit 1
 elif [[ ! $ifSkipSilently ]]; then
-    echo -e "${YELLOW}Skipping OpenVPN Virtual Machine deployment.${NC}"
+    echo -e "${YELLOW}Skipping Windscribe Virtual Machine deployment.${NC}"
 fi
 
 # Deploy the GetHomepage container using Ansible
@@ -318,6 +336,26 @@ if [[ ! -z $ifDeployTorrentsContainer ]]; then
     deploy-container "torrents" || exit 1
 elif [[ ! $ifSkipSilently ]]; then
     echo -e "${YELLOW}Skipping Torrents container deployment.${NC}"
+fi
+
+# Deploy the FireFly III container using Ansible
+if [[ ! -z $ifDeployFireFlyContainer ]]; then
+    deploy-container "firefly" || exit 1
+elif [[ ! $ifSkipSilently ]]; then
+    echo -e "${YELLOW}Skipping FireFly container deployment.${NC}"
+fi
+# Deploy the AI container using Ansible
+if [[ ! -z $ifDeployAiContainer ]]; then
+    deploy-container "ai" || exit 1
+elif [[ ! $ifSkipSilently ]]; then
+    echo -e "${YELLOW}Skipping AI container deployment.${NC}"
+fi
+
+# Deploy the Firefly Integrator container using Ansible
+if [[ ! -z $ifDeployFireflyIntegratorContainer ]]; then
+    deploy-container "firefly_integrator" || exit 1
+elif [[ ! $ifSkipSilently ]]; then
+    echo -e "${YELLOW}Skipping Firefly Integrator container deployment.${NC}"
 fi
 
 # Deploy the Ente container using Ansible

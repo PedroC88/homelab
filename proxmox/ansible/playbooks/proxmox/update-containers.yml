@@ -1,0 +1,21 @@
+- name: Update Proxmox Host and Containers
+  hosts: pve1
+  vars:
+    # Set to true to update Proxmox host packages
+    update_proxmox_host: false
+
+    # Individually set to true to enable specific container updates
+    update_firefly: false
+
+  tasks:
+    - name: Update Proxmox host system packages
+      ansible.builtin.shell: |
+        set -euo pipefail
+        apt update && apt upgrade -y && apt autoremove -y && dpkg --configure -a && apt clean
+      when: update_proxmox_host
+      changed_when: true
+
+    - name: Dynamically loop and include all container update files from updates folder
+      ansible.builtin.include_tasks: "{{ item }}"
+      loop: "{{ query('ansible.builtin.fileglob', 'updates/*.yml') | reject('search', 'template.yml') | list }}"
+

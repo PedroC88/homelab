@@ -3,7 +3,7 @@
 
 # LXC Container Details
 container_type: "lxc"
-container_id: 113
+container_id: 108
 container_name: "openrgb"
 container_hostname: "openrgb.local"
 container_description: "OpenRGB container"
@@ -13,16 +13,16 @@ container_unprivileged: true
 container_nesting: true
 container_onboot: true
 container_start: true
-container_storage: "m2-thin-pool"
+container_storage: "local-zfs"
 container_storage_size: 8
 container_template: "debian-13-standard_13.1-2_amd64.tar.zst"
-#container_mac_address: "" # Specify MAC Address in format XX:XX:XX:XX:XX:XX (usefull for redeploying with the same MAC for DHCP reservations)
+container_mac_address: "BC:24:11:28:B8:D3" # Specify MAC Address in format XX:XX:XX:XX:XX:XX (usefull for redeploying with the same MAC for DHCP reservations)
 
 # Container-Specific Configuration
 container_default_user_group: "openrgb"
 container_default_user: "openrgb"
 container_default_user_home_path: "/var/lib/openrgb"
-openrgb_installer_url: "https://codeberg.org/OpenRGB/OpenRGB/releases/download/release_candidate_1.0rc2/openrgb_1.0rc2_amd64_trixie_0fca93e.deb"
+openrgb_installer_url: "https://codeberg.org/OpenRGB/OpenRGB/releases/download/release_candidate_1.0rc3.1/openrgb_1.0rc3.1_amd64_trixie_5e81e26.deb"
 rgb_device_passthrough: true
-rgb_device_path: "/dev/hidraw1"
+rgb_device_path: "/dev/hidraw2"
 rgb_monitor_port: 5742

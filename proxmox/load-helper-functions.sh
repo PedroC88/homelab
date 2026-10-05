@@ -94,6 +94,7 @@ generate-self-signed-ssl-certificate() {
 
     # Create extension file with proper Subject Alternative Names
     cat > "$1/$2.ext" <<EOF
+[server_extensions]
 authorityKeyIdentifier=keyid,issuer
 basicConstraints=CA:FALSE
 keyUsage = digitalSignature, nonRepudiation, keyEncipherment, dataEncipherment
@@ -112,8 +113,7 @@ EOF
     openssl req -new -key "$1/$2.key" -out "$1/$2.csr" -subj "/C=DO/ST=Distrito Nacional/L=Santo Domingo/O=Home/OU=$2/CN=$3"
 
     echo "Generating SSL certificate with Root CA..."
-    openssl x509 -req -in "$1/$2.csr" -CA "$1/rootCA.pem" -CAkey "$1/rootCA.key" -CAcreateserial -out "$1/$2.crt" -days 365 -sha256 -extfile "$1/$2.ext"
-    # cp "$1/$2.pem" "$1/$2.crt"
+    openssl x509 -req -in "$1/$2.csr" -CA "$1/rootCA.pem" -CAkey "$1/rootCA.key" -CAcreateserial -out "$1/$2.crt" -days 365 -sha256 -extfile "$1/$2.ext" -extensions server_extensions || return 1
     chmod -R u=rw,go= $1/*
 
     echo -e "${GREEN}Successfully created $2 SSL certificates:"
@@ -149,31 +149,43 @@ install-self-signed-ssl-certificate() {
         return 1
     fi
 
-    echo 'Backing up existing certificates on remote server...'
-    ssh -i "$local_ssh_key_path" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "${user}@${server_ip}" "
+    #echo 'Backing up existing certificates on remote server...'
+    ssh -o LogLevel=ERROR -i "$local_ssh_key_path" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "${user}@${server_ip}" "
             # Create backup of existing certificates
-            if [[ -f '${remote_path}/${server_name}.crt' ]]; then
-                cp "${remote_path}/${server_name}.crt" "${remote_path}/${server_name}.crt.backup_$(date +%Y%m%d_%H%M%S)" || exit 1
-                echo 'Backed up existing certificate'
-            fi
+            echo '  Validating ${remote_path}'
+            if [[ ! -d '${remote_path}' ]]; then
+                echo '  SSL path does not exist. Creating directory and skipping backups...'
+                mkdir -p '${remote_path}' -v | sed 's/^/  /' || exit 1
+            else
+                if [[ -f '${remote_path}/${server_name}.crt' ]]; then
+                    cp '${remote_path}/${server_name}.crt' '${remote_path}/${server_name}.crt.backup_$(date +%Y%m%d_%H%M%S)' || exit 1
+                    echo '  Backed up existing certificate...'
+                else
+                    echo '  No pre-existing certificate to backup...'
+                fi
 
-            if [[ -f '${remote_path}/${server_name}.pem' ]]; then
-                cp "${remote_path}/${server_name}.pem" "${remote_path}/${server_name}.pem.backup_$(date +%Y%m%d_%H%M%S)" || exit 1
-                echo 'Backed up existing PEM certificate'
-            fi
+                if [[ -f '${remote_path}/${server_name}.pem' ]]; then
+                    cp '${remote_path}/${server_name}.pem' '${remote_path}/${server_name}.pem.backup_$(date +%Y%m%d_%H%M%S)' || exit 1
+                    echo '  Backed up existing PEM certificate'
+                else
+                    echo '  No pre-existing PEM certificate to backup...'
+                fi
 
-            if [[ -f '${remote_path}/${server_name}.key' ]]; then
-                cp "${remote_path}/${server_name}.key" "${remote_path}/${server_name}.key.backup_$(date +%Y%m%d_%H%M%S)" || exit 1
-                echo 'Backed up existing private key'
+                if [[ -f '${remote_path}/${server_name}.key' ]]; then
+                    cp '${remote_path}/${server_name}.key' '${remote_path}/${server_name}.key.backup_$(date +%Y%m%d_%H%M%S)' || exit 1
+                    echo '  Backed up existing private key'
+                else
+                    echo '  No pre-existing private key to backup...'
+                fi
             fi
 
             # Create temporary files for validation
-            mkdir -p /tmp/ssl_validation" || return 1
+            mkdir -p /tmp/ssl_validation -v | set 's/^/  /' || exit 1" || return 1
 
     # Copy certificate files to remote server
     echo 'Copying certificate files to tmp location in remote server...'
-    scp -i "$local_ssh_key_path" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "${cert_path}/${server_name}.crt" "${user}@${server_ip}:/tmp/ssl_validation/${server_name}.crt" || return 1
-    scp -i "$local_ssh_key_path" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "${cert_path}/${server_name}.key" "${user}@${server_ip}:/tmp/ssl_validation/${server_name}.key" || return 1
+    scp -o LogLevel=ERROR -i "$local_ssh_key_path" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "${cert_path}/${server_name}.crt" "${user}@${server_ip}:/tmp/ssl_validation/${server_name}.crt" || return 1
+    scp -o LogLevel=ERROR -i "$local_ssh_key_path" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "${cert_path}/${server_name}.key" "${user}@${server_ip}:/tmp/ssl_validation/${server_name}.key" || return 1
 
     # Optionally install Root CA certificate to remote server's trusted store
     if [[ "$install_root_ca" == 'true' ]]; then
@@ -182,31 +194,31 @@ install-self-signed-ssl-certificate() {
     fi
 
     # Install SSL certificate on remote server
-    ssh -i "$local_ssh_key_path" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "${user}@${server_ip}" "
+    ssh -o LogLevel=ERROR -i "$local_ssh_key_path" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "${user}@${server_ip}" "
     # Test certificate and key match
-    echo 'Validating that certificate and private key match...'
+    echo '  Validating that certificate and private key match...'
     cert_hash=\$(openssl x509 -noout -modulus -in '/tmp/ssl_validation/${server_name}.crt' | openssl md5)
     key_hash=\$(openssl rsa -noout -modulus -in '/tmp/ssl_validation/${server_name}.key' | openssl md5)
 
     # If the hashes don't match, exit with error
     if [[ \"\$cert_hash\" != \"\$key_hash\" ]]; then
-        echo -e '${RED}Certificate and private key do not match${NC}'
+        echo -e '  ${RED}Certificate and private key do not match${NC}'
         rm -rf /tmp/ssl_validation
         exit 1
     fi
 
     # Generate PEM certificate from CRT
-    echo 'Generating PEM certificate from CRT...'
+    echo '  Generating PEM certificate from CRT...'
     openssl x509 -in /tmp/ssl_validation/${server_name}.crt -out /tmp/ssl_validation/${server_name}.pem -outform PEM
 
     # Move validated files to final location
-    echo 'Installing new certificate and key to final location...'
+    echo '  Installing new certificate and key to final location...'
     cp '/tmp/ssl_validation/${server_name}.crt' '${remote_path}/${server_name}.crt'
     cp '/tmp/ssl_validation/${server_name}.pem' '${remote_path}/${server_name}.pem'
     cp '/tmp/ssl_validation/${server_name}.key' '${remote_path}/${server_name}.key'
 
     # Set proper permissions
-    echo 'Setting proper permissions on installed certificate and key...'
+    echo '  Setting proper permissions on installed certificate and key...'
     chmod 640 '${remote_path}/${server_name}.crt'
     chmod 640 '${remote_path}/${server_name}.pem'
     chmod 640 '${remote_path}/${server_name}.key'
@@ -214,15 +226,15 @@ install-self-signed-ssl-certificate() {
     chown root:www-data '${remote_path}/${server_name}.pem'
     chown root:www-data '${remote_path}/${server_name}.key'
 
-    # Check if the root CA certificate was copied and if so, add it to the trusted store
+    # Check if the root CA certificate was copied and, if so, add it to the trusted store
     if [[ -f '/tmp/ssl_validation/rootCA.crt' ]]; then
-        echo 'Installing Root CA certificate to trusted store...'
+        echo '  Installing Root CA certificate to trusted store...'
         cp '/tmp/ssl_validation/rootCA.crt' /usr/local/share/ca-certificates/
         update-ca-certificates
     fi
 
     # Clean up temporary files
-    echo 'Cleaning up temporary files...'
+    echo '  Cleaning up temporary files...'
     rm -rf /tmp/ssl_validation
     " || return 1
 }
@@ -374,63 +386,6 @@ deploy-vm() {
     fi
 }
 
-configure-vm() {
-    # Validate arguments
-    vm_name=$1
-    if [[ -z "$vm_name" ]]; then
-        echo -e "${RED}VM name is required.${NC}"
-        exit 1
-    fi
-
-    vm_variables_path="$ansible_vars_relative_path/vms/$vm_name-variables.yml"
-    if [[ ! -f "$vm_variables_path" ]]; then
-        echo -e "${RED}VM variables file not found at: $vm_variables_path${NC}"
-        exit 1
-    fi
-
-    # Set required variables from the VM variables file
-    vm_id=$(grep -oP 'vm_id: \K\d+' "$vm_variables_path")
-    vm_root_user=$(grep -oP 'vm_root_user: "\K[^"]*' "$vm_variables_path")
-
-    # THIS ISN'T NEEDED FOR qcow2 IMAGES WITH CLOUD-INIT SUPPORT (LIKE MAILCOW)
-    # BUT I HAVEN'T REMOVED IT BECAUSE IT's NEEDED FOR THE MANUALLY-INSTALLED VMS
-    # Install the SSH keys generated for the VM during the deployment step
-    # ssh-copy-id -i "${SSH_KEYS_PATH}/${vm_name}_id_ed25519.pub" -o StrictHostKeyChecking=no "$vm_root_user@${PROXMOX_NETWORK_SUBNET}.$vm_id"
-
-    #Generate a self-signed SSL certificate for the VM
-    generate-self-signed-ssl-certificate "$SSL_CERTIFICATES_PATH" "$vm_name" "$PROXMOX_NETWORK_SUBNET.$vm_id"
-
-    # Run the VM setup Ansible playbook
-    if ! ansible-playbook \
-            -i "./ansible/inventories/pve1-inventory.ini" \
-            -i "./ansible/inventories/vms/$vm_name-inventory.ini" \
-            -e "@./ansible/variables/source-code-variables.yml" \
-            -e "@./ansible/variables/proxmox-infrastructure.yml" \
-            -e "@./ansible/variables/vms/$vm_name-variables.yml" \
-            ansible/playbooks/vms/${vm_name}-setup.yml; then
-        echo -e "$FINAL_MESSAGE_ERROR"
-        exit 1
-    fi
-
-    # Run the VM setup Ansible playbook
-    echo "Configuring $vm_name VM using Ansible..."
-    if ! ansible-playbook \
-            -i "./ansible/inventories/pve1-inventory.ini" \
-            -i "./ansible/inventories/nas-inventory.ini" \
-            -i "./ansible/inventories/nginx-inventory.ini" \
-            -i "./ansible/inventories/containers/$container_name-inventory.ini" \
-            -e "@./ansible/variables/source-code-variables.yml" \
-            -e "@./ansible/variables/proxmox-infrastructure.yml" \
-            -e "@./ansible/variables/nas-infrastructure.yml" \
-            -e "@./ansible/variables/public-domain.yml" \
-            -e "@./ansible/variables/containers/nginx-variables.yml" \
-            -e "@./ansible/variables/containers/$container_name-variables.yml" \
-            ansible/playbooks/containers/${container_name}-setup.yml; then
-        echo -e "$FINAL_MESSAGE_ERROR"
-        exit 1
-    fi
-}
-
 deploy-container() {
     containerName=$1
     if [[ -z "$containerName" ]]; then
@@ -450,6 +405,12 @@ deploy-container() {
     container_name=$(grep -oP 'container_name: "\K[^"]*' "$container_variables_path")
     container_ssl_certs_path=$(grep -oP 'container_default_user_home_path: "\K[^"]*' "$container_variables_path")
     install_root_ca=$(grep -oP 'container_default_install_root_ca: \K(true|false)' "$container_variables_path")
+
+    # Parsing and updating the ssl path with the expected values
+    container_default_user=$(grep -oP 'container_default_user: "\K[^"]*' "$container_variables_path")
+    container_default_user="${container_default_user//\{\{ container_name \}\}/$container_name}"
+    container_ssl_certs_path="${container_ssl_certs_path//\{\{ container_default_user \}\}/$container_default_user}"
+    container_ssl_certs_path="${container_ssl_certs_path%/}/.ssl"
 
     # Create Shared Inventories
     mkdir -p "$ansible_inventories_relative_path"

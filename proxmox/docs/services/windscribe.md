@@ -1,0 +1,36 @@
+# windscribe
+
+## 🎯 Overview
+
+Windscribe is a virtual machine deployment for secure remote network access, connecting selected services in the network to a Windscribe VPN gateway to route outbound traffic through an encrypted tunnel. URL: https://windscribe.com/
+
+Services must set their gateway to the IP of this container to route their traffic through the VPN tunnel.
+
+## 🚀 Deployment
+
+### Service
+
+- Set deployWindscribeVM in `configure-proxmox.yml`
+   ``` yml
+   deployWindscribeVM: yes
+   ```
+
+- `ansible/variables/vms/windscribe-variables.yml`
+- `ansible/playbooks/vms/windscribe-setup.yml`
+
+The setup enables Windscribe's system helper and user service at boot. It also enables systemd lingering for the configured Windscribe account so its user service starts without an interactive login and remains running after the account logs out. Both services are configured to restart if their processes exit.
+
+### Firewall
+- Enable a dedicated control variable in `playbooks/proxmox/deploy-firewall.yml` if you add Windscribe-specific firewall rules
+  ```yml
+  deploy_windscribe_firewall: true
+  ```
+- `ansible/playbooks/proxmox/firewalls/` (no dedicated Windscribe firewall file currently)
+
+## Networking
+
+```yml
+- Source: "not-defined"
+  Protocol: "not-defined"
+  Port: "not-defined"
+```
