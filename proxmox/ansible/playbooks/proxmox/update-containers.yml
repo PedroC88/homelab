@@ -13,6 +13,7 @@
     update_firefly: false
     update_ai: false
     update_firefly_integrator: false
+    update_chartin_sites: false
   tasks:
     - name: Updating Proxmox hosts
       ansible.builtin.shell: |

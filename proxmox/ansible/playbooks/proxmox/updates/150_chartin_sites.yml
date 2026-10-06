@@ -1,0 +1,30 @@
+- name: Updating container 150 - chartin_sites
+  ansible.builtin.include_tasks: template-containers.yml
+  when: update_chartin_sites
+  vars:
+    container_id: "150"
+    container_name: chartin_sites
+    run_apt_update: true
+    reboot_container: false
+
+- name: Updating hosted sites
+  when: update_chartin_sites
+  ansible.builtin.shell: |
+    if [ -d {{ site_path }}/.git ]; then git -C {{ site_path }} pull --ff-only; fi
+  loop:
+    - /etc/caddy/sites/corredores_charter
+  loop_control:
+    loop_var: site_path
+    label: "{{ site_path | basename }}"
+
+- name: Restarting caddy after updating all sites
+  when: update_chartin_sites
+  ansible.builtin.shell: |
+    systemctl restart caddy || true
+
+- name: Rebooting container 150 - chartin_sites
+  ansible.builtin.shell: |
+    set -euo pipefail
+    pct reboot 150
+  when: update_chartin_sites
+  changed_when: true
