@@ -34,3 +34,13 @@ The setup enables Windscribe's system helper and user service at boot. It also e
   Protocol: "not-defined"
   Port: "not-defined"
 ```
+
+## 🔄 Updates
+
+- Enable `update_windscribe` in `ansible/playbooks/proxmox/update-services.yml`:
+  ```yml
+  update_windscribe: true
+  ```
+- Individual update task: `ansible/playbooks/proxmox/updates/106_windscribe.yml`
+- Updates the VM through SSH using `template-vms.yml`, with the key from `proxmox/tmp/ssh_keys`.
+- See [updates.md](../updates.md) for how to run updates

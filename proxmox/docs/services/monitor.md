@@ -34,3 +34,13 @@ Monitor is a containerized observability stack that combines metrics collection 
   Protocol: "tcp"
   Port: "9100,9221"
 ```
+
+## 🔄 Updates
+
+- Enable `update_monitor` in `ansible/playbooks/proxmox/update-services.yml`:
+  ```yml
+  update_monitor: true
+  ```
+- Individual update task: `ansible/playbooks/proxmox/updates/102_monitor.yml`
+- Grafana is updated through apt. Downloads the latest Prometheus release inside the container, installs it, then reboots the container. Loki is not updated.
+- See [updates.md](../updates.md) for how to run updates

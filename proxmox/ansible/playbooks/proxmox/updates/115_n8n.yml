@@ -1,0 +1,8 @@
+- name: Updating container 115 - n8n
+  ansible.builtin.include_tasks: template-containers.yml
+  when: update_n8n
+  vars:
+    container_id: "115"
+    container_name: n8n
+    run_apt_update: true
+    docker_compose_location: /var/lib/n8n

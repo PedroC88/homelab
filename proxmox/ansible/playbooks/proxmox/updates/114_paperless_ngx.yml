@@ -1,0 +1,8 @@
+- name: Updating container 114 - paperless_ngx
+  ansible.builtin.include_tasks: template-containers.yml
+  when: update_paperless_ngx
+  vars:
+    container_id: "114"
+    container_name: paperless_ngx
+    run_apt_update: true
+    docker_compose_location: /var/lib/paperless

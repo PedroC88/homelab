@@ -1,8 +1,8 @@
-- name: Running container firewall template for 113
+- name: Running container firewall template for 108
   ansible.builtin.include_tasks: template.yml
   when: deploy_openrgb_firewall
   vars:
-    container_id: "113"
+    container_id: "108"
     firewall_ipset_name: ipset_services_openrgb
     firewall_rules:
       - source: "+ipset_control_devices"

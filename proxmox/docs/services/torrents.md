@@ -38,3 +38,13 @@ Torrents is a containerized torrenting service for managed downloads and peer co
   Protocol: "udp"
   Port: "23902"
 ```
+
+## 🔄 Updates
+
+- Enable `update_torrents` in `ansible/playbooks/proxmox/update-services.yml`:
+  ```yml
+  update_torrents: true
+  ```
+- Individual update task: `ansible/playbooks/proxmox/updates/112_torrents.yml`
+- Downloads the latest VueTorrent release inside the container, installs it into the qBittorrent WebUI folder, then reboots the container.
+- See [updates.md](../updates.md) for how to run updates

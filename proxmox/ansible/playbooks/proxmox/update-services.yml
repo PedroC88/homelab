@@ -1,0 +1,35 @@
+- name: Update Proxmox Host and Containers
+  hosts: pve1
+  vars:
+    update_proxmox_host: false
+    update_pbs: false
+    update_monitor: false
+    update_nginx: false
+    update_cloudflare: false
+    update_windscribe: false
+    update_openrgb: false
+    update_gethomepage: false
+    update_plex: false
+    update_torrents: false
+    update_paperless_ngx: false
+    update_n8n: false
+    update_firefly: false
+    update_ai: false
+    update_firefly_integrator: false
+    update_chartin_sites: false
+    update_charter_nextcloud: false
+  tasks:
+    # Update Proxmox Hosts
+    - name: Updating Proxmox hosts
+      ansible.builtin.shell: |
+        set -euo pipefail
+        apt update && apt upgrade -y && apt autoremove -y && DEBIAN_FRONTEND=noninteractive dpkg --configure -a && apt clean
+      when: update_proxmox_host
+      changed_when: true
+
+    # Update Services
+    - name: Identifying containers update scripts
+      ansible.builtin.include_tasks: "{{ item }}"
+      loop: "{{ query('ansible.builtin.fileglob', 'updates/*.yml') | reject('search', 'template') | list | sort }}"
+      loop_control:
+        label: "{{ item | basename }}"

@@ -34,3 +34,13 @@ OpenRGB is a containerized lighting-control service that centralizes RGB device 
   Protocol: "tcp"
   Port: "5742"
 ```
+
+## 🔄 Updates
+
+- Enable `update_openrgb` in `ansible/playbooks/proxmox/update-services.yml`:
+  ```yml
+  update_openrgb: true
+  ```
+- Individual update task: `ansible/playbooks/proxmox/updates/108_openrgb.yml`
+- Downloads the latest OpenRGB release (and the `hidapi-hotplug` libraries it depends on) inside the container, installs it, then reboots the container.
+- See [updates.md](../updates.md) for how to run updates

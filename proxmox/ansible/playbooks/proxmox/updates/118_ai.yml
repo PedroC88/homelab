@@ -1,0 +1,9 @@
+- name: Updating container 118 - ai
+  ansible.builtin.include_tasks: template-containers.yml
+  when: update_ai
+  vars:
+    container_id: "118"
+    container_name: ai
+    run_apt_update: true
+    git_repositories_location: /var/lib/ai/llama.cpp
+

@@ -96,6 +96,7 @@
         state: absent
       loop:
         - /etc/apt/sources.list.d/pbs-enterprise.list
+        - /etc/apt/sources.list.d/pbs-enterprise.sources
         - /etc/apt/sources.list.d/proxmox-backup.list
         - /etc/apt/sources.list.d/proxmox-backup-server.list
 
@@ -166,6 +167,20 @@
         name: proxmox-backup-server
         state: present
         update_cache: yes
+
+    # The proxmox-backup-server package re-creates the enterprise repository, which requires a subscription
+    - name: Remove enterprise repositories re-created by the PBS package
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - /etc/apt/sources.list.d/pbs-enterprise.list
+        - /etc/apt/sources.list.d/pbs-enterprise.sources
+
+    - name: Verify apt update works with only the no-subscription repository
+      ansible.builtin.apt:
+        update_cache: yes
+        cache_valid_time: 0
 
     - name: Reload systemd daemon after package installation
       ansible.builtin.systemd:

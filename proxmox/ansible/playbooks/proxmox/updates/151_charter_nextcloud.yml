@@ -1,0 +1,28 @@
+- name: Updating container 151 - charter_nextcloud
+  ansible.builtin.include_tasks: template-containers.yml
+  when: update_charter_nextcloud
+  vars:
+    container_id: "151"
+    container_name: charter_nextcloud
+    run_apt_update: true
+    reboot_container: false
+
+- name: Updating Charter Nextcloud AIO docker image and application
+  when: update_charter_nextcloud
+  ansible.builtin.shell: |
+    set -euo pipefail
+    pct exec 151 -- bash -s <<'EOF'
+    set -uo pipefail
+    image="$(docker inspect --format='{% raw %}{{.Config.Image}}{% endraw %}' nextcloud-aio-mastercontainer 2>/dev/null)"
+    if [ -n "$image" ]; then docker pull "$image" && docker restart nextcloud-aio-mastercontainer; fi
+    docker exec --user www-data nextcloud-aio-nextcloud php occ upgrade || true
+    EOF
+  args:
+    executable: /bin/bash
+
+- name: Rebooting container 151 - charter_nextcloud
+  ansible.builtin.shell: |
+    set -euo pipefail
+    pct reboot 151
+  when: update_charter_nextcloud
+  changed_when: true

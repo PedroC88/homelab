@@ -109,7 +109,7 @@ if [[ ! -z $ifUpdateContainers ]]; then
             -i "./ansible/inventories/pve1-inventory.ini" \
             -e "@./ansible/variables/source-code-variables.yml" \
             -e "@./ansible/variables/proxmox-infrastructure.yml" \
-            ansible/playbooks/proxmox/update-containers.yml; then
+            ansible/playbooks/proxmox/update-services.yml; then
         echo -e "$FINAL_MESSAGE_ERROR"
         exit 1
     fi

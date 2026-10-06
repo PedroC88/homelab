@@ -1,0 +1,8 @@
+- name: Updating container 119 - firefly-integrator
+  ansible.builtin.include_tasks: template-containers.yml
+  when: update_firefly_integrator
+  vars:
+    container_id: "119"
+    container_name: firefly_integrator
+    run_apt_update: true
+    docker_compose_location: /var/lib/firefly_integrator/firefly-iii-integrator

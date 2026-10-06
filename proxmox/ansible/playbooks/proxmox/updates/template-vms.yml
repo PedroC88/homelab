@@ -1,0 +1,90 @@
+# Required vars: vm_id, vm_name, vm_ip, vm_ssh_key_path (path on the control node)
+# Optional vars: vm_ssh_user (default root), vm_ssh_port (default 22), run_apt_update, git_repositories_location,
+#                docker_compose_location, reboot_vm (default true)
+- name: "Checking if VM {{ vm_id }} - {{ vm_name }} is running"
+  ansible.builtin.shell: |
+    set -euo pipefail
+    qm status {{ vm_id }}
+  register: vm_status_output
+  changed_when: false
+
+# Print a warning and stop playbook without failing if the VM is not running
+- name: "Displaying notice if VM {{ vm_id }} is not running"
+  ansible.builtin.debug:
+    msg: "VM {{ vm_id }} - {{ vm_name }} is not running. Skipping update."
+  when: "'status: running' not in vm_status_output.stdout"
+
+- name: "Exiting if VM {{ vm_id }} {{ vm_name }} is not running"
+  ansible.builtin.meta: end_play
+  when: "'status: running' not in vm_status_output.stdout"
+
+- name: "Building SSH command for VM {{ vm_id }} - {{ vm_name }}"
+  ansible.builtin.set_fact:
+    vm_ssh_cmd: >-
+      ssh -i {{ vm_ssh_key_path | quote }}
+      -p {{ vm_ssh_port | default(22) }}
+      -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=15
+      {{ vm_ssh_user | default('root') }}@{{ vm_ip }}
+    vm_sudo: "{{ '' if (vm_ssh_user | default('root')) == 'root' else 'sudo -n ' }}"
+
+- name: "Waiting for SSH on VM {{ vm_id }} - {{ vm_name }}"
+  ansible.builtin.wait_for:
+    host: "{{ vm_ip }}"
+    port: "{{ vm_ssh_port | default(22) }}"
+    timeout: 60
+  delegate_to: localhost
+  become: false
+
+# Updating system packages
+- name: "Updating system packages in VM {{ vm_id }} - {{ vm_name }}"
+  ansible.builtin.shell: |
+    set -euo pipefail
+    {{ vm_ssh_cmd }} '{{ vm_sudo }}bash -s' <<'EOF'
+    set -euo pipefail
+    export DEBIAN_FRONTEND=noninteractive
+    apt update && apt upgrade -y && apt autoremove -y && dpkg --configure -a && apt clean
+    EOF
+  args:
+    executable: /bin/bash
+  delegate_to: localhost
+  become: false
+  when:
+    - run_apt_update | default(false)
+  changed_when: true
+
+# Updating Git Repositories
+- name: "Updating Git repositories in VM {{ vm_id }} - {{ vm_name }}"
+  ansible.builtin.shell: |
+    set -euo pipefail
+    {{ vm_ssh_cmd }} '{{ vm_sudo }}bash -c "cd {{ git_repositories_location }} && git pull"'
+  args:
+    executable: /bin/bash
+  delegate_to: localhost
+  become: false
+  when:
+    - git_repositories_location is defined
+    - git_repositories_location | length > 0
+  changed_when: true
+
+# Updating Docker Compose services
+- name: "Updating Docker Compose services in VM {{ vm_id }} - {{ vm_name }}"
+  ansible.builtin.shell: |
+    set -euo pipefail
+    {{ vm_ssh_cmd }} '{{ vm_sudo }}bash -c "cd {{ docker_compose_location }} && docker compose pull && docker compose up -d && docker image prune -f"'
+  args:
+    executable: /bin/bash
+  delegate_to: localhost
+  become: false
+  when:
+    - docker_compose_location is defined
+    - docker_compose_location | length > 0
+  changed_when: true
+
+# Rebooting VM unless explicitly disabled
+- name: "Rebooting VM {{ vm_id }} - {{ vm_name }}"
+  ansible.builtin.shell: |
+    set -euo pipefail
+    qm reboot {{ vm_id }}
+  when:
+    - reboot_vm | default(true)
+  changed_when: true

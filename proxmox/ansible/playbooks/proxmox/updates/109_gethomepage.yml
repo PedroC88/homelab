@@ -1,0 +1,8 @@
+- name: Updating container 109 - gethomepage
+  ansible.builtin.include_tasks: template-containers.yml
+  when: update_gethomepage
+  vars:
+    container_id: 109
+    container_name: gethomepage
+    run_apt_update: true
+    git_repositories_location: /var/lib/gethomepage/source-code

@@ -1,0 +1,49 @@
+- name: Updating container 112 - torrents
+  ansible.builtin.include_tasks: template-containers.yml
+  when: update_torrents
+  vars:
+    container_id: "112"
+    container_name: torrents
+    run_apt_update: true
+    reboot_container: false
+
+# Downloading latest VueTorrent
+- name: Downloading latest VueTorrent release to /tmp in container 112 - torrents
+  when: update_torrents
+  ansible.builtin.shell: |
+    set -euo pipefail
+    pct exec 112 -- bash -c '
+      set -e
+      command -v curl >/dev/null || { apt-get update && apt-get install -y curl; }
+      curl -fsSL -o /tmp/vuetorrent.zip https://github.com/VueTorrent/VueTorrent/releases/latest/download/vuetorrent.zip
+    '
+  args:
+    executable: /bin/bash
+  changed_when: true
+
+# Installing VueTorrent
+- name: Installing VueTorrent in container 112 - torrents
+  ansible.builtin.shell: |
+    set -euo pipefail
+    pct exec 112 -- bash -c '
+      set -e
+      command -v unzip >/dev/null || { apt-get update && apt-get install -y unzip; }
+      WEBUI=/var/lib/qbittorrent/qbittorrent-webui
+      mkdir -p "$WEBUI"
+      rm -rf "$WEBUI/vuetorrent"
+      unzip -o /tmp/vuetorrent.zip -d "$WEBUI"
+      chown -R pedro:qbittorrent "$WEBUI"
+      rm -f /tmp/vuetorrent.zip
+    '
+  args:
+    executable: /bin/bash
+  when: update_torrents
+  changed_when: true
+
+# Reboot container
+- name: Rebooting container 112 - torrents
+  when: update_torrents
+  ansible.builtin.shell: |
+    set -euo pipefail
+    pct reboot 112
+  changed_when: true

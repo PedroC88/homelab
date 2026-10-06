@@ -40,10 +40,59 @@
         update_cache: yes
         upgrade: dist
 
-    - name: Downloading OpenRGB installer
+    - name: Getting latest hidapi-hotplug release from Codeberg
+      ansible.builtin.uri:
+        url: https://codeberg.org/api/v1/repos/OpenRGB/hidapi-hotplug/releases/latest
+        return_content: true
+      register: hidapi_hotplug_latest_release
+
+    - name: Downloading hidapi-hotplug libraries required by OpenRGB
       ansible.builtin.get_url:
-        url: "{{ openrgb_installer_url }}"
+        url: "{{ hidapi_hotplug_latest_release.json.assets | selectattr('name', 'search', '^' ~ item ~ '_.*_trixie_amd64\\.deb$') | map(attribute='browser_download_url') | list | first }}"
+        dest: "/tmp/{{ item }}.deb"
+        mode: "0644"
+        force: true
+      loop:
+        - libhidapi-hotplug-hidraw0
+        - libhidapi-hotplug-libusb0
+
+    - name: Installing hidapi-hotplug libraries
+      ansible.builtin.apt:
+        deb: "/tmp/{{ item }}.deb"
+        state: present
+      loop:
+        - libhidapi-hotplug-hidraw0
+        - libhidapi-hotplug-libusb0
+
+    - name: Installing equivs to build a placeholder for the libmbedtls14 dependency
+      ansible.builtin.apt:
+        name: equivs
+        state: present
+
+    # The OpenRGB trixie package wrongly depends on libmbedtls14, which only exists in bookworm
+    - name: Creating placeholder libmbedtls14 package
+      ansible.builtin.shell: |
+        set -euo pipefail
+        cd /tmp
+        printf 'Section: misc\nPriority: optional\nStandards-Version: 3.9.2\nPackage: libmbedtls14\nVersion: 99.0\nMaintainer: homelab <root@localhost>\nArchitecture: all\nDescription: Placeholder for the incorrect OpenRGB libmbedtls14 dependency\n' > libmbedtls14-placeholder
+        equivs-build libmbedtls14-placeholder
+        dpkg -i libmbedtls14_99.0_all.deb
+      args:
+        executable: /bin/bash
+        creates: /var/lib/dpkg/info/libmbedtls14.list
+
+    - name: Getting latest OpenRGB release from GitHub
+      ansible.builtin.uri:
+        url: https://api.github.com/repos/CalcProgrammer1/OpenRGB/releases/latest
+        return_content: true
+      register: openrgb_latest_release
+
+    - name: Downloading latest OpenRGB installer
+      ansible.builtin.get_url:
+        url: "{{ (openrgb_latest_release.json.assets | selectattr('name', 'search', '_amd64_trixie_') | map(attribute='browser_download_url') | list | first) }}"
         dest: "/tmp/openrgb.deb"
+        mode: "0644"
+        force: true
 
     - name: Installing OpenRGB
       ansible.builtin.apt:
