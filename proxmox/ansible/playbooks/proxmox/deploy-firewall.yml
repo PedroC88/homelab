@@ -29,4 +29,6 @@
 
     - name: Dynamically loop and include all files from the folder
       ansible.builtin.include_tasks: "{{ item }}"
-      loop: "{{ query('ansible.builtin.fileglob', 'firewalls/*.yml') | reject('search', 'proxmox.yml') | reject('search', 'template.yml') | list }}"
+      loop: "{{ query('ansible.builtin.fileglob', 'firewalls/*.yml') | reject('search', 'proxmox.yml') | reject('search', 'template.yml') | list | sort }}"
+      loop_control:
+        label: "{{ item | basename }}"
