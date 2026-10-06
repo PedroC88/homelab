@@ -19,7 +19,7 @@
     - name: Updating Proxmox hosts
       ansible.builtin.shell: |
         set -euo pipefail
-        apt update && apt upgrade -y && apt autoremove -y && dpkg --configure -a && apt clean
+        apt update && apt upgrade -y && apt autoremove -y && DEBIAN_FRONTEND=noninteractive dpkg --configure -a && apt clean
       when: update_proxmox_host
       changed_when: true
 
