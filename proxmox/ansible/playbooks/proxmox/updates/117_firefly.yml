@@ -1,10 +1,9 @@
-- name: Running container update template for 117 - firefly
-  ansible.builtin.include_tasks: template.yml
+- name: Updating container 117 - firefly
+  ansible.builtin.include_tasks: template-containers.yml
   when: update_firefly
   vars:
     container_id: "117"
     container_name: "firefly"
     run_apt_update: true
-    update_docker_compose: true
     docker_compose_location: "/var/lib/firefly"
 

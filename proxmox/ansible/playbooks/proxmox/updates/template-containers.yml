@@ -1,0 +1,54 @@
+- name: "Checking if container {{ container_id }} - {{ container_name }} is running"
+  ansible.builtin.shell: |
+    set -euo pipefail
+    pct status {{ container_id }}
+  register: container_status_output
+  changed_when: false
+
+# Print a warning and stop playbook without failing if the container is not running
+- name: "Displaying notice if container {{ container_id }} is not running"
+  ansible.builtin.debug:
+    msg: "Container {{ container_id }} - {{ container_name }} is not running. Skipping update."
+  when: "'status: running' not in container_status_output.stdout"
+
+- name: "Exiting if container {{ container_id }} {{ container_name }} is not running"
+  ansible.builtin.meta: end_play
+  when: "'status: running' not in container_status_output.stdout"
+
+# Updating system packages
+- name: "Updating system packages in container {{ container_id }} - {{ container_name }}"
+  ansible.builtin.shell: |
+    set -euo pipefail
+    pct exec {{ container_id }} -- bash -c "apt update && apt upgrade -y && apt autoremove -y && DEBIAN_FRONTEND=noninteractive dpkg --configure -a && apt clean"
+  when:
+    - run_apt_update | default(false)
+  changed_when: true
+
+# Updating Git Repositories
+- name: "Updating Git repositories in container {{ container_id }} - {{ container_name }}"
+  ansible.builtin.shell: |
+    set -euo pipefail
+    pct exec {{ container_id }} -- bash -c "cd {{ git_repositories_location }} && git pull"
+  when:
+    - git_repositories_location is defined
+    - git_repositories_location | length > 0
+  changed_when: true
+
+# Updating Docker Compose services
+- name: "Updating Docker Compose services in container {{ container_id }} - {{ container_name }}"
+  ansible.builtin.shell: |
+    set -euo pipefail
+    pct exec {{ container_id }} -- bash -c "cd {{ docker_compose_location }} && docker compose pull && docker compose up -d && docker image prune -f"
+  when:
+    - docker_compose_location is defined
+    - docker_compose_location | length > 0
+  changed_when: true
+
+# Rebooting container unless explicitly disabled
+- name: "Rebooting container {{ container_id }} - {{ container_name }}"
+  ansible.builtin.shell: |
+    set -euo pipefail
+    pct reboot {{ container_id }}
+  when:
+    - reboot_container | default(true)
+  changed_when: true

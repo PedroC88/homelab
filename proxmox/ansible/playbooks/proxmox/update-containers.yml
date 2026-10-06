@@ -8,14 +8,15 @@
     update_firefly: false
 
   tasks:
-    - name: Update Proxmox host system packages
+    - name: Updating Proxmox hosts
       ansible.builtin.shell: |
         set -euo pipefail
         apt update && apt upgrade -y && apt autoremove -y && dpkg --configure -a && apt clean
       when: update_proxmox_host
       changed_when: true
 
-    - name: Dynamically loop and include all container update files from updates folder
+    - name: Identifying containers update scripts
       ansible.builtin.include_tasks: "{{ item }}"
-      loop: "{{ query('ansible.builtin.fileglob', 'updates/*.yml') | reject('search', 'template.yml') | list }}"
-
+      loop: "{{ query('ansible.builtin.fileglob', 'updates/*.yml') | reject('search', 'template') | list | sort }}"
+      loop_control:
+        label: "{{ item | basename }}"
