@@ -1,12 +1,17 @@
 - name: Update Proxmox Host and Containers
   hosts: pve1
   vars:
-    # Set to true to update Proxmox host packages
     update_proxmox_host: false
-
-    # Individually set to true to enable specific container updates
+    update_nginx: false
+    update_cloudflare: false
+    update_openrgb: false
+    update_gethomepage: false
+    update_plex: false
+    update_torrents: false
+    update_paperless_ngx: false
     update_firefly: false
-
+    update_ai: false
+    update_firefly_integrator: false
   tasks:
     - name: Updating Proxmox hosts
       ansible.builtin.shell: |

@@ -22,7 +22,6 @@ container_mac_address: "BC:24:11:28:B8:D3" # Specify MAC Address in format XX:XX
 container_default_user_group: "openrgb"
 container_default_user: "openrgb"
 container_default_user_home_path: "/var/lib/openrgb"
-openrgb_installer_url: "https://codeberg.org/OpenRGB/OpenRGB/releases/download/release_candidate_1.0rc3.1/openrgb_1.0rc3.1_amd64_trixie_5e81e26.deb"
 rgb_device_passthrough: true
 rgb_device_path: "/dev/hidraw2"
 rgb_monitor_port: 5742

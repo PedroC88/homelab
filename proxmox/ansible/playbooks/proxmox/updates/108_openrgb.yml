@@ -1,0 +1,66 @@
+- name: Updating container 108 - openrgb
+  ansible.builtin.include_tasks: template-containers.yml
+  when: update_openrgb
+  vars:
+    container_id: "108"
+    container_name: "openrgb"
+    run_apt_update: true
+    reboot_container: false
+
+# Downloading latest OpenRGB and its hidapi-hotplug dependencies
+- name: Downloading latest OpenRGB release and dependencies to /tmp in container 108 - openrgb
+  ansible.builtin.shell: |
+    set -euo pipefail
+    pct exec 108 -- bash -c '
+      set -e
+      command -v curl >/dev/null || { apt-get update && apt-get install -y curl; }
+      fetch() {
+        curl -fsSL -o "/tmp/$1" "$2"
+      }
+      URL=$(curl -fsSL https://api.github.com/repos/CalcProgrammer1/OpenRGB/releases/latest \
+        | grep -o "https://[^\"]*_amd64_trixie_[^\"]*\.deb" | head -n1)
+      [ -n "$URL" ]
+      fetch openrgb.deb "$URL"
+      HIDAPI_RELEASE=$(curl -fsSL https://codeberg.org/api/v1/repos/OpenRGB/hidapi-hotplug/releases/latest)
+      for LIB in libhidapi-hotplug-hidraw0 libhidapi-hotplug-libusb0; do
+        LIB_URL=$(echo "$HIDAPI_RELEASE" | grep -o "https://[^\"]*/${LIB}_[^\"/]*_trixie_amd64\.deb" | head -n1)
+        [ -n "$LIB_URL" ]
+        fetch "$LIB.deb" "$LIB_URL"
+      done
+    '
+  args:
+    executable: /bin/bash
+  when: update_openrgb
+  changed_when: true
+
+# Installing OpenRGB
+- name: Installing OpenRGB in container 108 - openrgb
+  ansible.builtin.shell: |
+    set -euo pipefail
+    pct exec 108 -- bash -c '
+      set -e
+      # The OpenRGB trixie package wrongly depends on libmbedtls14, which only exists in bookworm
+      if ! dpkg -s libmbedtls14 >/dev/null 2>&1; then
+        apt-get install -y equivs
+        cd /tmp
+        printf "Section: misc\nPriority: optional\nStandards-Version: 3.9.2\nPackage: libmbedtls14\nVersion: 99.0\nMaintainer: homelab <root@localhost>\nArchitecture: all\nDescription: Placeholder for the incorrect OpenRGB libmbedtls14 dependency\n" > libmbedtls14-placeholder
+        equivs-build libmbedtls14-placeholder
+        dpkg -i libmbedtls14_99.0_all.deb
+        rm -f libmbedtls14-placeholder libmbedtls14_99.0_all.deb
+      fi
+      apt-get install -y /tmp/libhidapi-hotplug-hidraw0.deb /tmp/libhidapi-hotplug-libusb0.deb /tmp/openrgb.deb
+      rm -f /tmp/openrgb.deb /tmp/libhidapi-hotplug-hidraw0.deb /tmp/libhidapi-hotplug-libusb0.deb
+    '
+  args:
+    executable: /bin/bash
+  when: update_openrgb
+  changed_when: true
+
+# Reboot container
+- name: Rebooting container 108 - openrgb
+  ansible.builtin.shell: |
+    set -euo pipefail
+    pct reboot 108
+  when:
+    - update_openrgb
+  changed_when: true
