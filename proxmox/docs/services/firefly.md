@@ -47,14 +47,10 @@ Firefly is served on port `11700` (`{{ container_id }}00`, i.e. container ID `11
 
 ## 🔄 Updates
 
-- Enable `updateContainers` in `configure-proxmox.yml`:
-  ```yml
-  updateContainers: yes
-  ```
-- Enable `update_firefly` in `ansible/playbooks/proxmox/update-containers.yml`:
+- Enable `update_firefly` in `ansible/playbooks/proxmox/update-services.yml`:
   ```yml
   update_firefly: true
   ```
-- Individual container update task: `ansible/playbooks/proxmox/updates/firefly.yml`
-- Execute `configure-proxmox.sh` from a bash terminal
-
+- Individual update task: `ansible/playbooks/proxmox/updates/117_firefly.yml`
+- Updates the system packages through apt, then pulls the Docker Compose images in `/var/lib/firefly` and restarts the stack, then reboots the container.
+- See [updates.md](../updates.md) for how to run updates

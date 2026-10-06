@@ -34,3 +34,13 @@ PBS is a containerized Proxmox Backup Server instance used for scheduled backup 
   Protocol: "tcp"
   Port: "8007"
 ```
+
+## 🔄 Updates
+
+- Enable `update_pbs` in `ansible/playbooks/proxmox/update-services.yml`:
+  ```yml
+  update_pbs: true
+  ```
+- Individual update task: `ansible/playbooks/proxmox/updates/101_pbs.yml`
+- Updates the container packages through apt. The container must only use the `pbs-no-subscription` repository, otherwise `apt update` fails with a 401 error.
+- See [updates.md](../updates.md) for how to run updates

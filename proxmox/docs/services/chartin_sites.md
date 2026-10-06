@@ -38,3 +38,13 @@ Chartin Sites is a containerized web hosting service used to publish and maintai
   Protocol: "tcp"
   Port: "15001"
 ```
+
+## 🔄 Updates
+
+- Enable `update_chartin_sites` in `ansible/playbooks/proxmox/update-services.yml`:
+  ```yml
+  update_chartin_sites: true
+  ```
+- Individual update task: `ansible/playbooks/proxmox/updates/150_chartin_sites.yml`
+- Updates the system packages, pulls the site repositories inside the container, restarts Caddy, then reboots the container.
+- See [updates.md](../updates.md) for how to run updates

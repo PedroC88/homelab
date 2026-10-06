@@ -38,3 +38,13 @@ Charter Nextcloud is a containerized deployment of Nextcloud tailored for Charte
   Protocol: "tcp"
   Port: "8080,15100"
 ```
+
+## 🔄 Updates
+
+- Enable `update_charter_nextcloud` in `ansible/playbooks/proxmox/update-services.yml`:
+  ```yml
+  update_charter_nextcloud: true
+  ```
+- Individual update task: `ansible/playbooks/proxmox/updates/151_charter_nextcloud.yml`
+- Updates the system packages, updates the Nextcloud AIO image and runs `occ upgrade` inside the container, then reboots the container.
+- See [updates.md](../updates.md) for how to run updates
