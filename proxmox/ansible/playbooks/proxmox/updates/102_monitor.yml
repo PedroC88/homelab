@@ -1,0 +1,56 @@
+- name: Updating container 102 - Monitor (grafana + prometheus)
+  ansible.builtin.include_tasks: template-containers.yml
+  when: update_monitor
+  vars:
+    container_id: "102"
+    container_name: monitor
+    run_apt_update: true
+    reboot_container: false
+
+# Grafana is updated through apt by the template above
+
+# Downloading latest Prometheus
+- name: Downloading latest Prometheus release to /tmp in container 102 - monitor
+  ansible.builtin.shell: |
+    set -euo pipefail
+    pct exec 102 -- bash -c '
+      set -e
+      command -v curl >/dev/null || { apt-get update && apt-get install -y curl; }
+      URL=$(curl -fsSL https://api.github.com/repos/prometheus/prometheus/releases/latest \
+        | grep -o "https://[^\"]*/prometheus-[^\"/]*\.linux-amd64\.tar\.gz" | head -n1)
+      [ -n "$URL" ]
+      rm -rf /tmp/prometheus-update
+      mkdir -p /tmp/prometheus-update
+      curl -fsSL -o /tmp/prometheus.tar.gz "$URL"
+      tar -xzf /tmp/prometheus.tar.gz -C /tmp/prometheus-update --strip-components=1
+    '
+  args:
+    executable: /bin/bash
+  when: update_monitor
+  changed_when: true
+
+# Installing Prometheus
+- name: Installing Prometheus in container 102 - monitor
+  ansible.builtin.shell: |
+    set -euo pipefail
+    pct exec 102 -- bash -c '
+      set -e
+      systemctl stop prometheus
+      for BIN in prometheus promtool; do
+        install -o prometheus -g prometheus -m 0755 /tmp/prometheus-update/$BIN /usr/local/bin/$BIN
+      done
+      rm -rf /tmp/prometheus-update /tmp/prometheus.tar.gz
+      /usr/local/bin/prometheus --version | head -n1
+    '
+  args:
+    executable: /bin/bash
+  when: update_monitor
+  changed_when: true
+
+# Reboot container
+- name: Rebooting container 102 - monitor
+  ansible.builtin.shell: |
+    set -euo pipefail
+    pct reboot 102
+  when: update_monitor
+  changed_when: true
