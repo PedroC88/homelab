@@ -1,0 +1,7 @@
+- name: Updating container 104 - cloudflare
+  ansible.builtin.include_tasks: template-containers.yml
+  when: update_cloudflare
+  vars:
+    container_id: 104
+    container_name: cloudflare
+    run_apt_update: true
