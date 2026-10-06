@@ -9,6 +9,7 @@
     update_plex: false
     update_torrents: false
     update_paperless_ngx: false
+    update_n8n: false
     update_firefly: false
     update_ai: false
     update_firefly_integrator: false
