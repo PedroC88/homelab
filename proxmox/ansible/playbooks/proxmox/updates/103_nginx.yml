@@ -3,5 +3,5 @@
   when: update_nginx
   vars:
     container_id: "103"
-    container_name: "nginx"
+    container_name: nginx
     run_apt_update: true

@@ -3,6 +3,6 @@
   when: update_paperless_ngx
   vars:
     container_id: "114"
-    container_name: "paperless_ngx"
+    container_name: paperless_ngx
     run_apt_update: true
-    docker_compose_location: "/var/lib/paperless"
+    docker_compose_location: /var/lib/paperless

@@ -3,7 +3,7 @@
   when: update_openrgb
   vars:
     container_id: "108"
-    container_name: "openrgb"
+    container_name: openrgb
     run_apt_update: true
     reboot_container: false
 

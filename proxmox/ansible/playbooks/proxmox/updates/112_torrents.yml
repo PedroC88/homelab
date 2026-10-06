@@ -3,7 +3,7 @@
   when: update_torrents
   vars:
     container_id: "112"
-    container_name: "torrents"
+    container_name: torrents
     run_apt_update: true
     reboot_container: false
 

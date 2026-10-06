@@ -3,7 +3,7 @@
   when: update_ai
   vars:
     container_id: "118"
-    container_name: "ai"
+    container_name: ai
     run_apt_update: true
-    git_repositories_location: "/var/lib/ai/llama.cpp"
+    git_repositories_location: /var/lib/ai/llama.cpp
 
