@@ -1,0 +1,7 @@
+- name: Updating container 111 - plex
+  ansible.builtin.include_tasks: template-containers.yml
+  when: update_plex
+  vars:
+    container_id: "111"
+    container_name: "plex"
+    run_apt_update: true
