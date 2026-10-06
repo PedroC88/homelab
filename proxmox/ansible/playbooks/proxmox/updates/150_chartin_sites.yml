@@ -10,7 +10,8 @@
 - name: Updating hosted sites
   when: update_chartin_sites
   ansible.builtin.shell: |
-    if [ -d {{ site_path }}/.git ]; then git -C {{ site_path }} pull --ff-only; fi
+    set -euo pipefail
+    pct exec 150 -- bash -c 'if [ -d {{ site_path }}/.git ]; then git -C {{ site_path }} pull --ff-only; fi'
   loop:
     - /etc/caddy/sites/corredores_charter
   loop_control:
@@ -20,7 +21,7 @@
 - name: Restarting caddy after updating all sites
   when: update_chartin_sites
   ansible.builtin.shell: |
-    systemctl restart caddy || true
+    pct exec 150 -- bash -c 'systemctl restart caddy || true'
 
 - name: Rebooting container 150 - chartin_sites
   ansible.builtin.shell: |
