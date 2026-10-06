@@ -1,0 +1,7 @@
+- name: Updating container 103 - nginx
+  ansible.builtin.include_tasks: template-containers.yml
+  when: update_nginx
+  vars:
+    container_id: "103"
+    container_name: "nginx"
+    run_apt_update: true
