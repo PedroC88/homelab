@@ -1,6 +1,0 @@
-- name: Updating packages for VM 106 (openvpn)
-  when: update_openvpn
-  ansible.builtin.apt:
-    update_cache: yes
-    upgrade: dist
-    autoremove: yes
