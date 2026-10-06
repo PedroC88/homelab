@@ -1,4 +1,0 @@
-- name: Skipping apt update for VM 100 (truenas)
-  when: update_truenas
-  ansible.builtin.debug:
-    msg: "TrueNAS SCALE is not managed with apt in this repository; update it from the TrueNAS UI/System Update workflow."

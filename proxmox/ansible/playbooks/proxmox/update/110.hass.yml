@@ -1,4 +1,0 @@
-- name: Skipping apt update for VM 110 (hass)
-  when: update_hass
-  ansible.builtin.debug:
-    msg: "Home Assistant OS is not managed with apt in this repository; update it from the Home Assistant UI/System/Updates workflow."

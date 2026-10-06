@@ -1,4 +1,0 @@
-- name: Skipping apt update for VM 116 (windows)
-  when: update_windows
-  ansible.builtin.debug:
-    msg: "Windows updates are not managed with apt in this repository; use Windows Update/WSUS workflow."
