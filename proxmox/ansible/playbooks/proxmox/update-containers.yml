@@ -2,6 +2,7 @@
   hosts: pve1
   vars:
     update_proxmox_host: false
+    update_pbs: false
     update_monitor: false
     update_nginx: false
     update_cloudflare: false

@@ -1,0 +1,8 @@
+- name: Updating container 101 pbs
+  ansible.builtin.include_tasks: template-containers.yml
+  when: update_pbs
+  vars:
+    container_id: "101"
+    container_name: pbs
+    run_apt_update: true
+    reboot_container: false

@@ -1,6 +1,0 @@
-- name: Updating packages for container 101 (pbs)
-  when: update_pbs
-  ansible.builtin.apt:
-    update_cache: yes
-    upgrade: dist
-    autoremove: yes
