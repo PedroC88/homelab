@@ -36,6 +36,7 @@ himalaya_email_accounts:
     email: "pedrocesar88@gmail.com"
     expenses_filter: from notificaciones@popularenlinea.com and subject \"Notificación de Consumo\"
     payments_filter: ''
+    reversals_filter: ''
     mailbox: "[Gmail]/All Mail"
     card: jetblue
     ai_model: "Qwen/Qwen3-8B-GGUF"
@@ -44,7 +45,8 @@ himalaya_email_accounts:
   - provider: gmail
     email: "pedrocesar88@gmail.com"
     expenses_filter: from notificaciones@qik.do and subject \"Usaste tu tarjeta de crédito Qik Pro\"
-    payments_filter: from notificaciones@qik.do and subject \"Se reversó una transacción en tu tarjeta de crédito Qik Pro\"
+    payments_filter: ''
+    reversals_filter: from notificaciones@qik.do and subject \"Se reversó una transacción en tu tarjeta de crédito Qik Pro\"
     mailbox: "[Gmail]/All Mail"
     card: qik
     ai_model: "Qwen/Qwen3-8B-GGUF"
@@ -55,6 +57,7 @@ himalaya_email_accounts:
     email: "pedroc.sanchez@outlook.com"
     expenses_filter: from servicio@promerica.com.do and (subject \"Aviso de Transacci\" and not subject ATM and not subject Recibida)
     payments_filter: from servicio@promerica.com.do and (subject \"Aviso de Transacci\" and subject Recibida)
+    reversals_filter: ''
     mailbox: "Inbox/Transacciones"
     card: promerica
     ai_model: "Qwen/Qwen3-8B-GGUF"

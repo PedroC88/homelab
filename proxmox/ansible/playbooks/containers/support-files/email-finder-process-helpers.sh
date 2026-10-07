@@ -75,6 +75,34 @@ create_transfer_transaction_request() {
         }'
 }
 
+create_reversal_transaction_request() {
+    local jsonResponse=$1
+    local card=$2
+    local envelopeId=$3
+    local postingDate
+    postingDate=$(date '+%Y-%m-%d %H:%M:%S %z')
+
+    jq -n \
+        --argjson transaction "$jsonResponse" \
+        --arg card "$card" \
+        --arg notes "Email ID: $envelopeId"$'\n'"Posting date: $postingDate" \
+        '{
+            apply_rules: true,
+            transactions: [
+              {
+                  date: $transaction.date,
+                  description: $transaction.description,
+                  type: "deposit",
+                  amount: ($transaction.amount | tostring),
+                  currency: $transaction.currency,
+                  notes: $notes,
+                  source_name: "$transaction.description",
+                  destination_name: ("TC " + $card + " " + $transaction.currency)
+              }
+            ]
+        }'
+}
+
 process_email_filter() {
     local card=$1
     local provider=$2
@@ -152,11 +180,21 @@ process_email_filter() {
         # echo -e "  - Message content:\n--\n$message\n--\n"
 
         # Extracting transaction from message response with AI agent and jq
-        if [ "$transaction_type" = "expenses" ]; then
-            request_action="expense"
-        else
-            request_action="payment"
-        fi
+        case "$transaction_type" in
+            "expenses")
+                request_action="expense"
+                ;;
+            "payments")
+                request_action="payment"
+                ;;
+            "reversals")
+                request_action="reversal"
+                ;;
+            *)
+                echo "  - Unknown transaction type: $transaction_type"
+                continue
+                ;;
+        esac
         echo "  - Extracting $request_action from message response with AI agent"
         request=$(jq -n \
             --arg model "$ai_model" \
@@ -170,6 +208,7 @@ process_email_filter() {
                 ],
                 stream: false
             }') || { echo "  - Failed to construct AI agent request"; continue; }
+
         # echo "url: http://$ai_agent_ip:$ai_agent_port/v1/chat/completions"
         # echo "authHeader: $authHeader"
         # echo "request: $request"
@@ -193,8 +232,13 @@ process_email_filter() {
         currency=$(jq -r '.currency' <<< "$jsonResponse") || { echo "  - Failed to extract currency from JSON response"; continue; }
         if [ "$transaction_type" = "expenses" ]; then
             fireFlyRequest=$(create_withdrawal_transaction_request "$jsonResponse" "$card" "$envelopeId") || { echo "  - Failed to construct Firefly III request"; continue; }
-        else
+        elif [ "$transaction_type" = "payments" ]; then
             fireFlyRequest=$(create_transfer_transaction_request "$jsonResponse" "$card" "$envelopeId") || { echo "  - Failed to construct Firefly III request"; continue; }
+        elif [ "$transaction_type" = "reversals" ]; then
+            fireFlyRequest=$(create_reversal_transaction_request "$jsonResponse" "$card" "$envelopeId") || { echo "  - Failed to construct Firefly III request"; continue; }
+        else
+            echo "  - Unknown transaction type: $transaction_type"
+            continue
         fi
 
         # echo "fireFlyRequest: $fireFlyRequest"

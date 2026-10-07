@@ -3,254 +3,254 @@
   vars:
     ansible_user: root
   tasks:
-    # Update container and install required packages
-    - name: Updating container packages
-      ansible.builtin.apt:
-        update_cache: yes
-        upgrade: yes
-        cache_valid_time: 3600
+    # # Update container and install required packages
+    # - name: Updating container packages
+    #   ansible.builtin.apt:
+    #     update_cache: yes
+    #     upgrade: yes
+    #     cache_valid_time: 3600
 
-    - name: Installing required dependencies
-      ansible.builtin.apt:
-        name:
-          - curl
-          - jq
-          - html2text
-          - gnupg
-          - pass
-          - unzip # temporarily needed for extracting Himalaya binaries
-          - openssl
-        state: present
-        update_cache: yes
+    # - name: Installing required dependencies
+    #   ansible.builtin.apt:
+    #     name:
+    #       - curl
+    #       - jq
+    #       - html2text
+    #       - gnupg
+    #       - pass
+    #       - unzip # temporarily needed for extracting Himalaya binaries
+    #       - openssl
+    #     state: present
+    #     update_cache: yes
 
-    # Install Docker (needed by the Firefly III manual transactions portal)
-    - name: Adding Docker's official GPG key
-      ansible.builtin.deb822_repository:
-        name: docker-ce
-        types: deb
-        uris: "https://download.docker.com/linux/{{ ansible_distribution | lower }}"
-        suites: "{{ ansible_distribution_release }}"
-        components: stable
-        architectures: amd64
-        signed_by: "https://download.docker.com/linux/{{ ansible_distribution | lower }}/gpg"
-        state: present
+    # # Install Docker (needed by the Firefly III manual transactions portal)
+    # - name: Adding Docker's official GPG key
+    #   ansible.builtin.deb822_repository:
+    #     name: docker-ce
+    #     types: deb
+    #     uris: "https://download.docker.com/linux/{{ ansible_distribution | lower }}"
+    #     suites: "{{ ansible_distribution_release }}"
+    #     components: stable
+    #     architectures: amd64
+    #     signed_by: "https://download.docker.com/linux/{{ ansible_distribution | lower }}/gpg"
+    #     state: present
 
-    - name: Refreshing the apt cache to include the Docker repository
-      ansible.builtin.apt:
-        update_cache: yes
+    # - name: Refreshing the apt cache to include the Docker repository
+    #   ansible.builtin.apt:
+    #     update_cache: yes
 
-    - name: Installing Docker
-      ansible.builtin.apt:
-        name:
-          - ca-certificates
-          - docker-ce
-          - docker-ce-cli
-          - containerd.io
-          - docker-buildx-plugin
-          - docker-compose-plugin
-        state: latest
-        update_cache: yes
-        cache_valid_time: 3600
+    # - name: Installing Docker
+    #   ansible.builtin.apt:
+    #     name:
+    #       - ca-certificates
+    #       - docker-ce
+    #       - docker-ce-cli
+    #       - containerd.io
+    #       - docker-buildx-plugin
+    #       - docker-compose-plugin
+    #     state: latest
+    #     update_cache: yes
+    #     cache_valid_time: 3600
 
-    - name: Validating Docker service is running
-      ansible.builtin.systemd:
-        name: docker
-        state: started
-        enabled: true
+    # - name: Validating Docker service is running
+    #   ansible.builtin.systemd:
+    #     name: docker
+    #     state: started
+    #     enabled: true
 
-    # - name: Setting system-wide locale environment
-    #   become: true
-    #   ansible.builtin.lineinfile:
-    #     path: /etc/environment
-    #     regexp: "^{{ item.name }}="
-    #     line: "{{ item.name }}={{ item.value }}"
-    #   loop:
-    #     - { name: LANG, value: "C.UTF-8" }
-    #     - { name: LC_ALL, value: "C.UTF-8" }
+    # # - name: Setting system-wide locale environment
+    # #   become: true
+    # #   ansible.builtin.lineinfile:
+    # #     path: /etc/environment
+    # #     regexp: "^{{ item.name }}="
+    # #     line: "{{ item.name }}={{ item.value }}"
+    # #   loop:
+    # #     - { name: LANG, value: "C.UTF-8" }
+    # #     - { name: LC_ALL, value: "C.UTF-8" }
 
-    # # TEMPORARILY disabled because changesets c64bda8 and 763ecc1 are needed for proper functionality and aren't included in the latest release 2.1
-    # - name: Installing Himalaya
+    # # # TEMPORARILY disabled because changesets c64bda8 and 763ecc1 are needed for proper functionality and aren't included in the latest release 2.1
+    # # - name: Installing Himalaya
+    # #   ansible.builtin.shell: |
+    # #     curl -sSL {{ himalaya_install_url }} | sh
+
+    # # Install Ortie and Himalaya
+    # - name: Installing Ortie
     #   ansible.builtin.shell: |
-    #     curl -sSL {{ himalaya_install_url }} | sh
+    #     curl -sSL {{ himalaya_ortie_install_url }} | sh
 
-    # Install Ortie and Himalaya
-    - name: Installing Ortie
-      ansible.builtin.shell: |
-        curl -sSL {{ himalaya_ortie_install_url }} | sh
+    # - name: Copying Himalaya binaries
+    #   become: true
+    #   ansible.builtin.copy:
+    #     src: "{{ temp_dir }}/himalaya-x86_64-linux.zip"
+    #     dest: "/tmp/himalaya.zip"
+    #     mode: '0775'
+    #     owner: "{{ container_default_user }}"
+    #     group: "{{ container_default_user_group }}"
 
-    - name: Copying Himalaya binaries
-      become: true
-      ansible.builtin.copy:
-        src: "{{ temp_dir }}/himalaya-x86_64-linux.zip"
-        dest: "/tmp/himalaya.zip"
-        mode: '0775'
-        owner: "{{ container_default_user }}"
-        group: "{{ container_default_user_group }}"
+    # - name: Extracting Himalaya binaries
+    #   become: true
+    #   ansible.builtin.unarchive:
+    #     src: "{{ temp_dir }}/himalaya-x86_64-linux.zip"
+    #     dest: "/usr/local/bin"
+    #     group: "{{ container_default_user_group }}"
+    #     mode: '0770'
 
-    - name: Extracting Himalaya binaries
-      become: true
-      ansible.builtin.unarchive:
-        src: "{{ temp_dir }}/himalaya-x86_64-linux.zip"
-        dest: "/usr/local/bin"
-        group: "{{ container_default_user_group }}"
-        mode: '0770'
+    # - name: Determining Himalaya configuration directory from himalaya_config_path
+    #   set_fact:
+    #     himalaya_config_dir: "{{ himalaya_config_path | dirname }}"
 
-    - name: Determining Himalaya configuration directory from himalaya_config_path
-      set_fact:
-        himalaya_config_dir: "{{ himalaya_config_path | dirname }}"
+    # - name: Creating Himalaya configuration directory
+    #   ansible.builtin.file:
+    #     path: "{{ himalaya_config_dir }}"
+    #     state: directory
+    #     group: "{{ container_default_user_group }}"
+    #     mode: '0770'
 
-    - name: Creating Himalaya configuration directory
-      ansible.builtin.file:
-        path: "{{ himalaya_config_dir }}"
-        state: directory
-        group: "{{ container_default_user_group }}"
-        mode: '0770'
+    # # Configure PASS (Password Store) for root
+    # - name: Checking if pass store is already initialized for root
+    #   ansible.builtin.stat:
+    #     path: "~/.password-store"
+    #   register: pass_store_dir
 
-    # Configure PASS (Password Store) for root
-    - name: Checking if pass store is already initialized for root
-      ansible.builtin.stat:
-        path: "~/.password-store"
-      register: pass_store_dir
+    # - name: Checking if a GPG key already exists for this email for root
+    #   ansible.builtin.shell: |
+    #     set -o pipefail
+    #     gpg --list-secret-keys $(whoami)
+    #   register: gpg_key_check
+    #   failed_when: false
+    #   changed_when: false
+    #   when: pass_store_dir.stat.exists == false
 
-    - name: Checking if a GPG key already exists for this email for root
-      ansible.builtin.shell: |
-        set -o pipefail
-        gpg --list-secret-keys $(whoami)
-      register: gpg_key_check
-      failed_when: false
-      changed_when: false
-      when: pass_store_dir.stat.exists == false
+    # - name: Generating passwordless GPG key using the container default user string for root
+    #   ansible.builtin.shell: |
+    #     gpg --batch --passphrase '' --quick-gen-key "$(whoami)" default default
+    #   when: pass_store_dir.stat.exists == false and gpg_key_check.rc != 0
+    #   changed_when: true
 
-    - name: Generating passwordless GPG key using the container default user string for root
-      ansible.builtin.shell: |
-        gpg --batch --passphrase '' --quick-gen-key "$(whoami)" default default
-      when: pass_store_dir.stat.exists == false and gpg_key_check.rc != 0
-      changed_when: true
+    # - name: Extracting the GPG Long Key ID for root
+    #   ansible.builtin.shell: |
+    #     set -o pipefail
+    #     gpg --list-secret-keys --with-colons "$(whoami)" | awk -F: '/^sec:/ {print $5}'
+    #   register: gpg_key_id
+    #   changed_when: false
+    #   when: pass_store_dir.stat.exists == false
 
-    - name: Extracting the GPG Long Key ID for root
-      ansible.builtin.shell: |
-        set -o pipefail
-        gpg --list-secret-keys --with-colons "$(whoami)" | awk -F: '/^sec:/ {print $5}'
-      register: gpg_key_id
-      changed_when: false
-      when: pass_store_dir.stat.exists == false
+    # - name: Initializing 'pass' with the new GPG key for root
+    #   ansible.builtin.command: "pass init '{{ gpg_key_id.stdout }}'"
+    #   when: pass_store_dir.stat.exists == false and gpg_key_id.stdout != ""
 
-    - name: Initializing 'pass' with the new GPG key for root
-      ansible.builtin.command: "pass init '{{ gpg_key_id.stdout }}'"
-      when: pass_store_dir.stat.exists == false and gpg_key_id.stdout != ""
+    # # Configure PASS (Password Store) for the container default user
+    # - name: Checking if pass store is already initialized for {{ container_default_user }}
+    #   become: true
+    #   become_method: su
+    #   become_user: "{{ container_default_user }}"
+    #   ansible.builtin.stat:
+    #     path: "{{ container_default_user_home_path }}/.password-store"
+    #   register: pass_store_dir
 
-    # Configure PASS (Password Store) for the container default user
-    - name: Checking if pass store is already initialized for {{ container_default_user }}
-      become: true
-      become_method: su
-      become_user: "{{ container_default_user }}"
-      ansible.builtin.stat:
-        path: "{{ container_default_user_home_path }}/.password-store"
-      register: pass_store_dir
+    # - name: Checking if a GPG key already exists for this email for {{ container_default_user }}
+    #   become: true
+    #   become_method: su
+    #   become_user: "{{ container_default_user }}"
+    #   ansible.builtin.shell: |
+    #     set -o pipefail
+    #     gpg --list-secret-keys $(whoami)
+    #   register: gpg_key_check
+    #   failed_when: false
+    #   changed_when: false
+    #   when: pass_store_dir.stat.exists == false
 
-    - name: Checking if a GPG key already exists for this email for {{ container_default_user }}
-      become: true
-      become_method: su
-      become_user: "{{ container_default_user }}"
-      ansible.builtin.shell: |
-        set -o pipefail
-        gpg --list-secret-keys $(whoami)
-      register: gpg_key_check
-      failed_when: false
-      changed_when: false
-      when: pass_store_dir.stat.exists == false
+    # - name: Generating passwordless GPG key using the container default user string for {{ container_default_user }}
+    #   become: true
+    #   become_method: su
+    #   become_user: "{{ container_default_user }}"
+    #   ansible.builtin.shell: |
+    #     gpg --batch --passphrase '' --quick-gen-key "$(whoami)" default default
+    #   when: pass_store_dir.stat.exists == false and gpg_key_check.rc != 0
+    #   changed_when: true
 
-    - name: Generating passwordless GPG key using the container default user string for {{ container_default_user }}
-      become: true
-      become_method: su
-      become_user: "{{ container_default_user }}"
-      ansible.builtin.shell: |
-        gpg --batch --passphrase '' --quick-gen-key "$(whoami)" default default
-      when: pass_store_dir.stat.exists == false and gpg_key_check.rc != 0
-      changed_when: true
+    # - name: Extracting the GPG Long Key ID for {{ container_default_user }}
+    #   become: true
+    #   become_method: su
+    #   become_user: "{{ container_default_user }}"
+    #   ansible.builtin.shell: |
+    #     set -o pipefail
+    #     gpg --list-secret-keys --with-colons "$(whoami)" | awk -F: '/^sec:/ {print $5}'
+    #   register: gpg_key_id
+    #   changed_when: false
+    #   when: pass_store_dir.stat.exists == false
 
-    - name: Extracting the GPG Long Key ID for {{ container_default_user }}
-      become: true
-      become_method: su
-      become_user: "{{ container_default_user }}"
-      ansible.builtin.shell: |
-        set -o pipefail
-        gpg --list-secret-keys --with-colons "$(whoami)" | awk -F: '/^sec:/ {print $5}'
-      register: gpg_key_id
-      changed_when: false
-      when: pass_store_dir.stat.exists == false
+    # - name: Initializing 'pass' with the new GPG key for {{ container_default_user }}
+    #   become: true
+    #   become_method: su
+    #   become_user: "{{ container_default_user }}"
+    #   ansible.builtin.command: "pass init '{{ gpg_key_id.stdout }}'"
+    #   when: pass_store_dir.stat.exists == false and gpg_key_id.stdout != ""
 
-    - name: Initializing 'pass' with the new GPG key for {{ container_default_user }}
-      become: true
-      become_method: su
-      become_user: "{{ container_default_user }}"
-      ansible.builtin.command: "pass init '{{ gpg_key_id.stdout }}'"
-      when: pass_store_dir.stat.exists == false and gpg_key_id.stdout != ""
+    # # Pause and wait for the user to configure Ortie
+    # - name: Pausing for the user to configure Ortie
+    #   ansible.builtin.debug:
+    #     msg:
+    #       - "Remote into the server and su into {{ container_default_user }}"
+    #       - "use su - {{ container_default_user }}, dash included, to load the user's environment"
+    #       - "Run 'ortie configure' for each account and follow the configuration steps"
+    #       - "Run nano {{ container_default_user_home_path }}/.config/ortie/config.toml"
+    #       - "Remove the default property from any account that has it"
+    #       - "If you configured a gmail account: "
+    #       - "  Add the following two lines after auto-refresh = true (without the leading > nor the \\ with the quotes)"
+    #       - "  > extras.access_type = \"offline\"  # Google: required for a refresh token"
+    #       - "  > extras.prompt = \"consent\"       # Google: force the consent screen"
+    #       - "Save and exit the file"
+    #       - "Then for each account, run 'ortie auth get --account <provider>' (provider being gmail or outlook, for example) and follow the instructions"
 
-    # Pause and wait for the user to configure Ortie
-    - name: Pausing for the user to configure Ortie
-      ansible.builtin.debug:
-        msg:
-          - "Remote into the server and su into {{ container_default_user }}"
-          - "use su - {{ container_default_user }}, dash included, to load the user's environment"
-          - "Run 'ortie configure' for each account and follow the configuration steps"
-          - "Run nano {{ container_default_user_home_path }}/.config/ortie/config.toml"
-          - "Remove the default property from any account that has it"
-          - "If you configured a gmail account: "
-          - "  Add the following two lines after auto-refresh = true (without the leading > nor the \\ with the quotes)"
-          - "  > extras.access_type = \"offline\"  # Google: required for a refresh token"
-          - "  > extras.prompt = \"consent\"       # Google: force the consent screen"
-          - "Save and exit the file"
-          - "Then for each account, run 'ortie auth get --account <provider>' (provider being gmail or outlook, for example) and follow the instructions"
+    # - name: Pausing for the user to press enter when ready
+    #   ansible.builtin.pause:
+    #     prompt: "Press enter when ready"
 
-    - name: Pausing for the user to press enter when ready
-      ansible.builtin.pause:
-        prompt: "Press enter when ready"
+    # # Configure Himalaya
+    # - name: Generating Himalaya configuration file
+    #   ansible.builtin.copy:
+    #     dest: "{{ himalaya_config_path }}"
+    #     content: |
+    #       {% for provider in himalaya_email_accounts | map(attribute='provider') | unique %}
+    #       {% set email_account = himalaya_email_accounts | selectattr('provider', 'equalto', provider) | first %}
+    #       {{ lookup(
+    #         'ansible.builtin.template',
+    #         './templates/email_finder-himalaya-' ~ provider ~ '-config.toml.j2',
+    #         template_vars={'email_account': email_account}
+    #       ) | trim }}
+    #       {% if not loop.last %}
+    #       {% endif %}
 
-    # Configure Himalaya
-    - name: Generating Himalaya configuration file
-      ansible.builtin.copy:
-        dest: "{{ himalaya_config_path }}"
-        content: |
-          {% for provider in himalaya_email_accounts | map(attribute='provider') | unique %}
-          {% set email_account = himalaya_email_accounts | selectattr('provider', 'equalto', provider) | first %}
-          {{ lookup(
-            'ansible.builtin.template',
-            './templates/email_finder-himalaya-' ~ provider ~ '-config.toml.j2',
-            template_vars={'email_account': email_account}
-          ) | trim }}
-          {% if not loop.last %}
-          {% endif %}
+    #       {% endfor %}
+    #     group: "{{ container_default_user_group }}"
+    #     mode: '0660'
 
-          {% endfor %}
-        group: "{{ container_default_user_group }}"
-        mode: '0660'
+    # # Add himalaya and ortie to the default user's PATH
+    # - name: Adding /usr/local/bin to the {{ container_default_user }} login PATH
+    #   ansible.builtin.lineinfile:
+    #     path: "{{ container_default_user_home_path }}/.profile"
+    #     line: 'export PATH="/usr/local/bin:$PATH"'
+    #     state: present
+    #     create: true
+    #     owner: "{{ container_default_user }}"
+    #     group: "{{ container_default_user_group }}"
 
-    # Add himalaya and ortie to the default user's PATH
-    - name: Adding /usr/local/bin to the {{ container_default_user }} login PATH
-      ansible.builtin.lineinfile:
-        path: "{{ container_default_user_home_path }}/.profile"
-        line: 'export PATH="/usr/local/bin:$PATH"'
-        state: present
-        create: true
-        owner: "{{ container_default_user }}"
-        group: "{{ container_default_user_group }}"
-
-    # Lets `systemctl --user` work in any shell (SSH, su, su -) without root
-    - name: Exporting the user bus environment for {{ container_default_user }} shells
-      ansible.builtin.blockinfile:
-        path: "{{ container_default_user_home_path }}/{{ item }}"
-        marker: "# {mark} ANSIBLE MANAGED: systemd user bus"
-        block: |
-          export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
-          export DBUS_SESSION_BUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:-unix:path=$XDG_RUNTIME_DIR/bus}"
-        create: true
-        owner: "{{ container_default_user }}"
-        group: "{{ container_default_user_group }}"
-        mode: '0644'
-      loop:
-        - .profile
-        - .bashrc
+    # # Lets `systemctl --user` work in any shell (SSH, su, su -) without root
+    # - name: Exporting the user bus environment for {{ container_default_user }} shells
+    #   ansible.builtin.blockinfile:
+    #     path: "{{ container_default_user_home_path }}/{{ item }}"
+    #     marker: "# {mark} ANSIBLE MANAGED: systemd user bus"
+    #     block: |
+    #       export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+    #       export DBUS_SESSION_BUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:-unix:path=$XDG_RUNTIME_DIR/bus}"
+    #     create: true
+    #     owner: "{{ container_default_user }}"
+    #     group: "{{ container_default_user_group }}"
+    #     mode: '0644'
+    #   loop:
+    #     - .profile
+    #     - .bashrc
 
     # Configure Email Finder
     - name: Determining Email Finder configuration directory from emailfinder_config_path
@@ -280,20 +280,20 @@
       loop_control:
         label: "{{ item.item }}"
 
-    - name: Prompting for the Firefly III API token
-      ansible.builtin.pause:
-        prompt: "Enter the Firefly III API token"
-        echo: false
-      register: firefly_api_token_prompt
+    # - name: Prompting for the Firefly III API token
+    #   ansible.builtin.pause:
+    #     prompt: "Enter the Firefly III API token"
+    #     echo: false
+    #   register: firefly_api_token_prompt
 
-    - name: Saving the Firefly III API token to a secure file
-      ansible.builtin.copy:
-        dest: "{{ emailfinder_config_dir }}/firefly.api-token"
-        content: "{{ firefly_api_token_prompt.user_input | trim }}"
-        owner: "{{ container_default_user }}"
-        group: "{{ container_default_user_group }}"
-        mode: '0600'
-      no_log: true
+    # - name: Saving the Firefly III API token to a secure file
+    #   ansible.builtin.copy:
+    #     dest: "{{ emailfinder_config_dir }}/firefly.api-token"
+    #     content: "{{ firefly_api_token_prompt.user_input | trim }}"
+    #     owner: "{{ container_default_user }}"
+    #     group: "{{ container_default_user_group }}"
+    #     mode: '0600'
+    #   no_log: true
 
     - name: Creating the Email Finder configuration file
       ansible.builtin.template:
@@ -311,140 +311,148 @@
       with_fileglob:
         - "./support-files/email-finder-process*.sh"
 
-    - name: Copying Email Finder prompts to the configuration directory
-      ansible.builtin.copy:
-        src: "{{ item }}"
-        dest: "{{ emailfinder_config_dir }}/{{ item | basename }}"
-        group: "{{ container_default_user_group }}"
-        mode: '0640'
-      with_fileglob:
-        - "./support-files/email-finder-prompts-*.txt"
-      loop_control:
-        label: "{{ emailfinder_config_dir }}/{{ item | basename }}"
+#     - name: Creating the prompts directory inside the Email Finder configuration directory
+#       ansible.builtin.file:
+#         path: "{{ emailfinder_config_dir }}/prompts"
+#         state: directory
+#         owner: "{{ container_default_user }}"
+#         group: "{{ container_default_user_group }}"
+#         mode: '0770'
 
-    - name: Getting the uid of {{ container_default_user }}
-      ansible.builtin.command: "id -u {{ container_default_user }}"
-      register: container_uid
-      changed_when: false
+#     - name: Copying Email Finder prompts to the configuration directory
+#       ansible.builtin.copy:
+#         src: "{{ item }}"
+#         dest: "{{ emailfinder_config_dir }}/prompts/{{ item | basename }}"
+#         group: "{{ container_default_user_group }}"
+#         mode: '0640'
+#       with_fileglob:
+#         - "./support-files/email-finder-prompts-*.txt"
+#       loop_control:
+#         label: "{{ emailfinder_config_dir }}/{{ item | basename }}"
 
-    # Run email-finder-process.sh through a lingering systemd user service
-    - name: Enabling linger for {{ container_default_user }}
-      ansible.builtin.command:
-        cmd: "loginctl enable-linger {{ container_default_user }}"
-        creates: "/var/lib/systemd/linger/{{ container_default_user }}"
+#     - name: Getting the uid of {{ container_default_user }}
+#       ansible.builtin.command: "id -u {{ container_default_user }}"
+#       register: container_uid
+#       changed_when: false
 
-    # Linger starts the manager at boot, but start it now so /run/user/<uid> exists during provisioning
-    - name: Starting the systemd user manager for {{ container_default_user }}
-      ansible.builtin.systemd:
-        name: "user@{{ container_uid.stdout }}.service"
-        state: started
+#     # Run email-finder-process.sh through a lingering systemd user service
+#     - name: Enabling linger for {{ container_default_user }}
+#       ansible.builtin.command:
+#         cmd: "loginctl enable-linger {{ container_default_user }}"
+#         creates: "/var/lib/systemd/linger/{{ container_default_user }}"
 
-    - name: Creating the systemd user unit directories
-      ansible.builtin.file:
-        path: "{{ item }}"
-        state: directory
-        owner: "{{ container_default_user }}"
-        group: "{{ container_default_user_group }}"
-        mode: '0755'
-      loop:
-        - "{{ container_default_user_home_path }}/.config"
-        - "{{ container_default_user_home_path }}/.config/systemd"
-        - "{{ container_default_user_home_path }}/.config/systemd/user"
-        - "{{ container_default_user_home_path }}/.config/systemd/user/default.target.wants"
+#     # Linger starts the manager at boot, but start it now so /run/user/<uid> exists during provisioning
+#     - name: Starting the systemd user manager for {{ container_default_user }}
+#       ansible.builtin.systemd:
+#         name: "user@{{ container_uid.stdout }}.service"
+#         state: started
 
-    # Restart=always with RestartSec reruns the script 1 hour after each run ends
-    - name: Creating the email-finder-process systemd user service
-      ansible.builtin.copy:
-        dest: "{{ container_default_user_home_path }}/.config/systemd/user/email-finder-process.service"
-        owner: "{{ container_default_user }}"
-        group: "{{ container_default_user_group }}"
-        mode: '0644'
-        content: |
-          [Unit]
-          Description=Run email-finder-process.sh every hour
+#     - name: Creating the systemd user unit directories
+#       ansible.builtin.file:
+#         path: "{{ item }}"
+#         state: directory
+#         owner: "{{ container_default_user }}"
+#         group: "{{ container_default_user_group }}"
+#         mode: '0755'
+#       loop:
+#         - "{{ container_default_user_home_path }}/.config"
+#         - "{{ container_default_user_home_path }}/.config/systemd"
+#         - "{{ container_default_user_home_path }}/.config/systemd/user"
+#         - "{{ container_default_user_home_path }}/.config/systemd/user/default.target.wants"
 
-          [Service]
-          Type=simple
-          ExecStart={{ emailfinder_config_dir }}/email-finder-process.sh
-          Restart=always
-          RestartSec=1h
+#     # Restart=always with RestartSec reruns the script 1 hour after each run ends
+#     - name: Creating the email-finder-process systemd user service
+#       ansible.builtin.copy:
+#         dest: "{{ container_default_user_home_path }}/.config/systemd/user/email-finder-process.service"
+#         owner: "{{ container_default_user }}"
+#         group: "{{ container_default_user_group }}"
+#         mode: '0644'
+#         content: |
+#           [Unit]
+#           Description=Run email-finder-process.sh every hour
 
-          [Install]
-          WantedBy=default.target
+#           [Service]
+#           Type=simple
+#           ExecStart={{ emailfinder_config_dir }}/email-finder-process.sh
+#           Restart=always
+#           RestartSec=1h
 
-    # Enabled via symlink since no user session bus is available while provisioning
-    - name: Enabling the email-finder-process service for {{ container_default_user }}
-      ansible.builtin.file:
-        src: "../email-finder-process.service"
-        dest: "{{ container_default_user_home_path }}/.config/systemd/user/default.target.wants/email-finder-process.service"
-        state: link
-        owner: "{{ container_default_user }}"
-        group: "{{ container_default_user_group }}"
+#           [Install]
+#           WantedBy=default.target
 
-    - name: Getting the uid of {{ container_default_user }}
-      ansible.builtin.command: "id -u {{ container_default_user }}"
-      register: container_uid
-      changed_when: false
+#     # Enabled via symlink since no user session bus is available while provisioning
+#     - name: Enabling the email-finder-process service for {{ container_default_user }}
+#       ansible.builtin.file:
+#         src: "../email-finder-process.service"
+#         dest: "{{ container_default_user_home_path }}/.config/systemd/user/default.target.wants/email-finder-process.service"
+#         state: link
+#         owner: "{{ container_default_user }}"
+#         group: "{{ container_default_user_group }}"
 
-    - name: Starting the email-finder-process service
-      ansible.builtin.systemd:
-        name: email-finder-process.service
-        scope: user
-        state: started
-        daemon_reload: true
-      become: true
-      become_user: "{{ container_default_user }}"
-      environment:
-        XDG_RUNTIME_DIR: "/run/user/{{ container_uid.stdout }}"
-      failed_when: false
+#     - name: Getting the uid of {{ container_default_user }}
+#       ansible.builtin.command: "id -u {{ container_default_user }}"
+#       register: container_uid
+#       changed_when: false
 
-    # Install the Firefly III integrator portal (creates the secrets and compose.yaml, pulls the image)
-    - name: Preparing the Firefly III integrator portal with the installer
-      ansible.builtin.shell: |
-        set -o pipefail
-        curl -fsSL {{ firefly_integrator_portal_install_url }} | sh
-      args:
-        executable: /bin/bash
-        creates: "{{ firefly_integrator_portal_path }}/compose.yaml"
-      environment:
-        INSTALL_DIR: "{{ firefly_integrator_portal_path }}"
-        NO_START: "1"
+#     - name: Starting the email-finder-process service
+#       ansible.builtin.systemd:
+#         name: email-finder-process.service
+#         scope: user
+#         state: started
+#         daemon_reload: true
+#       become: true
+#       become_user: "{{ container_default_user }}"
+#       environment:
+#         XDG_RUNTIME_DIR: "/run/user/{{ container_uid.stdout }}"
+#       failed_when: false
 
-    - name: Creating the portal certs directory
-      ansible.builtin.file:
-        path: "{{ firefly_integrator_portal_path }}/certs"
-        state: directory
-        mode: '0755'
+#     # Install the Firefly III integrator portal (creates the secrets and compose.yaml, pulls the image)
+#     - name: Preparing the Firefly III integrator portal with the installer
+#       ansible.builtin.shell: |
+#         set -o pipefail
+#         curl -fsSL {{ firefly_integrator_portal_install_url }} | sh
+#       args:
+#         executable: /bin/bash
+#         creates: "{{ firefly_integrator_portal_path }}/compose.yaml"
+#       environment:
+#         INSTALL_DIR: "{{ firefly_integrator_portal_path }}"
+#         NO_START: "1"
 
-    - name: Adding the root CA certificate
-      ansible.builtin.copy:
-        src: "{{ temp_dir }}/ssl_certs/rootCA.crt"
-        dest: "{{ firefly_integrator_portal_path }}/certs/root_ca.crt"
-        mode: '0644'
+#     - name: Creating the portal certs directory
+#       ansible.builtin.file:
+#         path: "{{ firefly_integrator_portal_path }}/certs"
+#         state: directory
+#         mode: '0755'
 
-    # The portal is served over plain HTTP, so the secure cookie flag must be disabled
-    - name: Starting the Firefly III integrator portal
-      ansible.builtin.command:
-        cmd: docker compose up -d
-        chdir: "{{ firefly_integrator_portal_path }}"
-      environment:
-        APP_PORT: "{{ container_id }}00"
-        COOKIE_SECURE: "false"
-      changed_when: true
+#     - name: Adding the root CA certificate
+#       ansible.builtin.copy:
+#         src: "{{ temp_dir }}/ssl_certs/rootCA.crt"
+#         dest: "{{ firefly_integrator_portal_path }}/certs/root_ca.crt"
+#         mode: '0644'
 
-- name: Start/Stop container {{ container_id }} - {{ container_name }} as per settings
-  hosts: pve1
-  tasks:
-    - name: "Stop container when requested"
-      ansible.builtin.shell:
-        cmd: pct stop {{ container_id }}
-      when: not (container_start | default(false))
+#     # The portal is served over plain HTTP, so the secure cookie flag must be disabled
+#     - name: Starting the Firefly III integrator portal
+#       ansible.builtin.command:
+#         cmd: docker compose up -d
+#         chdir: "{{ firefly_integrator_portal_path }}"
+#       environment:
+#         APP_PORT: "{{ container_id }}00"
+#         COOKIE_SECURE: "false"
+#       changed_when: true
 
-    - name: "Get container status"
-      ansible.builtin.command:
-        cmd: pct status {{ container_id }}
-      register: container_status
+# - name: Start/Stop container {{ container_id }} - {{ container_name }} as per settings
+#   hosts: pve1
+#   tasks:
+#     - name: "Stop container when requested"
+#       ansible.builtin.shell:
+#         cmd: pct stop {{ container_id }}
+#       when: not (container_start | default(false))
 
-    - name: "Display container status"
-      debug:
-        msg: "Container {{ container_id }} status: {{ container_status.stdout }}"
+#     - name: "Get container status"
+#       ansible.builtin.command:
+#         cmd: pct status {{ container_id }}
+#       register: container_status
+
+#     - name: "Display container status"
+#       debug:
+#         msg: "Container {{ container_id }} status: {{ container_status.stdout }}"

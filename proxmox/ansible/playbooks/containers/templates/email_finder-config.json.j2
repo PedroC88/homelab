@@ -7,6 +7,7 @@
       "email": {{ email_account.email | to_json }},
       "expenses_filter": "{{ email_account.expenses_filter }}",
       "payments_filter": "{{ email_account.payments_filter }}",
+      "reversals_filter": "{{ email_account.reversals_filter }}",
       "ai_model": {{ email_account.ai_model | to_json }},
       "ai_api_key": {{ ai_model_api_keys[email_account.ai_model] | to_json }},
       "ai_agent_port": {{ email_account.ai_agent_port | int }}
