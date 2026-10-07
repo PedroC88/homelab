@@ -3,7 +3,7 @@ Extract the transaction details from the email at the end of this prompt.
 Return exactly one valid JSON object with these fields:
 - "card": the final four digits of the card as a string.
 - "amount": the transaction amount as a number, without currency symbols or thousands separators.
-- "currency": the ISO 4217 currency code (for example, "DOP" or "USD") extracted from the ammount.
+- "currency": the ISO 4217 currency code (for example, "DOP" or "USD") extracted from the amount.
 - "date": the transaction date in YYYY-MM-DD format.
 - "description": the merchant name, preserving its spelling and meaningful punctuation.
 - "status": always "approved".
