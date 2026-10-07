@@ -96,7 +96,7 @@ create_reversal_transaction_request() {
                   amount: ($transaction.amount | tostring),
                   currency: $transaction.currency,
                   notes: $notes,
-                  source_name: "$transaction.description",
+                  source_name: $transaction.description,
                   destination_name: ("TC " + $card + " " + $transaction.currency)
               }
             ]
