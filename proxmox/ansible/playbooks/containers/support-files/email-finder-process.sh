@@ -80,14 +80,17 @@ for card in $emailFinderCards; do
     provider=$(jq -r '.provider' <<< "$config")
     expenses_filter=$(jq -r '.expenses_filter' <<< "$config")
     payments_filter=$(jq -r '.payments_filter' <<< "$config")
+    reversals_filter=$(jq -r '.reversals_filter' <<< "$config")
     ai_model=$(jq -er '.ai_model' <<< "$config")
     ai_api_key=$(jq -er '.ai_api_key' <<< "$config")
     ai_agent_port=$(jq -er '.ai_agent_port' <<< "$config")
-    expenses_prompt_file="$emailFinder_configDir/email-finder-prompts-$card-expenses.txt"
-    payments_prompt_file="$emailFinder_configDir/email-finder-prompts-$card-payments.txt"
+    expenses_prompt_file="$emailFinder_configDir/prompts/email-finder-prompts-$card-expenses.txt"
+    payments_prompt_file="$emailFinder_configDir/prompts/email-finder-prompts-$card-payments.txt"
+    reversal_prompt_file="$emailFinder_configDir/prompts/email-finder-prompts-$card-reversals.txt"
 
     echo "> $provider expenses filter: $expenses_filter"
     echo "> $provider payments filter: ${payments_filter:-'-'}"
+    echo "> $provider reversals filter: ${reversals_filter:-'-'}"
     echo "> messages from: $(date -d "$email_finder_min_date + 1 day" +%F)"
 
     # Processing expenses based on expenses_filter
@@ -102,5 +105,12 @@ for card in $emailFinderCards; do
         process_email_filter "$card" "$provider" "$payments_filter" "$payments_prompt_file" payments "$email_finder_min_date" "$ai_api_key"
     else
         echo "> No payments filter defined for $card"
+    fi
+
+    # Processing Reversals based on reversals_filter
+    if [ -n "$reversals_filter" ]; then
+        process_email_filter "$card" "$provider" "$reversals_filter" "$reversal_prompt_file" reversals "$email_finder_min_date" "$ai_api_key"
+    else
+        echo "> No reversals filter defined for $card"
     fi
 done

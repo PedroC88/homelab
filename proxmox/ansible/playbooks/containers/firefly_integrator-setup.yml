@@ -311,10 +311,18 @@
       with_fileglob:
         - "./support-files/email-finder-process*.sh"
 
+    - name: Creating the prompts directory inside the Email Finder configuration directory
+      ansible.builtin.file:
+        path: "{{ emailfinder_config_dir }}/prompts"
+        state: directory
+        owner: "{{ container_default_user }}"
+        group: "{{ container_default_user_group }}"
+        mode: '0770'
+
     - name: Copying Email Finder prompts to the configuration directory
       ansible.builtin.copy:
         src: "{{ item }}"
-        dest: "{{ emailfinder_config_dir }}/{{ item | basename }}"
+        dest: "{{ emailfinder_config_dir }}/prompts/{{ item | basename }}"
         group: "{{ container_default_user_group }}"
         mode: '0640'
       with_fileglob:
