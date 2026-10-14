@@ -16,6 +16,16 @@ OpenRGB is a containerized lighting-control service that centralizes RGB device 
 - `ansible/variables/containers/openrgb-variables.yml`
 - `ansible/playbooks/containers/openrgb-setup.yml`
 
+### Hardware passthrough and startup
+
+When `rgb_device_passthrough` is enabled, the Proxmox host detects the configured ASUS AURA USB HID device and Intel SMBus adapter by hardware identity at startup. It updates the LXC device mappings before starting the container, so changing Linux device numbers do not break passthrough.
+
+- Set `rgb_usb_vendor_id`, `rgb_usb_product_id`, and `rgb_usb_serial` to identify exactly one USB HID device.
+- Set `rgb_smbus_pci_address` to the PCI address of the host SMBus adapter.
+- The matching values must identify exactly one device of each type; startup fails explicitly if either lookup is ambiguous or missing.
+- The playbook installs and enables `openrgb-<container_id>.service`, ordered before `pve-guests.service`. Keep `container_onboot: false` so Proxmox does not start the LXC before its devices are mapped.
+- The service is restarted during deployment to refresh device mappings and start the LXC. Do not add a separate `pct start` step for this container.
+
 ### Firewall
 - Enable deploy_openrgb_firewall in `playbooks/proxmox/deploy-firewall.yml`
   ```yml

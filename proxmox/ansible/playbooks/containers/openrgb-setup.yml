@@ -7,14 +7,149 @@
         cmd: pct stop {{ container_id }}
       when: rgb_device_passthrough
 
-    - name: Setting device passthrough for {{ container_name }} container
-      ansible.builtin.command:
-        cmd: pct set {{ container_id }} -dev0 {{ rgb_device_path }}
+    - name: Creating script to identify RGB devices
+      ansible.builtin.copy:
+        dest: /usr/local/sbin/openrgb-ct-start.sh
+        content: |
+          #!/usr/bin/env bash
+          set -Eeuo pipefail
+
+          CTID="{{ container_id }}"
+          AURA_VENDOR="{{ rgb_usb_vendor_id }}"
+          AURA_PRODUCT="{{ rgb_usb_product_id }}"
+          AURA_SERIAL="{{ rgb_usb_serial }}"
+          SMBUS_PCI="{{ rgb_smbus_pci_address }}"
+
+          log() {
+              echo "[openrgb-ct] $*"
+          }
+
+          fail() {
+              log "ERROR: $*"
+              exit 1
+          }
+
+          # Find the HID node by walking its sysfs parent hierarchy.
+          # USB IDs are available on the parent, not necessarily udev properties.
+          hid_matches=()
+
+          for sys in /sys/class/hidraw/hidraw*; do
+              [[ -e "$sys" ]] || continue
+
+              node="/dev/${sys##*/}"
+              [[ -c "$node" ]] || continue
+
+              parent=$(readlink -f "$sys/device")
+
+              while [[ "$parent" == /sys/* ]]; do
+                  if [[ -r "$parent/idVendor" && -r "$parent/idProduct" ]]; then
+                      vendor=$(<"$parent/idVendor")
+                      product=$(<"$parent/idProduct")
+                      serial=""
+
+                      [[ -r "$parent/serial" ]] &&
+                          serial=$(<"$parent/serial")
+
+                      if [[ "$vendor" == "$AURA_VENDOR" &&
+                            "$product" == "$AURA_PRODUCT" &&
+                            "$serial" == "$AURA_SERIAL" ]]; then
+                          hid_matches+=("$node")
+                          break
+                      fi
+                  fi
+
+                  parent=${parent%/*}
+              done
+          done
+
+          ((${#hid_matches[@]} == 1)) ||
+              fail "Expected exactly one ASUS AURA HID device; found ${#hid_matches[@]}"
+
+          hid="${hid_matches[0]}"
+
+          # Find the Intel SMBus adapter by PCI address, not its changing index.
+          i2c_matches=()
+
+          for sys in /sys/class/i2c-dev/i2c-*; do
+              [[ -e "$sys" ]] || continue
+
+              bus="${sys##*/}"
+              device_path=$(readlink -f "$sys/device" 2>/dev/null || true)
+
+              [[ "$device_path" == *"$SMBUS_PCI"* ]] || continue
+
+              node="/dev/$bus"
+              [[ -c "$node" ]] && i2c_matches+=("$node")
+          done
+
+          ((${#i2c_matches[@]} == 1)) ||
+              fail "Expected one SMBus adapter at $SMBUS_PCI; found ${#i2c_matches[@]}"
+
+          i2c="${i2c_matches[0]}"
+
+          log "Detected ASUS AURA HID: $hid"
+          log "Detected Intel SMBus: $i2c"
+
+          # Retry configuration updates while pmxcfs finishes initializing.
+          retry_pct_set() {
+              local option="$1"
+              local value="$2"
+              local attempt
+
+              for attempt in {1..60}; do
+                  if pct set "$CTID" "$option" "$value"; then
+                      return 0
+                  fi
+
+                  log "Configuration update failed (attempt $attempt/60); retrying in 2 seconds"
+                  sleep 2
+              done
+
+              fail "Could not update CT $CTID configuration after 120 seconds"
+          }
+
+          retry_pct_set --dev0 "path=$hid"
+          retry_pct_set --dev1 "path=$i2c"
+
+          log "Updated CT $CTID device mappings"
+
+          if pct status "$CTID" | grep -q 'status: running'; then
+              log "CT $CTID is already running"
+          else
+              pct start "$CTID"
+          fi
+
+          log "CT $CTID startup completed"
+        mode: "0750"
       when: rgb_device_passthrough
 
-    - name: Starting container
-      ansible.builtin.command:
-        cmd: pct start {{ container_id }}
+    - name: Creating service to use the script and start container {{ container_id }} - {{ container_name }}
+      ansible.builtin.copy:
+        dest: "/etc/systemd/system/openrgb-{{ container_id }}.service"
+        content: |
+          [Unit]
+          Description=Prepare ASUS AURA devices and start OpenRGB LXC
+          After=pve-cluster.service systemd-udev-settle.service
+          Wants=systemd-udev-settle.service
+          Before=pve-guests.service
+          Requires=pve-cluster.service
+
+          [Service]
+          Type=oneshot
+          ExecStart=/usr/local/sbin/openrgb-ct-start.sh
+          RemainAfterExit=yes
+          TimeoutStartSec=120
+
+          [Install]
+          WantedBy=multi-user.target
+      when: rgb_device_passthrough
+
+    - name: Enabling and restarting OpenRGB service for container {{ container_id }} - {{ container_name }}
+      ansible.builtin.systemd:
+        name: "openrgb-{{ container_id }}.service"
+        daemon_reload: yes
+        enabled: yes
+        state: restarted
       when: rgb_device_passthrough
 
     - name: Waiting for container to be ready
@@ -23,11 +158,6 @@
         delay: 10
         timeout: 60
         state: started
-      when: rgb_device_passthrough
-
-    - name: Granting {{ container_default_user_group }} group access to RGB device
-      ansible.builtin.command:
-        cmd: pct exec {{ container_id }} -- bash -c 'chown root:{{ container_default_user_group }} {{ rgb_device_path }} && chmod 770 {{ rgb_device_path }}'
       when: rgb_device_passthrough
 
 - name: Configure container {{ container_id }} - {{ container_name }} for OpenRGB

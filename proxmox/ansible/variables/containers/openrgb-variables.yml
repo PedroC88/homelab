@@ -11,7 +11,7 @@ container_memory: 1024
 container_cores: 2
 container_unprivileged: true
 container_nesting: true
-container_onboot: true
+container_onboot: false
 container_start: true
 container_storage: "local-zfs"
 container_storage_size: 8
@@ -23,5 +23,8 @@ container_default_user_group: "openrgb"
 container_default_user: "openrgb"
 container_default_user_home_path: "/var/lib/openrgb"
 rgb_device_passthrough: true
-rgb_device_path: "/dev/hidraw2"
+rgb_usb_vendor_id: "0b05"
+rgb_usb_product_id: "19af"
+rgb_usb_serial: "9876543210"
+rgb_smbus_pci_address: "0000:00:1f.4"
 rgb_monitor_port: 5742

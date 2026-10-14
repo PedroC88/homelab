@@ -144,12 +144,11 @@ ssh -i tmp/ssh_keys/pbs_id_ed25519 root@192.168.1.101
 | **Nginx** | Container | Proxy Server | - | 103 | Onboot | - |
 | **Cloudflare** | Container | Cloudflare Tunnel | - | 104 | Onboot | - |
 | **Windscribe** | Virtual Machine | Windscribe VPN Gateway | - | 106 | 15 | 60 |
-| **Kali** | Virtual Machine | Kali Linux | - | 108 | 50 | - |
+| **OpenRGB** | Container | OpenRGB Server with Health Service | 5742,6742 | 108 | Onboot* | - |
 | **GetHomepage** | Container | Services Monitor and Dashboards | 3000 | 109 | Onboot | - |
 | **Home Assistant** | Virtual Machine | Home Assistant Server | 8123 | 110 | 15 | - |
 | **Plex** | Container | Plex Media Server | 32400 | 111 | Onboot | - |
 | **Torrents** | Container | QBitTorrent Client | 8443 | 112 | Onboot | - |
-| **OpenRGB** | Container | OpenRGB Server with Health Service | 5742,6742 | 113 | Onboot | - |
 | **Paperless NGX** | Container | Paperless NGX Document Archive | 11401 | 114 | Onboot | - |
 | **N8n** | Container | N8n Automation Service | 11501 | 115 | OnBoot | - |
 | **Firefly III** | Container | Firefly III Personal Finance Manager | 11700 | 117 | Onboot | - |
@@ -158,9 +157,12 @@ ssh -i tmp/ssh_keys/pbs_id_ed25519 root@192.168.1.101
 | **Chartin Sites** | Container | Website Hosting with Caddy | 15001-150xx | 150 | Onboot | - |
 | **Charter NextCloud** | Container | NextCloud AIO for Corredores Charter | 8080,15100 | 151 | Onboot | - |
 
+* OpenRGB starts on boot but not by Proxmox, see the [OpenRGB](proxmox/docs/services/openrgb.md) documentation for more details.
+
 There are templates for the following services as well but for different reasons, they are not being used.
 | Service | Type | Description | Port | VM/Container ID | Startup Order | Startup Delay (in s)|
 |---------|------|-------------|------|----------------|----------------|---------------|
+| **Kali** | Virtual Machine | Kali Linux | - | 108 | 50 | - |
 | **NextCloud** | Container | NextCloud AIO for Chartin | 11301/11302 | 140 | Onboot | - |
 | **Mailcow** | Virtual Machine | mailcow Mail Server | - | 114 | 50 | 0s |
 | **Ente** | Container | Ente Photo Server | - | 115 | Onboot | - |
