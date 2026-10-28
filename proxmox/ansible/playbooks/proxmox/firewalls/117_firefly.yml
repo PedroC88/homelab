@@ -25,4 +25,9 @@
         dports: "{{ container_id }}00"
         action: ACCEPT
         log: info
+      - source: "+ipset_services_proxy"
+        proto: tcp
+        dports: "{{ container_id }}00"
+        action: ACCEPT
+        log: info
 

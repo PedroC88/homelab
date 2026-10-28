@@ -802,6 +802,23 @@
         label: "{{ item.rule_group }}/{{ item.title }}"
       when: (item.rule_group ~ '/' ~ item.title) in existing_rule_ids
 
+- name: Configure Proxy
+  hosts: nginx
+  vars:
+    ansible_user: root
+    service_name: "{{ container_name }}"
+    service_port: "{{ container_id }}00"
+    service_container_id: "{{ public_domain_tunnel_container_id }}"
+    domain_name: "{{ public_domain_name_chartin }}"
+    origin_protocol: "https"
+    nginx_ssl_enabled: true
+    proxy_user: "nginx" # SHOULD'T BE HARD-CODED BUT CONTAINER_USER REFERENCES THE CURRENT CONTAINER USER, NOT THE USER ON THE NGINX HOST
+    proxy_user_group: "nginx" # SHOULD'T BE HARD-CODED BUT CONTAINER_USER REFERENCES THE CURRENT CONTAINER USER, NOT THE USER ON THE NGINX HOST
+  tasks:
+    # Configure Nginx server for NextCloud container
+    - name: Include Nginx server configuration tasks
+      ansible.builtin.include_tasks: templates/nginx-server-add.yml
+
 - name: Start/Stop container {{ container_id }} - {{ container_name }} as per settings
   hosts: pve1
   tasks:

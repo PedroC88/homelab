@@ -1,15 +1,48 @@
-- name: "Creating temporary directory for Nginx configuration file generation"
+- name: Creating temporary directory for Nginx configuration file generation
   ansible.builtin.file:
     path: "{{ temp_dir }}/{{ container_name }}"
     state: directory
   delegate_to: localhost
 
-- name: "Generating Nginx site configuration file from j2 template"
+- name: Generating Nginx site configuration file from j2 template
   template:
     src: "{{ variable_templates_dir }}/nginx-site.conf.j2"
     dest: "{{ temp_dir }}/{{ container_name }}/nginx.conf"
     backup: no
   delegate_to: localhost
+  when: not nginx_ssl_enabled
+
+- name: Creating SSL certificate directory for Nginx
+  ansible.builtin.file:
+    path: "/var/lib/nginx/ssl_certificates"
+    state: directory
+    owner: "nginx"
+    group: "nginx"
+    mode: '0750'
+  when: nginx_ssl_enabled
+
+- name: Deploying SSL certificates for Nginx
+  ansible.builtin.copy:
+    src: "{{ ssl_certs_dir }}/{{ container_name }}.{{ extension }}"
+    dest: "/var/lib/nginx/ssl_certificates/{{ service_name }}.{{ extension }}"
+    owner: "nginx"
+    group: "nginx"
+    mode: '0640'
+  when: nginx_ssl_enabled
+  loop:
+    - "crt"
+    - "key"
+  loop_control:
+    label: "{{ container_name }}.{{ extension }}"
+    loop_var: extension
+
+- name: Generating Nginx site configuration file from j2 template with SSL
+  template:
+    src: "{{ variable_templates_dir }}/nginx-site-ssl.conf.j2"
+    dest: "{{ temp_dir }}/{{ container_name }}/nginx.conf"
+    backup: no
+  delegate_to: localhost
+  when: nginx_ssl_enabled
 
 - name: Copying Nginx site configuration file to the container
   ansible.builtin.copy:

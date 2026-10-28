@@ -7,11 +7,11 @@
     firewall_rules:
       - source: "+ipset_services_domain"
         proto: tcp
-        dports: "11401,15001,15100"
+        dports: "11401,11700,15001,15100"
         action: ACCEPT
         log: info
       - source: "+ipset_services_monitor"
         proto: tcp
-        dports: "11401,15001,15100"
+        dports: "11401,11700,15001,15100"
         action: ACCEPT
         log: info
