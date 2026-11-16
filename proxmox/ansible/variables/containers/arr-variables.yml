@@ -1,0 +1,62 @@
+# Arr Suite Container Configuration for Proxmox
+# This file contains the configuration for an Arr Suite container in Proxmox.
+
+# LXC Container Details
+container_type: "lxc"
+container_id: 113
+container_name: "arr"
+container_hostname: "arr.local"
+container_description: "Arr Suite container"
+container_memory: 2048 # Consider lowering this amount after the service is built and running, it doesn't need much RAM.
+container_swap: 0
+container_cores: 2
+container_unprivileged: true
+container_nesting: true
+container_onboot: true
+container_start: true
+container_storage: "local-zfs"
+container_storage_size: 8
+container_template: "debian-13-standard_13.1-2_amd64.tar.zst"
+container_network_gateway: "192.168.4.106"
+#container_mac_address: "" # Specify MAC Address in format XX:XX:XX:XX:XX:XX (usefull for redeploying with the same MAC for DHCP reservations)
+
+# Container-Specific Configuration
+container_default_user: "arr"
+container_default_user_group: "{{ container_default_user }}"
+container_default_user_home_path_root: "/var/lib"
+container_default_user_home_path: "{{ container_default_user_home_path_root }}/{{ container_default_user }}"
+container_default_install_root_ca: true
+arr_media_mount_point: "/mnt/smb/plex"
+arr_services:
+  radarr:
+    external_port: "{{ container_id }}00"
+  sonarr:
+    external_port: "{{ container_id }}01"
+  bazarr:
+    external_port: "{{ container_id }}03"
+  prowlarr:
+    external_port: "{{ container_id }}50"
+  flaresolverr:
+    external_port: "{{ container_id }}51"
+prowlarr_indexers:
+  - name: "1337x"
+    url: "https://1337x.to"
+    protocol: "torrent"
+    #categories: [2000, 2010, 2030, 2040, 2045, 2060, 2070, 5000, 5030, 5040, 5070, 5080]
+  - name: "The Pirate Bay"
+    url: "https://thepiratebay.org"
+    #categories: [2000, 2010, 2030, 2040, 2045, 2060, 2070, 5000, 5030, 5040, 5070, 5080]
+    protocol: "torrent"
+arr_tags:
+  movies: movies
+  tv: tv
+  flaresolverr: flaresolverr
+arr_download_clients:
+  - name: "qBittorrent"
+    host: "{{ proxmox_network_subnet }}.112"
+    port: 8443
+    username: "admin"
+    password: "^bhvNktM74Tej3G"
+arr_prefered_profiles:
+  radarr: "Ultra-HD"
+  sonarr: "Ultra-HD"

@@ -1,0 +1,642 @@
+# - name: Add Media mount to Arr Suite container {{ container_id }} - {{ container_name }}
+#   hosts: pve1
+#   tasks:
+#     - name: Stopping container {{ container_id }} - {{ container_name }} to apply mount changes
+#       ansible.builtin.command:
+#         cmd: pct stop {{ container_id }}
+#       ignore_errors: true
+
+#     - name: Adding mount point to container {{ container_id }} - {{ container_name }}
+#       ansible.builtin.command:
+#         cmd: pct set {{ container_id }} -mp0 "{{ proxmox_mount_point_smb }}/plex,mp={{ arr_media_mount_point }},backup=0"
+
+#     - name: Starting container {{ container_id }} - {{ container_name }} after mount changes
+#       ansible.builtin.command:
+#         cmd: pct start {{ container_id }}
+
+- name: Configure container {{ container_id }} - {{ container_name }} for Arr Suite
+  hosts: arr
+  vars:
+    ansible_user: root
+    movies_mount_point: "{{ arr_media_mount_point }}/Movies"
+    download_client_url: "http://{{ proxmox_network_subnet }}.112" # QBittorrent WebUI URL
+    download_client_port: "8443" # QBittorrent WebUI Port
+  tasks:
+    # Update apt, upgrade system and install dependencies
+    - name: Adding Docker's official GPG key
+      ansible.builtin.deb822_repository:
+        name: docker-ce
+        types: deb
+        uris: "https://download.docker.com/linux/{{ ansible_distribution | lower }}"
+        suites: "{{ ansible_distribution_release }}"
+        components: stable
+        architectures: amd64
+        signed_by: "https://download.docker.com/linux/{{ ansible_distribution | lower }}/gpg"
+        state: present
+
+    - name: Upgrade System Packages
+      ansible.builtin.apt:
+        update_cache: yes
+        upgrade: dist
+
+    - name: Updating LXC container and installing dependencies
+      ansible.builtin.apt:
+        name:
+          - ca-certificates
+          - curl
+          - docker-ce
+          - docker-ce-cli
+          - containerd.io
+          - docker-buildx-plugin
+          - docker-compose-plugin
+        state: latest
+        update_cache: yes
+        cache_valid_time: 3600
+
+    - name: Validating Docker Service is Running
+      ansible.builtin.systemd:
+        name: docker
+        state: started
+        enabled: true
+
+    - name: Creating the config and data directories for each Arr Suite service
+      ansible.builtin.file:
+        path: "{{ container_default_user_home_path }}/{{ item.0 }}/{{ item.1 }}"
+        state: directory
+        owner: "{{ container_default_user }}"
+        group: "{{ container_default_user_group }}"
+        mode: '0775'
+      loop:
+        - ["config", "radarr"]
+        - ["config", "sonarr"]
+        # - ["config", "bazarr"]
+        - ["config", "prowlarr"]
+        - ["data", "radarr"]
+        - ["data", "sonarr"]
+        # - ["data", "bazarr"]
+        - ["data", "prowlarr"]
+        - ["data", "flaresolverr"]
+
+    - name: Ensuring top-level config and data directories ownership
+      ansible.builtin.file:
+        path: "{{ container_default_user_home_path }}/{{ item }}"
+        state: directory
+        owner: "{{ container_default_user }}"
+        group: "{{ container_default_user_group }}"
+        mode: '0775'
+      loop:
+        - config
+        - data
+
+    - name: Normalizing ownership recursively on Arr data paths
+      ansible.builtin.file:
+        path: "{{ container_default_user_home_path }}/{{ item }}"
+        owner: "{{ container_default_user }}"
+        group: "{{ container_default_user_group }}"
+        recurse: true
+      loop:
+        - config
+        - data
+
+    - name: Getting the id of the container default user
+      ansible.builtin.command: id -u {{ container_default_user }}
+      register: current_user_id
+
+    - name: Getting the current group id
+      ansible.builtin.command: id -g {{ container_default_user_group }}
+      register: current_group_id
+
+    - name: Creating the Docker Compose File
+      ansible.builtin.copy:
+        dest: "{{ container_default_user_home_path }}/docker-compose.yml"
+        content: |
+          services:
+            radarr:
+              image: linuxserver/radarr
+              container_name: radarr
+              restart: unless-stopped
+              ports:
+                - "{{ arr_services.radarr.external_port }}:7878"
+              environment:
+                PUID: {{ current_user_id.stdout }}
+                PGID: {{ current_group_id.stdout }}
+                TZ: "{{ pve1_timezone }}"
+              volumes:
+                - {{ container_default_user_home_path }}/config/radarr:/config
+                - {{ container_default_user_home_path }}/data/radarr:/data
+                - {{ arr_media_mount_point }}/Movies:{{ movies_mount_point }}
+                - {{ container_default_user_home_path }}/ssl_certs/root/rootCA.crt:/etc/ssl/certs/self-signed-root-ca.pem:ro
+            sonarr:
+              image: linuxserver/sonarr
+              container_name: sonarr
+              restart: unless-stopped
+              ports:
+                - "{{ arr_services.sonarr.external_port }}:8989"
+              environment:
+                PUID: {{ current_user_id.stdout }}
+                PGID: {{ current_group_id.stdout }}
+                TZ: "{{ pve1_timezone }}"
+              volumes:
+                - {{ container_default_user_home_path }}/config/sonarr:/config
+                - {{ container_default_user_home_path }}/data/sonarr:/data
+                - "{{ arr_media_mount_point }}/TV Series:{{ arr_media_mount_point }}/TV Series"
+                - {{ container_default_user_home_path }}/ssl_certs/root/rootCA.crt:/etc/ssl/certs/self-signed-root-ca.pem:ro
+            # bazarr:
+            #   image: linuxserver/bazarr
+            #   container_name: bazarr
+            #   restart: unless-stopped
+            #   ports:
+            #     - "{{ arr_services.bazarr.external_port }}:6767"
+            #   environment:
+            #     PUID: {{ current_user_id.stdout }}
+            #     PGID: {{ current_group_id.stdout }}
+            #     TZ: "{{ pve1_timezone }}"
+            #   volumes:
+            #     - {{ container_default_user_home_path }}/config/bazarr:/config
+            #     - {{ container_default_user_home_path }}/data/bazarr:/data
+            #     - {{ container_default_user_home_path }}/ssl_certs/root/rootCA.crt:/etc/ssl/certs/self-signed-root-ca.pem:ro
+            prowlarr:
+              image: linuxserver/prowlarr
+              container_name: prowlarr
+              restart: unless-stopped
+              ports:
+                - "{{ arr_services.prowlarr.external_port }}:9696"
+              environment:
+                PUID: {{ current_user_id.stdout }}
+                PGID: {{ current_group_id.stdout }}
+                TZ: "{{ pve1_timezone }}"
+              volumes:
+                - {{ container_default_user_home_path }}/config/prowlarr:/config
+                - {{ container_default_user_home_path }}/data/prowlarr:/data
+                - {{ container_default_user_home_path }}/ssl_certs/root/rootCA.crt:/etc/ssl/certs/self-signed-root-ca.pem:ro
+            flaresolverr:
+              image: flaresolverr/flaresolverr
+              container_name: flaresolverr
+              restart: unless-stopped
+              ports:
+                - "{{ arr_services.flaresolverr.external_port }}:8191"
+              environment:
+                PUID: {{ current_user_id.stdout }}
+                PGID: {{ current_group_id.stdout }}
+                LOG_LEVEL: info
+                LOG_FILE: /data/flaresolverr.log
+                LOG_HTML: false
+                CAPTCHA_SOLVER: none
+                TZ: "{{ pve1_timezone }}"
+              volumes:
+                - {{ container_default_user_home_path }}/data/flaresolverr:/data
+                - {{ container_default_user_home_path }}/ssl_certs/root/rootCA.crt:/etc/ssl/certs/self-signed-root-ca.pem:ro
+
+    - name: Starting Arr Suite containers
+      ansible.builtin.shell:
+        chdir: "{{ container_default_user_home_path }}"
+        cmd: |
+          docker compose down && \
+          docker compose pull && \
+          docker compose up -d
+
+    - name: Waiting for Arr Suite services to start
+      ansible.builtin.wait_for:
+        host: "{{ proxmox_network_subnet }}.{{ container_id }}"
+        port: "{{ item.external_port }}"
+        timeout: 60
+      loop:
+        - "{{ arr_services.radarr }}"
+        - "{{ arr_services.sonarr }}"
+        # - "{{ arr_services.bazarr }}"
+        - "{{ arr_services.prowlarr }}"
+        - "{{ arr_services.flaresolverr }}"
+
+    - name: Extracting keys from Arr config xmls
+      ansible.builtin.shell: |
+        grep -oP '(?<=<ApiKey>)([^<]*)' "{{ container_default_user_home_path }}/config/{{ item.name }}/config.xml"
+      register: arr_api_key_results
+      loop:
+        - { name: radarr }
+        # - { name: sonarr }
+        - { name: prowlarr }
+
+    - name: Building Arr API key map
+      ansible.builtin.set_fact:
+        arr_api_keys: "{{ arr_api_keys | default({}) | combine({ item.item.name: item.stdout }) }}"
+      loop: "{{ arr_api_key_results.results }}"
+
+    # Setup Prowlarr
+    ## Setup Prowlarr Tags
+    - name: Normalizing desired Prowlarr tags to label list
+      ansible.builtin.set_fact:
+        prowlarr_tag_labels: "{{ (arr_tags | dict2items | map(attribute='value') | list) if (arr_tags is mapping) else arr_tags }}"
+
+    - name: Getting existing tags from Prowlarr
+      ansible.builtin.uri:
+        url: "http://{{ proxmox_network_subnet }}.{{ container_id}}:{{ arr_services.prowlarr.external_port }}/api/v1/tag"
+        method: GET
+        headers:
+          X-Api-Key: "{{ arr_api_keys.prowlarr }}"
+        status_code: [200]
+      register: arr_tags_response
+
+    - name: Creating list of missing tags to add to Prowlarr
+      ansible.builtin.set_fact:
+        missing_arr_tags: "{{ prowlarr_tag_labels | difference(arr_tags_response.json | map(attribute='label') | list) }}"
+
+    - name: Printing missing tags to add to Prowlarr
+      ansible.builtin.debug:
+        msg: "Missing tags to add to Prowlarr: {{ missing_arr_tags }}"
+
+    - name: Adding missing tags to Prowlarr
+      ansible.builtin.uri:
+        url: "http://{{ proxmox_network_subnet }}.{{ container_id}}:{{ arr_services.prowlarr.external_port }}/api/v1/tag"
+        method: POST
+        headers:
+          X-Api-Key: "{{ arr_api_keys.prowlarr }}"
+        body_format: json
+        status_code: [200, 201, 202]
+        body:
+          label: "{{ item }}"
+      loop: "{{ missing_arr_tags }}"
+      when: missing_arr_tags | length > 0
+
+    - name: Getting prowlarr tags with ids after adding missing tags
+      ansible.builtin.uri:
+        url: "http://{{ proxmox_network_subnet }}.{{ container_id}}:{{ arr_services.prowlarr.external_port }}/api/v1/tag"
+        method: GET
+        headers:
+          X-Api-Key: "{{ arr_api_keys.prowlarr }}"
+        status_code: [200]
+      register: arr_tags_with_ids_response
+
+    - name: Creating a mapping of tag labels to their corresponding Ids
+      ansible.builtin.set_fact:
+        arr_tags_with_ids: "{{ dict(arr_tags_with_ids_response.json | map(attribute='label') | zip(arr_tags_with_ids_response.json | map(attribute='id') | map('int') | list)) }}"
+
+    - name: Printing the response of prowlarr tags with ids
+      ansible.builtin.debug:
+        msg: "Prowlarr tags with Ids: {{ arr_tags_with_ids }}"
+
+    ## Setup Prowlarr Apps
+    - name: Linking Prowlarr Apps
+      ansible.builtin.uri:
+        url: "http://{{ proxmox_network_subnet }}.{{ container_id}}:{{ arr_services.prowlarr.external_port }}/api/v1/applications"
+        method: POST
+        headers:
+          X-Api-Key: "{{ arr_api_keys.prowlarr }}"
+          # Content-Type: "application/json"
+        body_format: json
+        status_code: [200, 201, 202]
+        body:
+          name: "{{ item.name }}"
+          configContract: "{{ item.name }}Settings"
+          syncLevel: "fullSync"
+          implementation: "{{ item.name }}"
+          tags:
+            - "{{ item.tag }}"
+          fields:
+            - name: prowlarrUrl
+              value: "http://{{ proxmox_network_subnet }}.{{ container_id }}:{{ arr_services.prowlarr.external_port }}"
+            - name: baseUrl
+              value: "{{ item.url }}"
+            - name: apiKey
+              value: "{{ item.api_key }}"
+      loop:
+        - { name: Radarr, api_key: "{{ arr_api_keys.radarr }}", url: "http://{{ proxmox_network_subnet }}.{{ container_id }}:{{ arr_services.radarr.external_port }}", tag: "{{ arr_tags_with_ids[arr_tags.movies] }}" }
+        # - { name: Sonarr, api_key: "{{ arr_api_keys.sonarr }}", url: "http://{{ proxmox_network_subnet }}.{{ container_id }}:{{ arr_services.sonarr.external_port }}", tag: "{{ arr_tags_with_ids[arr_tags.tv] }}" }
+
+    ## Setup Prowlarr Indexer Proxies
+    - name: Getting current indexer proxies from Prowlarr
+      ansible.builtin.uri:
+        url: "http://{{ proxmox_network_subnet }}.{{ container_id}}:{{ arr_services.prowlarr.external_port }}/api/v1/indexerproxy"
+        method: GET
+        headers:
+          X-Api-Key: "{{ arr_api_keys.prowlarr }}"
+        status_code: [200]
+      register: prowlarr_indexers_proxies_response
+
+    - name: Determining if the FlareSolverr indexer proxy is already configured in Prowlarr
+      ansible.builtin.set_fact:
+        flaresolverr_indexer_proxy_exists: "{{ prowlarr_indexers_proxies_response.json | selectattr('name', 'equalto', 'FlareSolverr') | list | length > 0 }}"
+
+    - name: Adding FlareSolverr indexer proxy to Prowlarr
+      ansible.builtin.uri:
+        url: "http://{{ proxmox_network_subnet }}.{{ container_id}}:{{ arr_services.prowlarr.external_port }}/api/v1/indexerproxy"
+        method: POST
+        headers:
+          X-Api-Key: "{{ arr_api_keys.prowlarr }}"
+        body_format: json
+        status_code: [200, 201, 202]
+        body:
+          name: FlareSolverr
+          configContract: "FlareSolverrSettings"
+          implementation: "FlareSolverr"
+          tags:
+            - "{{ arr_tags_with_ids[arr_tags.flaresolverr] }}"
+          fields:
+            - name: host
+              value: "http://{{ proxmox_network_subnet }}.{{ container_id }}:{{ arr_services.flaresolverr.external_port }}"
+      when: not flaresolverr_indexer_proxy_exists
+
+    ## Setup Prowlarr Indexers
+    - name: Getting current indexers from Prowlarr
+      ansible.builtin.uri:
+        url: "http://{{ proxmox_network_subnet }}.{{ container_id}}:{{ arr_services.prowlarr.external_port }}/api/v1/indexer"
+        method: GET
+        headers:
+          X-Api-Key: "{{ arr_api_keys.prowlarr }}"
+        status_code: [200]
+      register: prowlarr_indexers_response
+
+    - name: Saving JSON response of current indexers from Prowlarr to a file
+      ansible.builtin.copy:
+        dest: "{{ temp_dir }}/prowlarr_indexers.json"
+        content: "{{ prowlarr_indexers_response.json | to_nice_json }}"
+      delegate_to: localhost
+
+    - name: Getting ids of the indexers on the variables file
+      ansible.builtin.set_fact:
+        prowlarr_indexer_ids: "{{ (prowlarr_indexers_response.json | default([])) | selectattr('name', 'in', (prowlarr_indexers | map(attribute='name') | list)) | map(attribute='id') | map('int') | list }}"
+
+    - name: Printing the ids of the indexers on the variables file
+      ansible.builtin.debug:
+        msg: "Prowlarr Indexer Ids: {{ prowlarr_indexer_ids }}"
+
+    - name: Deleting Indexers from Prowlarr that are already configured
+      ansible.builtin.uri:
+        url: "http://{{ proxmox_network_subnet }}.{{ container_id}}:{{ arr_services.prowlarr.external_port }}/api/v1/indexer/{{ item }}"
+        method: DELETE
+        headers:
+          X-Api-Key: "{{ arr_api_keys.prowlarr }}"
+        status_code: [200, 204]
+      loop: "{{ prowlarr_indexer_ids }}"
+      when: prowlarr_indexer_ids | length > 0
+
+    - name: Adding Indexers to Prowlarr
+      ansible.builtin.uri:
+        url: "http://{{ proxmox_network_subnet }}.{{ container_id}}:{{ arr_services.prowlarr.external_port }}/api/v1/indexer"
+        method: POST
+        headers:
+          X-Api-Key: "{{ arr_api_keys.prowlarr }}"
+        body_format: json
+        status_code: [200, 201, 202]
+        body:
+          name: "{{ item.name }}"
+          definitionName: "{{ item.name | lower() | replace(' ', '') }}"
+          enable: true
+          implementation: "Cardigann"
+          configContract: "CardigannSettings"
+          protocol: "{{ item.protocol }}"
+          privacy: "public"
+          appProfileId: 1
+          priority: "{{ index + 1 }}"
+          tags:
+            - "{{ arr_tags_with_ids[arr_tags.flaresolverr] }}"
+            - "{{ arr_tags_with_ids[arr_tags.movies] }}"
+            - "{{ arr_tags_with_ids[arr_tags.tv] }}"
+          fields:
+            - name: definitionFile
+              value: "{{ item.name | lower() | replace(' ', '') }}"
+            - name: baseUrl
+              value: "{{ item.url }}"
+      loop: "{{ prowlarr_indexers }}"
+      loop_control:
+        index_var: index
+
+    # Setup Radarr
+    ## Setup media library
+    - name: Checking if Radarr Movie Library is already configured
+      ansible.builtin.uri:
+        url: "http://{{ proxmox_network_subnet }}.{{ container_id}}:{{ arr_services.radarr.external_port }}/api/v3/rootfolder"
+        method: GET
+        headers:
+          X-Api-Key: "{{ arr_api_keys.radarr }}"
+        status_code: [200]
+      register: radarr_rootfolder_response
+
+    - name: Unsetting the Radarr Movie Library if it is already configured
+      ansible.builtin.uri:
+        url: "http://{{ proxmox_network_subnet }}.{{ container_id}}:{{ arr_services.radarr.external_port }}/api/v3/rootfolder/{{ item.id }}"
+        method: DELETE
+        headers:
+          X-Api-Key: "{{ arr_api_keys.radarr }}"
+        status_code: [200, 204]
+      loop: "{{ radarr_rootfolder_response.json }}"
+      when: radarr_rootfolder_response.json | length > 0
+
+    - name: Configuring Radarr Movie Library
+      ansible.builtin.uri:
+        url: "http://{{ proxmox_network_subnet }}.{{ container_id}}:{{ arr_services.radarr.external_port }}/api/v3/rootfolder"
+        method: POST
+        headers:
+          X-Api-Key: "{{ arr_api_keys.radarr }}"
+        body_format: json
+        status_code: [201]
+        body:
+          path: "{{ movies_mount_point }}"
+
+    ## Setup the Radarr Tags
+    - name: Getting existing tags from Radarr
+      ansible.builtin.uri:
+        url: "http://{{ proxmox_network_subnet }}.{{ container_id}}:{{ arr_services.radarr.external_port }}/api/v3/tag"
+        method: GET
+        headers:
+          X-Api-Key: "{{ arr_api_keys.radarr }}"
+        status_code: [200]
+      register: radarr_tags_response
+
+    - name: Getting the Id of the '{{ arr_tags.movies }}' tag from Radarr
+      ansible.builtin.set_fact:
+        radarr_movies_tag_id: "{{ (radarr_tags_response.json | selectattr('label', 'equalto', arr_tags.movies) | list | first).id | default('') }}"
+
+    - name: Creating the '{{ arr_tags.movies }}' tag in Radarr if it does not exist
+      ansible.builtin.uri:
+        url: "http://{{ proxmox_network_subnet }}.{{ container_id}}:{{ arr_services.radarr.external_port }}/api/v3/tag"
+        method: POST
+        headers:
+          X-Api-Key: "{{ arr_api_keys.radarr }}"
+        body_format: json
+        status_code: [201]
+        body:
+          label: "{{ arr_tags.movies }}"
+      when: not radarr_movies_tag_id
+
+    - name: Getting existing tags from Radarr
+      ansible.builtin.uri:
+        url: "http://{{ proxmox_network_subnet }}.{{ container_id}}:{{ arr_services.radarr.external_port }}/api/v3/tag"
+        method: GET
+        headers:
+          X-Api-Key: "{{ arr_api_keys.radarr }}"
+        status_code: [200]
+      register: radarr_tags_response
+      when: not radarr_movies_tag_id
+
+    - name: Getting the Id of the '{{ arr_tags.movies }}' tag from Radarr
+      ansible.builtin.set_fact:
+        radarr_movies_tag_id: "{{ (radarr_tags_response.json | selectattr('label', 'equalto', arr_tags.movies) | list | first).id | default('') }}"
+      when: not radarr_movies_tag_id
+
+    - name: Printing the Id of the '{{ arr_tags.movies }}' tag from Radarr
+      ansible.builtin.debug:
+        msg: "Radarr Movies Tag Id: {{ radarr_movies_tag_id | default('Not Found') }}"
+
+    ## Setup Radarr Download Clients
+    - name: Getting configured Radarr Download Clients
+      ansible.builtin.uri:
+        url: "http://{{ proxmox_network_subnet }}.{{ container_id}}:{{ arr_services.radarr.external_port }}/api/v3/downloadclient"
+        method: GET
+        headers:
+          X-Api-Key: "{{ arr_api_keys.radarr }}"
+        status_code: [200]
+      register: radarr_downloadclient_response
+
+    - name: Getting the ids of the download clients on the variables file
+      ansible.builtin.set_fact:
+        radarr_download_client_ids: "{{ (radarr_downloadclient_response.json | default([])) | selectattr('name', 'in', (arr_download_clients | map(attribute='name') | list)) | map(attribute='id') | map('int') | list }}"
+
+    - name: Printing the ids of the download clients on the variables file
+      ansible.builtin.debug:
+        msg: "Radarr Download Client Ids: {{ radarr_download_client_ids }}"
+
+    - name: Unsetting the Radarr Download Client if it is already configured
+      ansible.builtin.uri:
+        url: "http://{{ proxmox_network_subnet }}.{{ container_id}}:{{ arr_services.radarr.external_port }}/api/v3/downloadclient/{{ item }}"
+        method: DELETE
+        headers:
+          X-Api-Key: "{{ arr_api_keys.radarr }}"
+        status_code: [200, 204]
+      loop: "{{ radarr_download_client_ids }}"
+      when: radarr_download_client_ids | length > 0
+
+    - name: Configuring Radarr Download Client
+      ansible.builtin.uri:
+        url: "http://{{ proxmox_network_subnet }}.{{ container_id}}:{{ arr_services.radarr.external_port }}/api/v3/downloadclient"
+        method: POST
+        headers:
+          X-Api-Key: "{{ arr_api_keys.radarr }}"
+        body_format: json
+        status_code: [201]
+        body:
+          enable: true
+          name: "qBittorrent"
+          implementation: "qBittorrent"
+          configContract: "qBittorrentSettings"
+          priority: 1
+          fields:
+            - name: host
+              value: "{{ item.host }}"
+            - name: port
+              value: "{{ item.port }}"
+            - name: useSsl
+              value: true
+            - name: movieCategory
+              value: "{{ arr_tags.movies }}"
+            - name: username
+              value: "{{ item.username }}"
+            - name: password
+              value: "{{ item.password }}"
+      loop: "{{ arr_download_clients }}"
+
+    ## Setup the Radarr Import List for the Weekly Top Movies
+    - name: Getting configured profiles from Radarr
+      ansible.builtin.uri:
+        url: "http://{{ proxmox_network_subnet }}.{{ container_id}}:{{ arr_services.radarr.external_port }}/api/v3/qualityprofile"
+        method: GET
+        headers:
+          X-Api-Key: "{{ arr_api_keys.radarr }}"
+        status_code: [200]
+      register: radarr_quality_profiles_response
+
+    - name: Getting the Id of the '{{ arr_prefered_profiles.radarr }}' profile from Radarr
+      ansible.builtin.set_fact:
+        radarr_prefered_profile_id: "{{ (radarr_quality_profiles_response.json | selectattr('name', 'equalto', arr_prefered_profiles.radarr) | list | first).id }}"
+
+    - name: Printing the Id of the '{{ arr_prefered_profiles.radarr }}' profile from Radarr
+      ansible.builtin.debug:
+        msg: "Radarr Preferred Profile Id: {{ radarr_prefered_profile_id }}"
+
+    - name: Configuring Radarr Weekly List
+      ansible.builtin.uri:
+        url: "http://{{ proxmox_network_subnet }}.{{ container_id}}:{{ arr_services.radarr.external_port }}/api/v3/importlist"
+        method: POST
+        body_format: json
+        status_code: 201
+        headers:
+          X-Api-Key: "{{ arr_api_keys.radarr }}"
+        body:
+          name: "Weekly Top Movies"
+          enabled: true
+          enableAuto: true
+          monitor: "movieOnly"
+          rootFolderPath: "{{ movies_mount_point }}"
+          qualityProfileId: "{{ radarr_prefered_profile_id }}"
+          minimumAvailability: "released"
+          listType: "advanced"
+          implementation: "StevenLuImport"
+          implementationName: "StevenLu Custom"
+          configContract: "StevenLuSettings"
+          searchOnAdd: true
+          fields: []
+          tags: ["{{ radarr_movies_tag_id }}"]
+
+    # # Setup Sonarr
+    # - name: Checking if Sonarr TV Library is already configured
+    #   ansible.builtin.uri:
+    #     url: "http://{{ proxmox_network_subnet }}.{{ container_id}}:{{ arr_services.sonarr.external_port }}/api/v3/rootfolder"
+    #     method: GET
+    #     headers:
+    #       X-Api-Key: "{{ arr_api_keys.sonarr }}"
+    #     status_code: [200]
+    #   register: sonarr_rootfolder_response
+
+    # - name: Unsetting the Sonarr TV Library if it is already configured
+    #   ansible.builtin.uri:
+    #     url: "http://{{ proxmox_network_subnet }}.{{ container_id}}:{{ arr_services.sonarr.external_port }}/api/v3/rootfolder/{{ item.id }}"
+    #     method: DELETE
+    #     headers:
+    #       X-Api-Key: "{{ arr_api_keys.sonarr }}"
+    #     status_code: [200, 204]
+    #   loop: "{{ sonarr_rootfolder_response.json }}"
+    #   when: sonarr_rootfolder_response.json | length > 0
+
+    # - name: Configuring Sonarr TV Library
+    #   ansible.builtin.uri:
+    #     url: "http://{{ proxmox_network_subnet }}.{{ container_id}}:{{ arr_services.sonarr.external_port }}/api/v3/rootfolder"
+    #     method: POST
+    #     headers:
+    #       X-Api-Key: "{{ arr_api_keys.sonarr }}"
+    #     body_format: json
+    #     status_code: [201]
+    #     body:
+    #       path: "{{ movies_mount_point }}"
+
+    # - name: Getting configured Sonarr Download Clients
+    #   ansible.builtin.uri:
+    #     url: "http://{{ proxmox_network_subnet }}.{{ container_id}}:{{ arr_services.sonarr.external_port }}/api/v3/downloadclient"
+    #     method: GET
+    #     headers:
+    #       X-Api-Key: "{{ arr_api_keys.sonarr }}"
+    #     status_code: [200]
+    #   register: sonarr_downloadclient_response
+
+    # - name: Getting the ids of the download clients on the variables file
+    #   ansible.builtin.set_fact:
+    #     sonarr_download_client_ids: "{{ (sonarr_downloadclient_response.json | default([])) | selectattr('name', 'in', (arr_download_clients | map(attribute='name') | list)) | map(attribute='id') | map('int') | list }}"
+
+    # - name: Printing the ids of the download clients on the variables file
+    #   ansible.builtin.debug:
+    #     msg: "Sonarr Download Client Ids: {{ sonarr_download_client_ids }}"
+
+    # - name: Unsetting the Sonarr Download Client if it is already configured
+    #   ansible.builtin.uri:
+    #     url: "http://{{ proxmox_network_subnet }}.{{ container_id}}:{{ arr_services.sonarr.external_port }}/api/v3/downloadclient/{{ item }}"
+    #     method: DELETE
+    #     headers:
+    #       X-Api-Key: "{{ arr_api_keys.sonarr }}"
+    #     status_code: [200, 204]
+    #   loop: "{{ sonarr_download_client_ids }}"
+    #   when: sonarr_download_client_ids | length > 0
+
+    # # Setup Bazarr
+    # #TODO
+
+
+
+    # (docker container stop $(docker ps -q) || true) && echo 'y' | docker container prune && echo 'y' | docker image prune -a && echo 'y' | docker volume prune && rm -rf /var/lib/arr/config/* /var/lib/arr/data/* /var/lib/arr/docker-compose.yml  && echo 'y' | docker system prune -a

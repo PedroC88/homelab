@@ -17,6 +17,18 @@
         description: https://192.168.4.112:8443
         siteMonitor: https://192.168.4.112:8443
 
+    - Radarr:
+        href: http://192.168.4.113:11300
+        icon: radarr
+        description: http://192.168.4.113:11300
+        siteMonitor: http://192.168.4.113:11300
+
+    - Sonarr:
+        href: http://192.168.4.113:11301
+        icon: sonarr
+        description: http://192.168.4.113:11301
+        siteMonitor: http://192.168.4.113:11301
+
     - PiHole:
         href: https://192.168.4.105/admin
         icon: pi-hole
@@ -35,13 +47,13 @@
         description: https://192.168.4.115:11501
         siteMonitor: https://192.168.4.115:11501
 
-    - FireFly:
-        href: https://192.168.4.117:11700
+    - FireFly III:
+        href: https://fireflyiii.chartin.app
         icon: firefly
-        description: https://192.168.4.117:11700
-        siteMonitor: https://192.168.4.117:11700
+        description: https://fireflyiii.chartin.app
+        siteMonitor: https://fireflyiii.chartin.app
 
-    - FireFly Integrator:
+    - FireFly III Integrator:
         href: http://192.168.4.119:11900
         icon: firefly
         description: http://192.168.4.119:11900
@@ -89,6 +101,12 @@
         icon: sh-llama-cpp
         description: http://192.168.4.118:11800
         siteMonitor: http://192.168.4.118:11800/health
+
+    - Prowlarr:
+        href: http://192.168.4.113:11304
+        icon: prowlarr
+        description: http://192.168.4.113:11304
+        siteMonitor: http://192.168.4.113:11304
 
 - Charter Public Services:
     - corredorescharter.com (public):

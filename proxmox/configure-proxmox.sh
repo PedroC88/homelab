@@ -29,6 +29,7 @@ ifDeployHassVM=$(grep -E '^deployHassVM: yes' "$deploymentSettings")
 ifConfigureMountPoints=$(grep -E '^configureMountPoints: yes' "$deploymentSettings")
 ifDeployPlexContainer=$(grep -E '^deployPlexContainer: yes' "$deploymentSettings")
 ifDeployTorrentsContainer=$(grep -E '^deployTorrentsContainer: yes' "$deploymentSettings")
+ifDeployArrSuiteContainer=$(grep -E '^deployArrSuiteContainer: yes' "$deploymentSettings")
 ifDeployFireFlyContainer=$(grep -E '^deployFireFlyContainer: yes' "$deploymentSettings")
 ifDeployAiContainer=$(grep -E '^deployAiContainer: yes' "$deploymentSettings")
 ifDeployFireflyIntegratorContainer=$(grep -E '^deployFireflyIntegratorContainer: yes' "$deploymentSettings")
@@ -336,6 +337,13 @@ if [[ ! -z $ifDeployTorrentsContainer ]]; then
     deploy-container "torrents" || exit 1
 elif [[ ! $ifSkipSilently ]]; then
     echo -e "${YELLOW}Skipping Torrents container deployment.${NC}"
+fi
+
+# Deploy the Arr Suite container using Ansible
+if [[ ! -z $ifDeployArrSuiteContainer ]]; then
+    deploy-container "arr" || exit 1
+elif [[ ! $ifSkipSilently ]]; then
+    echo -e "${YELLOW}Skipping Arr Suite container deployment.${NC}"
 fi
 
 # Deploy the FireFly III container using Ansible
