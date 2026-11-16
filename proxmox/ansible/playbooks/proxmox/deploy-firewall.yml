@@ -15,6 +15,7 @@
     deploy_media_servers_firewall: false
     deploy_openrgb_firewall: false
     deploy_torrents_firewall: false
+    deploy_arr_firewall: false
     deploy_firefly_firewall: false
     deploy_ai_firewall: false
     deploy_firefly_integrator_firewall: false

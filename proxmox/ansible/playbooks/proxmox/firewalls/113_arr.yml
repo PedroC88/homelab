@@ -1,0 +1,13 @@
+- name: Running container firewall template for 113
+  ansible.builtin.include_tasks: template.yml
+  when: deploy_arr_firewall
+  vars:
+    container_id: "113"
+    firewall_ipset_name: ipset_services_arr
+    firewall_rules:
+      - source: "+ipset_control_devices"
+        proto: tcp
+        dports: "11300,11301,11350"
+        action: ACCEPT
+        log: info
+        comment: "arr_web_interfaces"

@@ -1,0 +1,8 @@
+- name: Updating container 113 - arr
+  ansible.builtin.include_tasks: template-containers.yml
+  when: update_arr
+  vars:
+    container_id: "113"
+    container_name: arr
+    run_apt_update: true
+    docker_compose_location: /var/lib/arr

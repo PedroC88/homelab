@@ -11,6 +11,7 @@
     update_gethomepage: false
     update_plex: false
     update_torrents: false
+    update_arr: false
     update_paperless_ngx: false
     update_n8n: false
     update_firefly: false
