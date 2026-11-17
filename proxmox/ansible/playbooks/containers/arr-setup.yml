@@ -19,6 +19,7 @@
   vars:
     ansible_user: root
     movies_mount_point: "{{ arr_media_mount_point }}/Movies"
+    tv_mount_point: "{{ arr_media_mount_point }}/TV Shows"
     download_client_url: "http://{{ proxmox_network_subnet }}.112" # QBittorrent WebUI URL
     download_client_port: "8443" # QBittorrent WebUI Port
   tasks:
@@ -579,33 +580,24 @@
     # Setup Sonarr
     - name: Checking if Sonarr TV Library is already configured
       ansible.builtin.uri:
-        url: "http://{{ proxmox_network_subnet }}.{{ container_id}}:{{ arr_services.sonarr.external_port }}/api/v3/rootfolder"
+        url: "http://{{ proxmox_network_subnet }}.{{ container_id }}:{{ arr_services.sonarr.external_port }}/api/v3/rootfolder"
         method: GET
         headers:
           X-Api-Key: "{{ arr_api_keys.sonarr }}"
         status_code: [200]
       register: sonarr_rootfolder_response
 
-    - name: Unsetting the Sonarr TV Library if it is already configured
-      ansible.builtin.uri:
-        url: "http://{{ proxmox_network_subnet }}.{{ container_id}}:{{ arr_services.sonarr.external_port }}/api/v3/rootfolder/{{ item.id }}"
-        method: DELETE
-        headers:
-          X-Api-Key: "{{ arr_api_keys.sonarr }}"
-        status_code: [200, 204]
-      loop: "{{ sonarr_rootfolder_response.json }}"
-      when: sonarr_rootfolder_response.json | length > 0
-
     - name: Configuring Sonarr TV Library
       ansible.builtin.uri:
-        url: "http://{{ proxmox_network_subnet }}.{{ container_id}}:{{ arr_services.sonarr.external_port }}/api/v3/rootfolder"
+        url: "http://{{ proxmox_network_subnet }}.{{ container_id }}:{{ arr_services.sonarr.external_port }}/api/v3/rootfolder"
         method: POST
         headers:
           X-Api-Key: "{{ arr_api_keys.sonarr }}"
         body_format: json
         status_code: [201]
         body:
-          path: "{{ movies_mount_point }}"
+          path: "{{ tv_mount_point }}"
+      when: tv_mount_point not in (sonarr_rootfolder_response.json | map(attribute='path') | list)
 
     ## Setup Sonarr Download Clients
     - name: Getting configured Sonarr Download Clients
