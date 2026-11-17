@@ -1,18 +1,18 @@
-# - name: Add Media mount to Arr Suite container {{ container_id }} - {{ container_name }}
-#   hosts: pve1
-#   tasks:
-#     - name: Stopping container {{ container_id }} - {{ container_name }} to apply mount changes
-#       ansible.builtin.command:
-#         cmd: pct stop {{ container_id }}
-#       ignore_errors: true
+- name: Add Media mount to Arr Suite container {{ container_id }} - {{ container_name }}
+  hosts: pve1
+  tasks:
+    - name: Stopping container {{ container_id }} - {{ container_name }} to apply mount changes
+      ansible.builtin.command:
+        cmd: pct stop {{ container_id }}
+      ignore_errors: true
 
-#     - name: Adding mount point to container {{ container_id }} - {{ container_name }}
-#       ansible.builtin.command:
-#         cmd: pct set {{ container_id }} -mp0 "{{ proxmox_mount_point_smb }}/plex,mp={{ arr_media_mount_point }},backup=0"
+    - name: Adding mount point to container {{ container_id }} - {{ container_name }}
+      ansible.builtin.command:
+        cmd: pct set {{ container_id }} -mp0 "{{ proxmox_mount_point_smb }}/plex,mp={{ arr_media_mount_point }},backup=0"
 
-#     - name: Starting container {{ container_id }} - {{ container_name }} after mount changes
-#       ansible.builtin.command:
-#         cmd: pct start {{ container_id }}
+    - name: Starting container {{ container_id }} - {{ container_name }} after mount changes
+      ansible.builtin.command:
+        cmd: pct start {{ container_id }}
 
 - name: Configure container {{ container_id }} - {{ container_name }} for Arr Suite
   hosts: arr
@@ -213,7 +213,7 @@
       register: arr_api_key_results
       loop:
         - { name: radarr }
-        # - { name: sonarr }
+        - { name: sonarr }
         - { name: prowlarr }
 
     - name: Building Arr API key map
@@ -576,63 +576,94 @@
           fields: []
           tags: ["{{ radarr_movies_tag_id }}"]
 
-    # # Setup Sonarr
-    # - name: Checking if Sonarr TV Library is already configured
-    #   ansible.builtin.uri:
-    #     url: "http://{{ proxmox_network_subnet }}.{{ container_id}}:{{ arr_services.sonarr.external_port }}/api/v3/rootfolder"
-    #     method: GET
-    #     headers:
-    #       X-Api-Key: "{{ arr_api_keys.sonarr }}"
-    #     status_code: [200]
-    #   register: sonarr_rootfolder_response
+    # Setup Sonarr
+    - name: Checking if Sonarr TV Library is already configured
+      ansible.builtin.uri:
+        url: "http://{{ proxmox_network_subnet }}.{{ container_id}}:{{ arr_services.sonarr.external_port }}/api/v3/rootfolder"
+        method: GET
+        headers:
+          X-Api-Key: "{{ arr_api_keys.sonarr }}"
+        status_code: [200]
+      register: sonarr_rootfolder_response
 
-    # - name: Unsetting the Sonarr TV Library if it is already configured
-    #   ansible.builtin.uri:
-    #     url: "http://{{ proxmox_network_subnet }}.{{ container_id}}:{{ arr_services.sonarr.external_port }}/api/v3/rootfolder/{{ item.id }}"
-    #     method: DELETE
-    #     headers:
-    #       X-Api-Key: "{{ arr_api_keys.sonarr }}"
-    #     status_code: [200, 204]
-    #   loop: "{{ sonarr_rootfolder_response.json }}"
-    #   when: sonarr_rootfolder_response.json | length > 0
+    - name: Unsetting the Sonarr TV Library if it is already configured
+      ansible.builtin.uri:
+        url: "http://{{ proxmox_network_subnet }}.{{ container_id}}:{{ arr_services.sonarr.external_port }}/api/v3/rootfolder/{{ item.id }}"
+        method: DELETE
+        headers:
+          X-Api-Key: "{{ arr_api_keys.sonarr }}"
+        status_code: [200, 204]
+      loop: "{{ sonarr_rootfolder_response.json }}"
+      when: sonarr_rootfolder_response.json | length > 0
 
-    # - name: Configuring Sonarr TV Library
-    #   ansible.builtin.uri:
-    #     url: "http://{{ proxmox_network_subnet }}.{{ container_id}}:{{ arr_services.sonarr.external_port }}/api/v3/rootfolder"
-    #     method: POST
-    #     headers:
-    #       X-Api-Key: "{{ arr_api_keys.sonarr }}"
-    #     body_format: json
-    #     status_code: [201]
-    #     body:
-    #       path: "{{ movies_mount_point }}"
+    - name: Configuring Sonarr TV Library
+      ansible.builtin.uri:
+        url: "http://{{ proxmox_network_subnet }}.{{ container_id}}:{{ arr_services.sonarr.external_port }}/api/v3/rootfolder"
+        method: POST
+        headers:
+          X-Api-Key: "{{ arr_api_keys.sonarr }}"
+        body_format: json
+        status_code: [201]
+        body:
+          path: "{{ movies_mount_point }}"
 
-    # - name: Getting configured Sonarr Download Clients
-    #   ansible.builtin.uri:
-    #     url: "http://{{ proxmox_network_subnet }}.{{ container_id}}:{{ arr_services.sonarr.external_port }}/api/v3/downloadclient"
-    #     method: GET
-    #     headers:
-    #       X-Api-Key: "{{ arr_api_keys.sonarr }}"
-    #     status_code: [200]
-    #   register: sonarr_downloadclient_response
+    ## Setup Sonarr Download Clients
+    - name: Getting configured Sonarr Download Clients
+      ansible.builtin.uri:
+        url: "http://{{ proxmox_network_subnet }}.{{ container_id}}:{{ arr_services.sonarr.external_port }}/api/v3/downloadclient"
+        method: GET
+        headers:
+          X-Api-Key: "{{ arr_api_keys.sonarr }}"
+        status_code: [200]
+      register: sonarr_downloadclient_response
 
-    # - name: Getting the ids of the download clients on the variables file
-    #   ansible.builtin.set_fact:
-    #     sonarr_download_client_ids: "{{ (sonarr_downloadclient_response.json | default([])) | selectattr('name', 'in', (arr_download_clients | map(attribute='name') | list)) | map(attribute='id') | map('int') | list }}"
+    - name: Getting the ids of the download clients on the variables file
+      ansible.builtin.set_fact:
+        sonarr_download_client_ids: "{{ (sonarr_downloadclient_response.json | default([])) | selectattr('name', 'in', (arr_download_clients | map(attribute='name') | list)) | map(attribute='id') | map('int') | list }}"
 
-    # - name: Printing the ids of the download clients on the variables file
-    #   ansible.builtin.debug:
-    #     msg: "Sonarr Download Client Ids: {{ sonarr_download_client_ids }}"
+    - name: Printing the ids of the download clients on the variables file
+      ansible.builtin.debug:
+        msg: "Sonarr Download Client Ids: {{ sonarr_download_client_ids }}"
 
-    # - name: Unsetting the Sonarr Download Client if it is already configured
-    #   ansible.builtin.uri:
-    #     url: "http://{{ proxmox_network_subnet }}.{{ container_id}}:{{ arr_services.sonarr.external_port }}/api/v3/downloadclient/{{ item }}"
-    #     method: DELETE
-    #     headers:
-    #       X-Api-Key: "{{ arr_api_keys.sonarr }}"
-    #     status_code: [200, 204]
-    #   loop: "{{ sonarr_download_client_ids }}"
-    #   when: sonarr_download_client_ids | length > 0
+    - name: Unsetting the Sonarr Download Client if it is already configured
+      ansible.builtin.uri:
+        url: "http://{{ proxmox_network_subnet }}.{{ container_id}}:{{ arr_services.sonarr.external_port }}/api/v3/downloadclient/{{ item }}"
+        method: DELETE
+        headers:
+          X-Api-Key: "{{ arr_api_keys.sonarr }}"
+        status_code: [200, 204]
+      loop: "{{ sonarr_download_client_ids }}"
+      when: sonarr_download_client_ids | length > 0
+
+    - name: Configuring Sonarr Download Clients
+      ansible.builtin.uri:
+        url: "http://{{ proxmox_network_subnet }}.{{ container_id}}:{{ arr_services.sonarr.external_port }}/api/v3/downloadclient"
+        method: POST
+        headers:
+          X-Api-Key: "{{ arr_api_keys.sonarr }}"
+        body_format: json
+        status_code: [201]
+        body:
+          enable: true
+          name: "{{ item.name }}"
+          implementation: "QBittorrent"
+          configContract: "QBittorrentSettings"
+          priority: 1
+          fields:
+            - name: host
+              value: "{{ item.host }}"
+            - name: port
+              value: "{{ item.port }}"
+            - name: useSsl
+              value: true
+            - name: tvCategory
+              value: "{{ arr_tags.tv }}"
+            - name: username
+              value: "{{ item.username }}"
+            - name: password
+              value: "{{ item.password }}"
+      loop: "{{ arr_download_clients }}"
+      no_log: true
 
     # # Setup Bazarr
     # #TODO
