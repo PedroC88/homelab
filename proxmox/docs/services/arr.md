@@ -17,7 +17,15 @@ The `configure-proxmox.sh` script dispatches the deployment to:
 - `ansible/variables/containers/arr-variables.yml`
 - `ansible/playbooks/containers/arr-setup.yml`
 
-The service ports are configured in `arr-variables.yml` and use container ID 113 as their prefix.
+The authoritative external and internal service ports are configured under `arr_services` in `arr-variables.yml`; external ports use the container ID as their prefix. Internal ports must match the ports the applications listen on.
+
+After changing ports, apply the Arr configuration and redeploy its firewall. GetHomePage's service links are maintained manually: update its services configuration separately and redeploy it. The Compose generation and startup tasks in `arr-setup.yml` must be enabled to update the deployed Docker port mappings.
+
+### Service configuration
+
+Radarr and Sonarr require writable media shares. Configure indexers in Prowlarr and tag them for the applications they should sync to. Indexers using FlareSolverr must share a tag with its Prowlarr proxy.
+
+The playbook currently configures the Prowlarr Sonarr connection; configure the Radarr connection manually. Other setup tasks are commented out and must be enabled when needed.
 
 ## Firewall
 
@@ -25,12 +33,12 @@ Enable the global firewall deployment with `deployFirewalls: yes` in `configure-
 
 The policy is defined in `ansible/playbooks/proxmox/firewalls/113_arr.yml`. It allows TCP access to the Radarr, Sonarr, and Prowlarr web interfaces from `ipset_control_devices`; the shared firewall template denies other inbound traffic by default.
 
-| Service | Port | Access |
-|---|---:|---|
-| Radarr | 11300 | Control devices |
-| Sonarr | 11301 | Control devices |
-| Prowlarr | 11350 | Control devices |
-| FlareSolverr | 11351 | Not opened inbound; used by Prowlarr |
+| Service | Port variable | Access |
+|---|---|---|
+| Radarr | `arr_services.radarr.external_port` | Control devices |
+| Sonarr | `arr_services.sonarr.external_port` | Control devices |
+| Prowlarr | `arr_services.prowlarr.external_port` | Control devices |
+| FlareSolverr | `arr_services.flaresolverr.external_port` | Not opened inbound; used by Prowlarr |
 
 Bazarr is currently disabled and has no inbound firewall rule.
 

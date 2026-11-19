@@ -149,7 +149,7 @@ ssh -i tmp/ssh_keys/pbs_id_ed25519 root@192.168.1.101
 | **Home Assistant** | Virtual Machine | Home Assistant Server | 8123 | 110 | 15 | - |
 | **Plex** | Container | Plex Media Server | 32400 | 111 | Onboot | - |
 | **Torrents** | Container | QBitTorrent Client | 8443 | 112 | Onboot | - |
-| **Arr Suite** | Container | Radarr, Sonarr, Prowlarr and FlareSolverr | 11300, 11301, 11350 | 113 | Onboot | - |
+| **Arr Suite** | Container | Radarr, Sonarr, Prowlarr and FlareSolverr | 11300, 11301, 11350, 11351 | 113 | Onboot | - |
 | **Paperless NGX** | Container | Paperless NGX Document Archive | 11401 | 114 | Onboot | - |
 | **N8n** | Container | N8n Automation Service | 11501 | 115 | OnBoot | - |
 | **Firefly III** | Container | Firefly III Personal Finance Manager | 11700 | 117 | Onboot | - |

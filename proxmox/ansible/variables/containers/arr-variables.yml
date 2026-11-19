@@ -30,14 +30,19 @@ arr_media_mount_point: "/mnt/smb/plex"
 arr_services:
   radarr:
     external_port: "{{ container_id }}00"
+    internal_port: 7878
   sonarr:
     external_port: "{{ container_id }}01"
+    internal_port: 8989
   bazarr:
     external_port: "{{ container_id }}03"
+    internal_port: 6767
   prowlarr:
     external_port: "{{ container_id }}50"
+    internal_port: 9696
   flaresolverr:
     external_port: "{{ container_id }}51"
+    internal_port: 8191
 prowlarr_indexers:
   - name: "1337x"
     url: "https://1337x.to"
@@ -45,8 +50,8 @@ prowlarr_indexers:
     #categories: [2000, 2010, 2030, 2040, 2045, 2060, 2070, 5000, 5030, 5040, 5070, 5080]
   - name: "The Pirate Bay"
     url: "https://thepiratebay.org"
-    #categories: [2000, 2010, 2030, 2040, 2045, 2060, 2070, 5000, 5030, 5040, 5070, 5080]
     protocol: "torrent"
+    #categories: [2000, 2010, 2030, 2040, 2045, 2060, 2070, 5000, 5030, 5040, 5070, 5080]
 arr_tags:
   movies: movies
   tv: tv

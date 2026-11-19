@@ -16,12 +16,11 @@
 
 - name: Configure container {{ container_id }} - {{ container_name }} for Arr Suite
   hosts: arr
+  gather_facts: false
   vars:
     ansible_user: root
     movies_mount_point: "{{ arr_media_mount_point }}/Movies"
     tv_mount_point: "{{ arr_media_mount_point }}/TV Shows"
-    download_client_url: "http://{{ proxmox_network_subnet }}.112" # QBittorrent WebUI URL
-    download_client_port: "8443" # QBittorrent WebUI Port
   tasks:
     # Update apt, upgrade system and install dependencies
     - name: Adding Docker's official GPG key
@@ -117,7 +116,7 @@
               container_name: radarr
               restart: unless-stopped
               ports:
-                - "{{ arr_services.radarr.external_port }}:7878"
+                - "{{ arr_services.radarr.external_port }}:{{ arr_services.radarr.internal_port }}"
               environment:
                 PUID: {{ current_user_id.stdout }}
                 PGID: {{ current_group_id.stdout }}
@@ -132,7 +131,7 @@
               container_name: sonarr
               restart: unless-stopped
               ports:
-                - "{{ arr_services.sonarr.external_port }}:8989"
+                - "{{ arr_services.sonarr.external_port }}:{{ arr_services.sonarr.internal_port }}"
               environment:
                 PUID: {{ current_user_id.stdout }}
                 PGID: {{ current_group_id.stdout }}
@@ -140,14 +139,14 @@
               volumes:
                 - {{ container_default_user_home_path }}/config/sonarr:/config
                 - {{ container_default_user_home_path }}/data/sonarr:/data
-                - "{{ arr_media_mount_point }}/TV Series:{{ arr_media_mount_point }}/TV Series"
+                - "{{ arr_media_mount_point }}/TV Shows:{{ tv_mount_point }}"
                 - {{ container_default_user_home_path }}/ssl_certs/root/rootCA.crt:/etc/ssl/certs/self-signed-root-ca.pem:ro
             # bazarr:
             #   image: linuxserver/bazarr
             #   container_name: bazarr
             #   restart: unless-stopped
             #   ports:
-            #     - "{{ arr_services.bazarr.external_port }}:6767"
+            #     - "{{ arr_services.bazarr.external_port }}:{{ arr_services.bazarr.internal_port }}"
             #   environment:
             #     PUID: {{ current_user_id.stdout }}
             #     PGID: {{ current_group_id.stdout }}
@@ -161,7 +160,7 @@
               container_name: prowlarr
               restart: unless-stopped
               ports:
-                - "{{ arr_services.prowlarr.external_port }}:9696"
+                - "{{ arr_services.prowlarr.external_port }}:{{ arr_services.prowlarr.internal_port }}"
               environment:
                 PUID: {{ current_user_id.stdout }}
                 PGID: {{ current_group_id.stdout }}
@@ -175,7 +174,7 @@
               container_name: flaresolverr
               restart: unless-stopped
               ports:
-                - "{{ arr_services.flaresolverr.external_port }}:8191"
+                - "{{ arr_services.flaresolverr.external_port }}:{{ arr_services.flaresolverr.internal_port }}"
               environment:
                 PUID: {{ current_user_id.stdout }}
                 PGID: {{ current_group_id.stdout }}
@@ -216,11 +215,13 @@
         - { name: radarr }
         - { name: sonarr }
         - { name: prowlarr }
+      no_log: true
 
     - name: Building Arr API key map
       ansible.builtin.set_fact:
         arr_api_keys: "{{ arr_api_keys | default({}) | combine({ item.item.name: item.stdout }) }}"
       loop: "{{ arr_api_key_results.results }}"
+      no_log: true
 
     # Setup Prowlarr
     ## Setup Prowlarr Tags
@@ -598,6 +599,160 @@
         body:
           path: "{{ tv_mount_point }}"
       when: tv_mount_point not in (sonarr_rootfolder_response.json | map(attribute='path') | list)
+
+    ## Setup Sonarr Tags
+    - name: Getting existing tags from Sonarr
+      ansible.builtin.uri:
+        url: "http://{{ proxmox_network_subnet }}.{{ container_id }}:{{ arr_services.sonarr.external_port }}/api/v3/tag"
+        method: GET
+        headers:
+          X-Api-Key: "{{ arr_api_keys.sonarr }}"
+        status_code: [200]
+      register: sonarr_tags_response
+
+    - name: Creating the TV tag in Sonarr if it does not exist
+      ansible.builtin.uri:
+        url: "http://{{ proxmox_network_subnet }}.{{ container_id }}:{{ arr_services.sonarr.external_port }}/api/v3/tag"
+        method: POST
+        headers:
+          X-Api-Key: "{{ arr_api_keys.sonarr }}"
+        body_format: json
+        status_code: [201]
+        body:
+          label: "{{ arr_tags.tv }}"
+      register: sonarr_created_tv_tag
+      when: arr_tags.tv not in (sonarr_tags_response.json | map(attribute='label') | list)
+
+    - name: Getting the Sonarr TV tag ID
+      ansible.builtin.set_fact:
+        sonarr_tv_tag_id: "{{ ((sonarr_tags_response.json | selectattr('label', 'equalto', arr_tags.tv) | list | first) if sonarr_created_tv_tag is skipped else sonarr_created_tv_tag.json).id }}"
+
+    - name: Printing the Sonarr TV tag ID
+      ansible.builtin.debug:
+        msg: "Sonarr TV Tag Id: {{ sonarr_tv_tag_id }}"
+
+    ## Sync configured indexers to Sonarr through Prowlarr
+    - name: Getting Prowlarr tags for Sonarr synchronization
+      ansible.builtin.uri:
+        url: "http://{{ proxmox_network_subnet }}.{{ container_id }}:{{ arr_services.prowlarr.external_port }}/api/v1/tag"
+        headers:
+          X-Api-Key: "{{ arr_api_keys.prowlarr }}"
+        status_code: [200]
+      register: sonarr_prowlarr_tags
+
+    - name: Creating the Prowlarr TV tag if missing
+      ansible.builtin.uri:
+        url: "http://{{ proxmox_network_subnet }}.{{ container_id }}:{{ arr_services.prowlarr.external_port }}/api/v1/tag"
+        method: POST
+        headers:
+          X-Api-Key: "{{ arr_api_keys.prowlarr }}"
+        body_format: json
+        body:
+          label: "{{ arr_tags.tv }}"
+        status_code: [201]
+      register: sonarr_prowlarr_created_tag
+      when: arr_tags.tv not in (sonarr_prowlarr_tags.json | map(attribute='label') | list)
+
+    - name: Getting the Prowlarr TV tag ID
+      ansible.builtin.set_fact:
+        sonarr_prowlarr_tv_tag_id: "{{ ((sonarr_prowlarr_tags.json | selectattr('label', 'equalto', arr_tags.tv) | list | first) if sonarr_prowlarr_created_tag is skipped else sonarr_prowlarr_created_tag.json).id | int }}"
+
+    - name: Getting Prowlarr applications
+      ansible.builtin.uri:
+        url: "http://{{ proxmox_network_subnet }}.{{ container_id }}:{{ arr_services.prowlarr.external_port }}/api/v1/applications"
+        headers:
+          X-Api-Key: "{{ arr_api_keys.prowlarr }}"
+        status_code: [200]
+      register: sonarr_prowlarr_applications
+      no_log: true
+
+    - name: Finding the Prowlarr Sonarr application
+      ansible.builtin.set_fact:
+        sonarr_prowlarr_apps: "{{ sonarr_prowlarr_applications.json | selectattr('name', 'equalto', 'Sonarr') | list }}"
+      no_log: true
+
+    - name: Validating the Prowlarr Sonarr application
+      ansible.builtin.assert:
+        that:
+          - sonarr_prowlarr_apps | length <= 1
+          - sonarr_prowlarr_apps | length == 0 or sonarr_prowlarr_apps[0].implementation == 'Sonarr'
+        fail_msg: "Prowlarr must have at most one application named Sonarr, using the Sonarr implementation."
+      no_log: true
+
+    - name: Creating the Sonarr application in Prowlarr
+      ansible.builtin.uri:
+        url: "http://{{ proxmox_network_subnet }}.{{ container_id }}:{{ arr_services.prowlarr.external_port }}/api/v1/applications"
+        method: POST
+        headers:
+          X-Api-Key: "{{ arr_api_keys.prowlarr }}"
+        body_format: json
+        status_code: [201]
+        body:
+          name: Sonarr
+          implementation: Sonarr
+          configContract: SonarrSettings
+          syncLevel: fullSync
+          tags:
+            - "{{ sonarr_prowlarr_tv_tag_id | int }}"
+          fields:
+            - name: prowlarrUrl
+              value: "http://{{ proxmox_network_subnet }}.{{ container_id }}:{{ arr_services.prowlarr.external_port }}"
+            - name: baseUrl
+              value: "http://{{ proxmox_network_subnet }}.{{ container_id }}:{{ arr_services.sonarr.external_port }}"
+            - name: apiKey
+              value: "{{ arr_api_keys.sonarr }}"
+      when: sonarr_prowlarr_apps | length == 0
+      no_log: true
+
+    - name: Validating existing Prowlarr Sonarr application fields
+      ansible.builtin.assert:
+        that:
+          - "['prowlarrUrl', 'baseUrl', 'apiKey'] | difference(sonarr_prowlarr_apps[0].fields | map(attribute='name') | list) | length == 0"
+        fail_msg: "The existing Prowlarr Sonarr application is missing required connection fields."
+      when: sonarr_prowlarr_apps | length > 0
+
+    - name: Preparing the existing Prowlarr Sonarr application
+      ansible.builtin.set_fact:
+        sonarr_prowlarr_app: >-
+          {{ sonarr_prowlarr_apps[0] | combine({
+            'syncLevel': 'fullSync',
+            'tags': (sonarr_prowlarr_apps[0].tags + [sonarr_prowlarr_tv_tag_id | int]) | unique | list
+          }) }}
+        sonarr_prowlarr_app_fields: []
+      when: sonarr_prowlarr_apps | length > 0
+      no_log: true
+
+    - name: Preparing Prowlarr Sonarr connection fields
+      ansible.builtin.set_fact:
+        sonarr_prowlarr_app_fields: "{{ sonarr_prowlarr_app_fields + [item | combine({'value': sonarr_prowlarr_field_values[item.name]}) if item.name in sonarr_prowlarr_field_values else item] }}"
+      vars:
+        sonarr_prowlarr_field_values:
+          prowlarrUrl: "http://{{ proxmox_network_subnet }}.{{ container_id }}:{{ arr_services.prowlarr.external_port }}"
+          baseUrl: "http://{{ proxmox_network_subnet }}.{{ container_id }}:{{ arr_services.sonarr.external_port }}"
+          apiKey: "{{ arr_api_keys.sonarr }}"
+      loop: "{{ (sonarr_prowlarr_app | default({})).fields | default([]) }}"
+      when: sonarr_prowlarr_apps | length > 0
+      no_log: true
+
+    - name: Finalizing the Prowlarr Sonarr application
+      ansible.builtin.set_fact:
+        sonarr_prowlarr_desired_app: "{{ sonarr_prowlarr_app | combine({'fields': sonarr_prowlarr_app_fields}) }}"
+      when: sonarr_prowlarr_apps | length > 0
+      no_log: true
+
+    - name: Updating the Prowlarr Sonarr application
+      ansible.builtin.uri:
+        url: "http://{{ proxmox_network_subnet }}.{{ container_id }}:{{ arr_services.prowlarr.external_port }}/api/v1/applications/{{ sonarr_prowlarr_app.id }}"
+        method: PUT
+        headers:
+          X-Api-Key: "{{ arr_api_keys.prowlarr }}"
+        body_format: json
+        status_code: [200]
+        body: "{{ sonarr_prowlarr_desired_app }}"
+      when:
+        - sonarr_prowlarr_apps | length > 0
+        - sonarr_prowlarr_desired_app != sonarr_prowlarr_apps[0]
+      no_log: true
 
     ## Setup Sonarr Download Clients
     - name: Getting configured Sonarr Download Clients
