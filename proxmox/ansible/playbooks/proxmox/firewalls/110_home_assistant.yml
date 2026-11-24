@@ -1,27 +1,36 @@
-- name: Running container firewall template for 110
+- name: Loading Home Assistant firewall configuration
+  ansible.builtin.include_tasks: variables/load.yml
+  when: deploy_home_assistant_firewall
+  vars:
+    firewall_variables_file: vms/hass-variables.yml
+    firewall_is_vm: true
+
+- name: Running firewall template for Home Assistant
   ansible.builtin.include_tasks: template.yml
   when: deploy_home_assistant_firewall
   vars:
-    container_id: "110"
+    container_id: "{{ firewall_resource_id }}"
+    container_name: "{{ firewall_config.vm_type }}"
+    firewall_guest_type: qemu
     firewall_ipset_name: ipset_services_home_assistant
     firewall_rules:
       # Home Assistant web interface from control devices
       - source: "+ipset_control_devices"
         proto: tcp
-        dports: "8123"
+        dports: "{{ firewall_config.hass_web_port }}"
         action: ACCEPT
         log: info
 
       # Home Assistant web interface from monitor devices
       - source: "+ipset_services_monitor"
         proto: tcp
-        dports: "8123"
+        dports: "{{ firewall_config.hass_web_port }}"
         action: ACCEPT
         log: info
 
       # Matter DNS and Universal Discovery
       - proto: udp
-        dports: "5353,1900"
+        dports: "{{ [firewall_config.hass_mdns_port, firewall_config.hass_ssdp_port] | join(',') }}"
         action: ACCEPT
         log: info
         comment: "Matter DNS and Universal Discovery"
@@ -34,7 +43,7 @@
 
       # Matter UDP for device communication
       - proto: udp
-        dports: "5540"
+        dports: "{{ firewall_config.hass_matter_port }}"
         action: ACCEPT
         log: info
         comment: "Matter - UDP for device communication"

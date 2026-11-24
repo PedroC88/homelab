@@ -1,17 +1,24 @@
-- name: Running container firewall template for 108
+- name: Loading OpenRGB firewall configuration
+  ansible.builtin.include_tasks: variables/load.yml
+  when: deploy_openrgb_firewall
+  vars:
+    firewall_variables_file: containers/openrgb-variables.yml
+
+- name: Running container firewall template for OpenRGB
   ansible.builtin.include_tasks: template.yml
   when: deploy_openrgb_firewall
   vars:
-    container_id: "108"
+    container_id: "{{ firewall_resource_id }}"
+    container_name: "{{ firewall_config.container_name }}"
     firewall_ipset_name: ipset_services_openrgb
     firewall_rules:
       - source: "+ipset_control_devices"
         proto: tcp
-        dports: "6742"
+        dports: "{{ firewall_config.rgb_server_port }}"
         action: ACCEPT
         log: info
       - source: "+ipset_services_monitor"
         proto: tcp
-        dports: "5742"
+        dports: "{{ firewall_config.rgb_monitor_port }}"
         action: ACCEPT
         log: info

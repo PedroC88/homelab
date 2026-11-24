@@ -2,7 +2,6 @@
   hosts: "{{ container_name }}"
   vars:
     ansible_user: root
-    firefly_port: "{{ container_id }}00"
     firefly_url: https://{{ proxmox_network_subnet }}.{{ container_id }}:{{ firefly_port }}
   tasks:
     # Update apt, upgrade system and install dependencies
@@ -201,7 +200,7 @@
         - { regex: '^DB_PASSWORD=', line: 'DB_PASSWORD={{ db_password.stdout }}' }
         - { regex: '^APP_KEY=', line: 'APP_KEY={{ app_key.stdout }}' }
         - { regex: '^TZ=', line: 'TZ={{ container_time_zone.stdout }}' }
-        - { regex: '^APP_URL=', line: 'APP_URL={{ firefly_url | replace(':' ~ firefly_port, '') }}' }
+        - { regex: '^APP_URL=', line: "APP_URL={{ firefly_url | replace(':' ~ firefly_port, '') }}" }
         - { regex: '^TRUSTED_PROXIES=', line: 'TRUSTED_PROXIES=**' }
 
     - name: Updating .db.env with new database password
@@ -807,7 +806,7 @@
   vars:
     ansible_user: root
     service_name: "{{ container_name }}"
-    service_port: "{{ container_id }}00"
+    service_port: "{{ firefly_port }}"
     service_container_id: "{{ public_domain_tunnel_container_id }}"
     domain_name: "{{ public_domain_name_chartin }}"
     origin_protocol: "https"

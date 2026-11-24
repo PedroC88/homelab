@@ -1,0 +1,9 @@
+- name: Loading firewall service configuration
+  ansible.builtin.include_vars:
+    file: "{{ playbook_dir }}/../../variables/{{ firewall_variables_file }}"
+    name: firewall_config
+  no_log: true
+
+- name: Setting the firewall resource ID
+  ansible.builtin.set_fact:
+    firewall_resource_id: "{{ firewall_config.vm_id if firewall_is_vm | default(false) else firewall_config.container_id }}"

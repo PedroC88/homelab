@@ -5,6 +5,8 @@
 container_type: "lxc"
 container_id: 112
 container_name: "torrents"
+torrents_webui_port: 8443
+torrents_peer_port: 23902
 container_hostname: "torrents.local"
 container_description: "Torrents container"
 container_memory: 1024

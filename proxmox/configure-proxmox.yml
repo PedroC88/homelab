@@ -19,6 +19,7 @@ deployHassVM: no
 configureMountPoints: no
 deployPlexContainer: no
 deployTorrentsContainer: no
+deployArrSuiteContainer: no
 deployFireFlyContainer: no
 deployAiContainer: no
 deployFireflyIntegratorContainer: no

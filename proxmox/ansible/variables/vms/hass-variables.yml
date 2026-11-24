@@ -28,3 +28,7 @@ vm_disks_passthrough_search_string: ""
 vm_os_type: "l26"
 vm_bios_type: "ovmf"
 vm_qemu_agent_enabled: false
+hass_web_port: 8123
+hass_mdns_port: 5353
+hass_ssdp_port: 1900
+hass_matter_port: 5540

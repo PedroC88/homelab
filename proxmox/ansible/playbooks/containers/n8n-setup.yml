@@ -40,17 +40,6 @@
         state: started
         enabled: true
 
-    # # Download and configure N8n
-    # - name: Creating the Docker Compose Environment File
-    #   ansible.builtin.copy:
-    #     dest: "{{ container_default_user_home_path }}/docker-compose.env"
-    #     content: |
-    #       # N8n Environment Variables
-    #       GENERIC_TIMEZONE={{ pve1_timezone }}
-    #       TZ={{ pve1_timezone }}
-    #       N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS=true
-    #       N8N_RUNNERS_ENABLED=true
-
     - name: Creating the Docker Compose File
       ansible.builtin.copy:
         dest: "{{ container_default_user_home_path }}/docker-compose.yml"
@@ -61,7 +50,7 @@
               image: docker.n8n.io/n8nio/n8n
               restart: unless-stopped
               ports:
-                - "{{ container_id }}01:5678"
+                - "{{ n8n_port }}:5678"
               #env_file:
               #  - "{{ container_default_user_home_path }}/docker-compose.env"
               environment:

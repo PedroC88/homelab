@@ -1,0 +1,11 @@
+- name: Loading firewall port source
+  ansible.builtin.include_vars:
+    file: "{{ playbook_dir }}/../../variables/containers/{{ firewall_port_file }}"
+    name: firewall_port_config
+  no_log: true
+
+- name: Resolving firewall port
+  ansible.builtin.set_fact:
+    "{{ firewall_port_fact }}": "{{ firewall_port_config[firewall_port_key] }}"
+  vars:
+    container_id: "{{ firewall_port_config.container_id }}"

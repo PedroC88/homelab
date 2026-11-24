@@ -1,6 +1,13 @@
-- name: Running container firewall template for 104
+- name: Loading Cloudflare firewall configuration
+  ansible.builtin.include_tasks: variables/load.yml
+  when: deploy_domain_firewall
+  vars:
+    firewall_variables_file: containers/cloudflare-variables.yml
+
+- name: Running container firewall template for Cloudflare
   ansible.builtin.include_tasks: template.yml
   when: deploy_domain_firewall
   vars:
-    container_id: "104"
+    container_id: "{{ firewall_resource_id }}"
+    container_name: "{{ firewall_config.container_name }}"
     firewall_ipset_name: ipset_services_domain

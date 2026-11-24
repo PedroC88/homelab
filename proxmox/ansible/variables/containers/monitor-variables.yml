@@ -41,6 +41,7 @@ grafana_loki_datasource: "Loki"
 
 # PVE Exporter Configuration
 pve_exporter_port: 9221
+node_exporter_port: 9100
 
 # Grafana Dashboard Configuration
 grafana_dashboards:

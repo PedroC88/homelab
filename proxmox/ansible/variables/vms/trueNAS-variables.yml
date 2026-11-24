@@ -35,3 +35,5 @@ vm_qemu_agent_enabled: false
 vm_setup_cloud_init: false
 vm_root_user: "truenas_admin"
 vm_default_user: "truenas_admin"
+truenas_web_port: 443
+truenas_smb_port: 445

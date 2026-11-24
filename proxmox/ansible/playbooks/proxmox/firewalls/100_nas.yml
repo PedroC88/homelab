@@ -1,27 +1,49 @@
-- name: Running container firewall template for 100
+- name: Loading NAS firewall configuration
+  ansible.builtin.include_tasks: variables/load.yml
+  when: deploy_nas_firewall
+  vars:
+    firewall_variables_file: vms/trueNAS-variables.yml
+    firewall_is_vm: true
+
+- name: Loading NAS Nextcloud storage ports
+  ansible.builtin.include_tasks: variables/port.yml
+  when: deploy_nas_firewall
+  loop:
+    - { file: charter_nextcloud-variables.yml, key: nextcloud_s3_console_port, fact: nas_nextcloud_console_port }
+    - { file: charter_nextcloud-variables.yml, key: nextcloud_s3_api_port, fact: nas_nextcloud_api_port }
+  loop_control:
+    loop_var: nas_storage_port
+  vars:
+    firewall_port_file: "{{ nas_storage_port.file }}"
+    firewall_port_key: "{{ nas_storage_port.key }}"
+    firewall_port_fact: "{{ nas_storage_port.fact }}"
+
+- name: Running firewall template for NAS
   ansible.builtin.include_tasks: template.yml
   when: deploy_nas_firewall
   vars:
-    container_id: "100"
+    container_id: "{{ firewall_resource_id }}"
+    container_name: "{{ firewall_config.vm_type }}"
+    firewall_guest_type: qemu
     firewall_ipset_name: ipset_services_nas
     firewall_rules:
       - source: "+ipset_control_devices"
         proto: tcp
-        dports: "443,15101"
+        dports: "{{ [firewall_config.truenas_web_port, nas_nextcloud_console_port] | join(',') }}"
         action: ACCEPT
         log: info
       - source: "+ipset_charter_nextcloud"
         proto: tcp
-        dports: "15102"
+        dports: "{{ nas_nextcloud_api_port }}"
         action: ACCEPT
         log: info
       - source: "+ipset_services_monitor"
         proto: tcp
-        dports: "443,15101,15102"
+        dports: "{{ [firewall_config.truenas_web_port, nas_nextcloud_console_port, nas_nextcloud_api_port] | join(',') }}"
         action: ACCEPT
         log: info
       - source: "home_network"
         proto: tcp
-        dports: "445" # SMB
+        dports: "{{ firewall_config.truenas_smb_port }}" # SMB
         action: ACCEPT
         log: info

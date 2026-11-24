@@ -1,0 +1,86 @@
+## Setup Radarr
+- name: Checking if Radarr Movie Library is already configured
+  ansible.builtin.uri:
+    url: "http://{{ proxmox_network_subnet }}.{{ container_id}}:{{ arr_services.radarr.external_port }}/api/v3/rootfolder"
+    method: GET
+    headers:
+      X-Api-Key: "{{ arr_api_keys.radarr }}"
+    status_code: [200]
+  register: radarr_rootfolder_response
+
+- name: Unsetting the Radarr Movie Library if it is already configured
+  ansible.builtin.uri:
+    url: "http://{{ proxmox_network_subnet }}.{{ container_id}}:{{ arr_services.radarr.external_port }}/api/v3/rootfolder/{{ item.id }}"
+    method: DELETE
+    headers:
+      X-Api-Key: "{{ arr_api_keys.radarr }}"
+    status_code: [200, 204]
+  loop: "{{ radarr_rootfolder_response.json }}"
+  when: radarr_rootfolder_response.json | length > 0
+
+- name: Configuring Radarr Movie Library
+  ansible.builtin.uri:
+    url: "http://{{ proxmox_network_subnet }}.{{ container_id}}:{{ arr_services.radarr.external_port }}/api/v3/rootfolder"
+    method: POST
+    headers:
+      X-Api-Key: "{{ arr_api_keys.radarr }}"
+    body_format: json
+    status_code: [201]
+    body:
+      path: "{{ media_mount_point }}"
+
+- name: Getting configured Radarr Download Clients
+  ansible.builtin.uri:
+    url: "http://{{ proxmox_network_subnet }}.{{ container_id}}:{{ arr_services.radarr.external_port }}/api/v3/downloadclient"
+    method: GET
+    headers:
+      X-Api-Key: "{{ arr_api_keys.radarr }}"
+    status_code: [200]
+  register: radarr_downloadclient_response
+
+- name: Getting the ids of the download clients on the variables file
+  ansible.builtin.set_fact:
+    radarr_download_client_ids: "{{ (radarr_downloadclient_response.json | default([])) | selectattr('name', 'in', (arr_download_clients | map(attribute='name') | list)) | map(attribute='id') | map('int') | list }}"
+
+- name: Printing the ids of the download clients on the variables file
+  ansible.builtin.debug:
+    msg: "Radarr Download Client Ids: {{ radarr_download_client_ids }}"
+
+- name: Unsetting the Radarr Download Client if it is already configured
+  ansible.builtin.uri:
+    url: "http://{{ proxmox_network_subnet }}.{{ container_id}}:{{ arr_services.radarr.external_port }}/api/v3/downloadclient/{{ item }}"
+    method: DELETE
+    headers:
+      X-Api-Key: "{{ arr_api_keys.radarr }}"
+    status_code: [200, 204]
+  loop: "{{ radarr_download_client_ids }}"
+  when: radarr_download_client_ids | length > 0
+
+- name: Configuring Radarr Download Client
+  ansible.builtin.uri:
+    url: "http://{{ proxmox_network_subnet }}.{{ container_id}}:{{ arr_services.radarr.external_port }}/api/v3/downloadclient"
+    method: POST
+    headers:
+      X-Api-Key: "{{ arr_api_keys.radarr }}"
+    body_format: json
+    status_code: [201]
+    body:
+      enable: true
+      name: "qBittorrent"
+      implementation: "qBittorrent"
+      configContract: "qBittorrentSettings"
+      priority: 1
+      fields:
+        - name: host
+          value: "{{ item.host }}"
+        - name: port
+          value: "{{ item.port }}"
+        - name: useSsl
+          value: true
+        - name: category
+          value: "{{ arr_tags.movies }}"
+        - name: username
+          value: "{{ item.username }}"
+        - name: password
+          value: "{{ item.password }}"
+  loop: "{{ arr_download_clients }}"
