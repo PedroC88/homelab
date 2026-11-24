@@ -1,24 +1,79 @@
-- name: Running container firewall template for 102
+- name: Loading monitor firewall configuration
+  ansible.builtin.include_tasks: variables/load.yml
+  when: deploy_services_metrics_firewall
+  vars:
+    firewall_variables_file: containers/monitor-variables.yml
+
+- name: Running container firewall template for monitor
   ansible.builtin.include_tasks: template.yml
   when: deploy_services_metrics_firewall
   vars:
-    container_id: "102"
+    container_id: "{{ firewall_resource_id }}"
+    container_name: "{{ firewall_config.container_name }}"
     firewall_ipset_name: ipset_services_metrics
     firewall_rules:
       - source: "+ipset_control_devices"
         proto: tcp
-        dports: "3000,9090"
+        dports: "{{ [firewall_config.grafana_port, firewall_config.prometheus_port] | join(',') }}"
         action: ACCEPT
         log: info
 
-- name: Allowing metrics ports on Datacenter firewall
-  ansible.builtin.shell: |
-    set -euo pipefail
+- name: Reading datacenter firewall rules for metrics
+  ansible.builtin.command: pvesh get /cluster/firewall/rules --output-format json
+  register: metrics_datacenter_rules
+  changed_when: false
+  when: deploy_services_metrics_firewall
 
-    if ! pvesh get /cluster/firewall/rules | grep -Fq "+{{ firewall_ipset_name }}"; then
-      pvesh create /cluster/firewall/rules --type in --action ACCEPT --source +{{ firewall_ipset_name }} --proto tcp --dport 9100,9221 --log info --enable 1
-    fi
-  changed_when: true
+- name: Checking the datacenter metrics rule
+  ansible.builtin.assert:
+    that:
+      - metrics_matching_rules | length <= 1
+      - metrics_matching_rules | length == 0 or (metrics_matching_rules[0].action == 'ACCEPT' and metrics_matching_rules[0].type == 'in' and metrics_matching_rules[0].proto == 'tcp')
+    fail_msg: "The datacenter metrics source must have at most one TCP inbound ACCEPT rule."
   when: deploy_services_metrics_firewall
   vars:
-    firewall_ipset_name: ipset_services_metrics
+    metrics_matching_rules: "{{ metrics_datacenter_rules.stdout | from_json | selectattr('source', 'defined') | selectattr('source', 'equalto', '+ipset_services_metrics') | list }}"
+
+- name: Creating the datacenter metrics rule
+  ansible.builtin.command:
+    argv:
+      - pvesh
+      - create
+      - /cluster/firewall/rules
+      - --type
+      - in
+      - --action
+      - ACCEPT
+      - --source
+      - "+ipset_services_metrics"
+      - --proto
+      - tcp
+      - --dport
+      - "{{ [firewall_config.node_exporter_port, firewall_config.pve_exporter_port] | join(',') }}"
+      - --log
+      - info
+      - --enable
+      - "1"
+  changed_when: true
+  when:
+    - deploy_services_metrics_firewall
+    - metrics_matching_rules | length == 0
+  vars:
+    metrics_matching_rules: "{{ metrics_datacenter_rules.stdout | from_json | selectattr('source', 'defined') | selectattr('source', 'equalto', '+ipset_services_metrics') | list }}"
+
+- name: Updating datacenter metrics ports
+  ansible.builtin.command:
+    argv:
+      - pvesh
+      - set
+      - "/cluster/firewall/rules/{{ metrics_matching_rules[0].pos }}"
+      - --dport
+      - "{{ metrics_desired_ports }}"
+  changed_when: true
+  when:
+    - deploy_services_metrics_firewall
+    - metrics_matching_rules | length == 1
+    - metrics_matching_rules[0].dport | default('') != metrics_desired_ports
+  vars:
+    metrics_matching_rules: "{{ metrics_datacenter_rules.stdout | from_json | selectattr('source', 'defined') | selectattr('source', 'equalto', '+ipset_services_metrics') | list }}"
+    metrics_desired_ports: "{{ [firewall_config.node_exporter_port, firewall_config.pve_exporter_port] | join(',') }}"

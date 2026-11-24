@@ -1,22 +1,29 @@
-- name: Running container firewall template for 115
+- name: Loading n8n firewall configuration
+  ansible.builtin.include_tasks: variables/load.yml
+  when: deploy_n8n_firewall
+  vars:
+    firewall_variables_file: containers/n8n-variables.yml
+
+- name: Running container firewall template for n8n
   ansible.builtin.include_tasks: template.yml
   when: deploy_n8n_firewall
   vars:
-    container_id: "115"
+    container_id: "{{ firewall_resource_id }}"
+    container_name: "{{ firewall_config.container_name }}"
     firewall_ipset_name: ipset_services_n8n
     firewall_rules:
       - source: "+ipset_control_devices"
         proto: tcp
-        dports: "11501"
+        dports: "{{ firewall_config.n8n_port }}"
         action: ACCEPT
         log: info
       - source: "+ipset_services_proxy"
         proto: tcp
-        dports: "11501"
+        dports: "{{ firewall_config.n8n_port }}"
         action: ACCEPT
         log: info
       - source: "+ipset_services_monitor"
         proto: tcp
-        dports: "11501"
+        dports: "{{ firewall_config.n8n_port }}"
         action: ACCEPT
         log: info

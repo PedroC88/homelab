@@ -1,12 +1,19 @@
-- name: Running container firewall template for 119
+- name: Loading Firefly Integrator firewall configuration
+  ansible.builtin.include_tasks: variables/load.yml
+  when: deploy_firefly_integrator_firewall
+  vars:
+    firewall_variables_file: containers/firefly_integrator-variables.yml
+
+- name: Running container firewall template for Firefly Integrator
   ansible.builtin.include_tasks: template.yml
   when: deploy_firefly_integrator_firewall
   vars:
-    container_id: "119"
+    container_id: "{{ firewall_resource_id }}"
+    container_name: "{{ firewall_config.container_name }}"
     firewall_ipset_name: ipset_services_firefly_integrator
     firewall_rules:
       - source: "+ipset_control_devices"
         proto: tcp
-        dports: "{{ container_id }}00"
+        dports: "{{ firewall_config.firefly_integrator_portal_port }}"
         action: ACCEPT
         log: info

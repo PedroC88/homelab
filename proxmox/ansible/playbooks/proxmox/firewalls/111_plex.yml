@@ -1,12 +1,19 @@
-- name: Running container firewall template for 111
+- name: Loading Plex firewall configuration
+  ansible.builtin.include_tasks: variables/load.yml
+  when: deploy_media_servers_firewall
+  vars:
+    firewall_variables_file: containers/plex-variables.yml
+
+- name: Running container firewall template for Plex
   ansible.builtin.include_tasks: template.yml
   when: deploy_media_servers_firewall
   vars:
-    container_id: "111"
+    container_id: "{{ firewall_resource_id }}"
+    container_name: "{{ firewall_config.container_name }}"
     firewall_ipset_name: ipset_services_media_servers
     firewall_rules:
       - source: "home_network"
         proto: tcp
-        dports: "32400"
+        dports: "{{ firewall_config.plex_port }}"
         action: ACCEPT
         log: info

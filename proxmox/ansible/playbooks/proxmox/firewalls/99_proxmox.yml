@@ -11,6 +11,8 @@
     else
       pvesh create /cluster/firewall/aliases --name local_network --cidr "{{ proxmox_server_ip }}/32"
     fi
+  args:
+    executable: /bin/bash
   changed_when: true
 
 - name: Configuring home_network alias
@@ -22,6 +24,8 @@
     else
       pvesh create /cluster/firewall/aliases --name home_network --cidr "{{ proxmox_network_subnet }}.0/{{ proxmox_network_netmask }}"
     fi
+  args:
+    executable: /bin/bash
   changed_when: true
 
 - name: Configuring ipset_control_devices
@@ -35,6 +39,8 @@
     if ! pvesh get /cluster/firewall/ipset/ipset_control_devices | grep -Fq "{{ proxmox_network_subnet }}.0/{{ proxmox_network_netmask }}"; then
       pvesh create /cluster/firewall/ipset/ipset_control_devices --cidr "{{ proxmox_network_subnet }}.0/{{ proxmox_network_netmask }}"
     fi
+  args:
+    executable: /bin/bash
   changed_when: true
 
 - name: Dropping all existing firewall rules on the Datacenter level
@@ -51,6 +57,8 @@
       pvesh delete /cluster/firewall/rules/0
       rules_count=$((rules_count - 1))
     done
+  args:
+    executable: /bin/bash
   changed_when: true
 
 - name: Configuring firewall rules
@@ -60,6 +68,8 @@
     if ! pvesh get /cluster/firewall/rules | grep -Fq "+{{ firewall_ipset_control_devices }}"; then
       pvesh create /cluster/firewall/rules --type in --action ACCEPT --source +{{ firewall_ipset_control_devices }} --proto tcp --dport 22,8006 --log info --enable 1
     fi
+  args:
+    executable: /bin/bash
   changed_when: true
 
 - name: Enabling datacenter firewall options

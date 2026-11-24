@@ -1,13 +1,25 @@
-- name: Running container firewall template for 113
-  ansible.builtin.include_tasks: template.yml
+- name: Deploying the Arr firewall
   when: deploy_arr_firewall
-  vars:
-    container_id: "113"
-    firewall_ipset_name: ipset_services_arr
-    firewall_rules:
-      - source: "+ipset_control_devices"
-        proto: tcp
-        dports: "11300,11301,11350"
-        action: ACCEPT
-        log: info
-        comment: "arr_web_interfaces"
+  block:
+    - name: Loading Arr configuration for the firewall
+      ansible.builtin.include_vars:
+        file: "{{ playbook_dir }}/../../variables/containers/arr-variables.yml"
+        name: arr_config
+
+    - name: Setting the Arr container ID for port resolution
+      ansible.builtin.set_fact:
+        arr_container_id: "{{ arr_config.container_id }}"
+
+    - name: Running the Arr container firewall template
+      ansible.builtin.include_tasks: template.yml
+      vars:
+        container_id: "{{ arr_container_id }}"
+        container_name: "{{ arr_config.container_name }}"
+        firewall_ipset_name: ipset_services_arr
+        firewall_rules:
+          - source: "+ipset_control_devices"
+            proto: tcp
+            dports: "{{ [arr_config.arr_services.radarr.external_port, arr_config.arr_services.sonarr.external_port, arr_config.arr_services.prowlarr.external_port] | join(',') }}"
+            action: ACCEPT
+            log: info
+            comment: "arr_web_interfaces"

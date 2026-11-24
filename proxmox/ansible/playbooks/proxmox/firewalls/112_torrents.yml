@@ -1,22 +1,29 @@
-- name: Running container firewall template for 112
+- name: Loading torrents firewall configuration
+  ansible.builtin.include_tasks: variables/load.yml
+  when: deploy_torrents_firewall
+  vars:
+    firewall_variables_file: containers/torrents-variables.yml
+
+- name: Running container firewall template for torrents
   ansible.builtin.include_tasks: template.yml
   when: deploy_torrents_firewall
   vars:
-    container_id: "112"
+    container_id: "{{ firewall_resource_id }}"
+    container_name: "{{ firewall_config.container_name }}"
     firewall_ipset_name: ipset_services_torrents
     firewall_rules:
       - source: "+ipset_control_devices"
         proto: tcp
-        dports: "8443"
+        dports: "{{ firewall_config.torrents_webui_port }}"
         action: ACCEPT
         log: info
       - source: "0.0.0.0/0"
         proto: tcp
-        dports: "23902"
+        dports: "{{ firewall_config.torrents_peer_port }}"
         action: ACCEPT
         log: info
       - source: "0.0.0.0/0"
         proto: udp
-        dports: "23902"
+        dports: "{{ firewall_config.torrents_peer_port }}"
         action: ACCEPT
         log: info

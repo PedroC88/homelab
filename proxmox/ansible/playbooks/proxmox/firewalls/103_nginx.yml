@@ -1,17 +1,39 @@
-- name: Running container firewall template for 103
+- name: Loading proxy firewall configuration
+  ansible.builtin.include_tasks: variables/load.yml
+  when: deploy_proxies_firewall
+  vars:
+    firewall_variables_file: containers/nginx-variables.yml
+
+- name: Loading proxied service ports
+  ansible.builtin.include_tasks: variables/port.yml
+  when: deploy_proxies_firewall
+  loop:
+    - { file: paperless_ngx-variables.yml, key: paperless_port, fact: proxy_paperless_port }
+    - { file: firefly-variables.yml, key: firefly_port, fact: proxy_firefly_port }
+    - { file: chartin_sites-variables.yml, key: corredores_charter_port, fact: proxy_websites_port }
+    - { file: charter_nextcloud-variables.yml, key: nextcloud_APACHE_PORT, fact: proxy_nextcloud_port }
+  loop_control:
+    loop_var: proxy_service
+  vars:
+    firewall_port_file: "{{ proxy_service.file }}"
+    firewall_port_key: "{{ proxy_service.key }}"
+    firewall_port_fact: "{{ proxy_service.fact }}"
+
+- name: Running container firewall template for proxy
   ansible.builtin.include_tasks: template.yml
   when: deploy_proxies_firewall
   vars:
-    container_id: "103"
+    container_id: "{{ firewall_resource_id }}"
+    container_name: "{{ firewall_config.container_name }}"
     firewall_ipset_name: ipset_services_proxy
     firewall_rules:
       - source: "+ipset_services_domain"
         proto: tcp
-        dports: "11401,11700,15001,15100"
+        dports: "{{ [proxy_paperless_port, proxy_firefly_port, proxy_websites_port, proxy_nextcloud_port] | join(',') }}"
         action: ACCEPT
         log: info
       - source: "+ipset_services_monitor"
         proto: tcp
-        dports: "11401,11700,15001,15100"
+        dports: "{{ [proxy_paperless_port, proxy_firefly_port, proxy_websites_port, proxy_nextcloud_port] | join(',') }}"
         action: ACCEPT
         log: info

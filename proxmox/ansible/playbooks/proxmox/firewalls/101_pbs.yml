@@ -1,17 +1,24 @@
-- name: Running container firewall template for 101
+- name: Loading PBS firewall configuration
+  ansible.builtin.include_tasks: variables/load.yml
+  when: deploy_proxmox_backup_server_firewall
+  vars:
+    firewall_variables_file: containers/pbs-variables.yml
+
+- name: Running container firewall template for PBS
   ansible.builtin.include_tasks: template.yml
   when: deploy_proxmox_backup_server_firewall
   vars:
-    container_id: "101"
+    container_id: "{{ firewall_resource_id }}"
+    container_name: "{{ firewall_config.container_name }}"
     firewall_ipset_name: ipset_proxmox_backup_server
     firewall_rules:
       - source: "+ipset_control_devices"
         proto: tcp
-        dports: "8007"
+        dports: "{{ firewall_config.pbs_port }}"
         action: ACCEPT
         log: info
       - source: "+ipset_services_monitor"
         proto: tcp
-        dports: "8007"
+        dports: "{{ firewall_config.pbs_port }}"
         action: ACCEPT
         log: info

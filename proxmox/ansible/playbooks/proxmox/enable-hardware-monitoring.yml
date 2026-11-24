@@ -9,6 +9,11 @@
       confirm: yes
 
   tasks:
+    - name: Loading monitoring port configuration
+      ansible.builtin.include_vars:
+        file: "{{ playbook_dir }}/../../variables/containers/monitor-variables.yml"
+        name: monitoring_config
+
     - name: Ensure APT cache is updated
       ansible.builtin.apt:
         update_cache: yes
@@ -133,7 +138,7 @@
           Type=simple
           User=pve_exporter
           Group=pve_exporter
-          ExecStart=/opt/pve_exporter/venv/bin/pve_exporter --config.file=/etc/prometheus/pve.yml --web.listen-address=0.0.0.0:9221
+          ExecStart=/opt/pve_exporter/venv/bin/pve_exporter --config.file=/etc/prometheus/pve.yml --web.listen-address=0.0.0.0:{{ monitoring_config.pve_exporter_port }}
           Restart=always
           RestartSec=10
 
@@ -160,7 +165,7 @@
           Type=simple
           User=pve_exporter
           Group=pve_exporter
-          ExecStart=/usr/local/bin/node_exporter
+          ExecStart=/usr/local/bin/node_exporter --web.listen-address=0.0.0.0:{{ monitoring_config.node_exporter_port }}
           Restart=always
           RestartSec=10
 
@@ -193,21 +198,21 @@
 
     - name: Wait for PVE Exporter to be ready
       ansible.builtin.wait_for:
-        port: 9221
+        port: "{{ monitoring_config.pve_exporter_port }}"
         delay: 5
         timeout: 30
         msg: "PVE Exporter not ready after 30 seconds"
 
     - name: Wait for Node Exporter to be ready
       ansible.builtin.wait_for:
-        port: 9100
+        port: "{{ monitoring_config.node_exporter_port }}"
         delay: 5
         timeout: 30
         msg: "Node Exporter not ready after 30 seconds"
 
     - name: Verify PVE Exporter is responding
       ansible.builtin.uri:
-        url: "http://localhost:9221/pve?target=localhost&cluster=1&node=1"
+        url: "http://localhost:{{ monitoring_config.pve_exporter_port }}/pve?target=localhost&cluster=1&node=1"
         method: GET
         status_code: 200
       register: pve_exporter_check
@@ -216,7 +221,7 @@
 
     - name: Verify Node Exporter is responding
       ansible.builtin.uri:
-        url: "http://localhost:9100/metrics"
+        url: "http://localhost:{{ monitoring_config.node_exporter_port }}/metrics"
         method: GET
         status_code: 200
       register: node_exporter_check
@@ -230,26 +235,26 @@
 
           Configuration details:
           - Monitoring user 'prometheus@pve' created with PVEAuditor role
-          - PVE Exporter service running on port 9221
-          - Node Exporter service running on port 9100
+          - PVE Exporter service running on port {{ monitoring_config.pve_exporter_port }}
+          - Node Exporter service running on port {{ monitoring_config.node_exporter_port }}
           - Configuration file: /etc/prometheus/pve.yml
           - PVE Exporter status: {{ 'Healthy - responding to requests' if pve_exporter_check.status == 200 else 'Warning - service may need troubleshooting' }}
           - Node Exporter status: {{ 'Healthy - responding to requests' if node_exporter_check.status == 200 else 'Warning - service may need troubleshooting' }}
 
           Test the exporters:
-          curl "http://{{ proxmox_server_ip }}:9221/pve?target=localhost&cluster=1&node=1"
-          curl "http://{{ proxmox_server_ip }}:9100/metrics"
+          curl "http://{{ proxmox_server_ip }}:{{ monitoring_config.pve_exporter_port }}/pve?target=localhost&cluster=1&node=1"
+          curl "http://{{ proxmox_server_ip }}:{{ monitoring_config.node_exporter_port }}/metrics"
 
           The exporters are now ready for Prometheus scraping with:
           PVE Exporter:
           - Job name: proxmox-host
-          - Target: {{ proxmox_server_ip }}:9221
+          - Target: {{ proxmox_server_ip }}:{{ monitoring_config.pve_exporter_port }}
           - Metrics path: /pve
           - Parameters: module=default, cluster=1, node=1
 
           Node Exporter:
           - Job name: node-exporter
-          - Target: {{ proxmox_server_ip }}:9100
+          - Target: {{ proxmox_server_ip }}:{{ monitoring_config.node_exporter_port }}
           - Metrics path: /metrics
 
   handlers:
