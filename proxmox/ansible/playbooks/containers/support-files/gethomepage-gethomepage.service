@@ -10,6 +10,7 @@ Restart=always
 User=root
 Environment=PATH=/usr/bin:/usr/local/bin:/bin
 Environment=HOMEPAGE_ALLOWED_HOSTS=__ip_address__
+Environment=PORT=__port__
 
 [Install]
 WantedBy=multi-user.target

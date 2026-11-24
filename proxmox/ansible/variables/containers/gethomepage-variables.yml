@@ -16,10 +16,11 @@ container_start: true
 container_storage: "local-zfs"
 container_storage_size: 8
 container_template: "debian-13-standard_13.1-2_amd64.tar.zst"
-#container_mac_address: "" # Specify MAC Address in format XX:XX:XX:XX:XX:XX (usefull for redeploying with the same MAC for DHCP reservations)
+container_mac_address: "BC:24:11:0C:AF:57" # Specify MAC Address in format XX:XX:XX:XX:XX:XX (usefull for redeploying with the same MAC for DHCP reservations)
 
 # Container-Specific Configuration
 container_default_user_group: "gethomepage"
 container_default_user: "pedro"
 container_default_user_home_path: "/var/lib/gethomepage"
 container_default_gethomepage_git_repo: "https://github.com/gethomepage/homepage.git"
+gethomepage_port: 3000

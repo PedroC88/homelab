@@ -79,7 +79,8 @@
     - name: Set the IP address of the server on the service file
       ansible.builtin.shell: |
         sed -i 's|WorkingDirectory=__source_code_directory__|WorkingDirectory={{ container_default_user_home_path }}/source-code|g' /etc/systemd/system/gethomepage.service
-        sed -i 's|Environment=HOMEPAGE_ALLOWED_HOSTS=__ip_address__|Environment=HOMEPAGE_ALLOWED_HOSTS={{ proxmox_network_subnet }}.{{ container_id }}:3000|g' /etc/systemd/system/gethomepage.service
+        sed -i 's|Environment=HOMEPAGE_ALLOWED_HOSTS=__ip_address__|Environment=HOMEPAGE_ALLOWED_HOSTS={{ proxmox_network_subnet }}.{{ container_id }}:{{ gethomepage_port }}|g' /etc/systemd/system/gethomepage.service
+        sed -i 's|Environment=PORT=__port__|Environment=PORT={{ gethomepage_port }}|g' /etc/systemd/system/gethomepage.service
 
     - name: Reload systemd to apply new service
       ansible.builtin.systemd:

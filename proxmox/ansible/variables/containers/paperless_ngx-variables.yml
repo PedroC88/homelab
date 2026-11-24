@@ -17,7 +17,7 @@ container_start: true
 container_storage: "local-zfs"
 container_storage_size: 8
 container_template: "debian-13-standard_13.1-2_amd64.tar.zst"
-#container_mac_address: "" # Specify MAC Address in format XX:XX:XX:XX:XX:XX (usefull for redeploying with the same MAC for DHCP reservations)
+container_mac_address: "BC:24:11:CA:2D:13" # Specify MAC Address in format XX:XX:XX:XX:XX:XX (usefull for redeploying with the same MAC for DHCP reservations)
 
 # Container-Specific Configuration
 container_default_user: "paperless"
@@ -32,3 +32,4 @@ paperless_nas_mount_point: /mnt/paperless_ngx
 paperless_db_user: "{{ container_default_user }}"
 paperless_db_name: "paperless"
 paperless_subdomain: "paperless-ngx"
+paperless_port: "{{ container_id }}01"

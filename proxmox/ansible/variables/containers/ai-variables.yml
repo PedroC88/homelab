@@ -25,6 +25,7 @@ container_default_user_group: "{{ container_default_user }}"
 container_default_user_home_path: "/var/lib/{{ container_default_user }}"
 
 llama_service_name: llama-server
+llama_first_model_port: "{{ container_id }}00"
 llama_models:
   - id: qwen3-8b-hf
     huggingfaceModel: Qwen/Qwen3-8B-GGUF:q4_k_m

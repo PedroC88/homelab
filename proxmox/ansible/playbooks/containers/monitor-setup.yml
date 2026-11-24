@@ -174,7 +174,7 @@
 
             - job_name: 'proxmox-node-exporter'
               static_configs:
-                - targets: ['{{ proxmox_server_ip }}:9100']
+                - targets: ['{{ proxmox_server_ip }}:{{ node_exporter_port }}']
               scrape_interval: 15s
               metrics_path: /metrics
         dest: "{{ prometheus_config_dir }}/prometheus.yml"
@@ -529,7 +529,7 @@
 
           Prometheus Targets:
           - Proxmox Host PVE Exporter: {{ proxmox_server_ip }}:{{ pve_exporter_port }}
-          - Proxmox Host Node Exporter: {{ proxmox_server_ip }}:9100
+          - Proxmox Host Node Exporter: {{ proxmox_server_ip }}:{{ node_exporter_port }}
           - Prometheus Self: localhost:{{ prometheus_port }}
 
           Next Steps:
@@ -542,7 +542,7 @@
           4. Configure alerting rules as needed
           5. Ensure both exporters are running on Proxmox host:
              - PVE Exporter (port {{ pve_exporter_port }})
-             - Node Exporter (port 9100)
+             - Node Exporter (port {{ node_exporter_port }})
 
           Additional Dashboards:
           - You can import more dashboards from https://grafana.com/grafana/dashboards/

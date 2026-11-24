@@ -436,7 +436,7 @@
         cmd: docker compose up -d
         chdir: "{{ firefly_integrator_portal_path }}"
       environment:
-        APP_PORT: "{{ container_id }}00"
+        APP_PORT: "{{ firefly_integrator_portal_port }}"
         COOKIE_SECURE: "false"
       changed_when: true
 

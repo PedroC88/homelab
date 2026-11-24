@@ -134,7 +134,7 @@
           # Execution command pointing to your build binary and model parameters
           ExecStart={{ container_default_user_home_path }}/llama.cpp/build/bin/llama-server \
             --hf-repo {{ item.huggingfaceModel }} \
-            --port {{ container_id }}0{{ model_index }} \
+            --port {{ (llama_first_model_port | int) + model_index }} \
             --threads {{ item.llama_threads }} \
             --threads-batch {{ item.llama_threads }} \
             --parallel {{ item.llama_parallel_slots }} \

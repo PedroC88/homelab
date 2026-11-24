@@ -28,3 +28,4 @@ rgb_usb_product_id: "19af"
 rgb_usb_serial: "9876543210"
 rgb_smbus_pci_address: "0000:00:1f.4"
 rgb_monitor_port: 5742
+rgb_server_port: 6742

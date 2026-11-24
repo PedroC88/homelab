@@ -38,3 +38,4 @@ container_backup_prune_method: "keep-daily=7,keep-weekly=2,keep-monthly=1"      
 container_backup_schedule: "02:00"                                   # Daily backup at 2:00 AM. The format is a subset of `systemd` calendar events.
 container_backup_storage: "pbs-backups"                              # Backup storage location
 container_backup_immediate: true                                     # Run an immediate backup after the container is created
+pbs_port: 8007

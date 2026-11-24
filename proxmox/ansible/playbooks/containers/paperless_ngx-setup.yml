@@ -244,7 +244,7 @@
         - { regexp: 'POSTGRES_DB: .*', replace: 'POSTGRES_DB: {{ paperless_db_name }}' }
         - { regexp: 'POSTGRES_USER: .*', replace: 'POSTGRES_USER: {{ paperless_db_user }}' }
         - { regexp: 'POSTGRES_PASSWORD: paperless', replace: 'POSTGRES_PASSWORD: {{ paperless_db_password }}' }
-        - { regexp: '"8000:8000"', replace: '"{{ container_id}}01:8000"' }
+        - { regexp: '"8000:8000"', replace: '"{{ paperless_port }}:8000"' }
         - { regexp: './(export:/usr/src/paperless/export)', replace: '{{ paperless_nas_mount_point }}/\g<1>' }
         - { regexp: './(consume:/usr/src/paperless/consume)', replace: '{{ paperless_nas_mount_point }}/\g<1>' }
 
@@ -285,7 +285,7 @@
   vars:
     ansible_user: root
     service_name: "{{ container_name }}"
-    service_port: "{{ container_id }}01"
+    service_port: "{{ paperless_port }}"
     service_container_id: "{{ public_domain_tunnel_container_id }}"
     domain_name: "{{ domain_name_corredorescharter }}"
     origin_protocol: "http"

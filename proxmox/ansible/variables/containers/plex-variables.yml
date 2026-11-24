@@ -22,3 +22,4 @@ container_template: "ubuntu-25.04-standard_25.04-1.1_amd64.tar.zst"
 container_default_user_group: "plex"
 container_default_user: "pedro"
 container_default_user_home_path: "/var/lib/plex"
+plex_port: 32400
