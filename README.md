@@ -1,6 +1,6 @@
-# Homelab - Proxmox Container Management 🏠
+# Homelab - Infrastructure Management 🏠
 
-A complete infrastructure-as-code solution for managing Proxmox containers and VMs using Ansible and Terraform. Deploy media servers, backup solutions, and development environments with automated SSL certificates, SSH keys, and security hardening.
+A complete infrastructure-as-code homelab solution for managing networking, Proxmox containers, and VMs using Ansible and Terraform. Deploy and configure MikroTik routing and DHCP alongside media servers, backup solutions, and development environments with automated SSL certificates, SSH keys, and security hardening.
 
 This is an overview of the documentation, see the [Other Documentation Resources](#-other-documentation-resources) section at the bottom for more detailed articles.
 
@@ -134,6 +134,24 @@ ssh -i tmp/ssh_keys/pbs_id_ed25519 <container_default_user>@192.168.1.101
 ssh -i tmp/ssh_keys/pbs_id_ed25519 root@192.168.1.101
 ```
 
+## 🌐 Networking
+
+The networking automation currently configures a MikroTik RouterOS device through Ansible. It creates an SSH management key, generates the device inventory, validates the physical interface layout, configures bridges and interfaces, enables DHCP on configured WAN interfaces, and replaces the DHCP configuration for the bridge networks.
+
+### Networking Quick Start
+
+1. Edit [network/mikrotik/ansible/variables/mikrotik-variables.yml](network/mikrotik/ansible/variables/mikrotik-variables.yml) with the router IP and management user.
+2. Edit [network/mikrotik/ansible/variables/configure-mikrotik-variables.yml](network/mikrotik/ansible/variables/configure-mikrotik-variables.yml) with the management, WAN, bridge, address, DNS, and DHCP settings.
+3. Set the deployment options in [network/mikrotik/configure-mikrotik.yml](network/mikrotik/configure-mikrotik.yml).
+4. Run the networking deployment from the MikroTik directory:
+
+```bash
+cd network/mikrotik/
+./configure-mikrotik.sh
+```
+
+The first run generates `tmp/ssh_keys/mikrotik_0_id_ed25519` and pauses for the public key to be uploaded and assigned to the management user on the router. Review the [MikroTik README](network/mikrotik/README.md) before running the playbook, especially the destructive bridge and DHCP behavior.
+
 ## 🎯 Supported Services
 
 | Service | Type | Description | Port | VM/Container ID | Startup Order | Startup Delay (in s)|
@@ -173,6 +191,16 @@ There are templates for the following services as well but for different reasons
 ## 📁 Project Structure
 
 ```
+network/
+├── mikrotik/
+│   ├── configure-mikrotik.sh     # Main MikroTik deployment script
+│   ├── configure-mikrotik.yml    # Deployment settings
+│   ├── mikrotik-helpers.sh       # Ansible helper functions
+│   ├── requirements.yml          # Ansible collection requirements
+│   └── ansible/
+│       ├── inventories/          # Generated host inventory
+│       ├── playbooks/            # Router configuration playbooks
+│       └── variables/            # Router and network settings
 proxmox/
 ├── configure-proxmox.sh          # Main deployment script
 ├── configure-proxmox.yml         # Deployment settings
@@ -240,7 +268,8 @@ SSL certificates are automatically generated and deployed to services. To trust 
 | [troubleshooting.md](proxmox/docs/troubleshooting.md) | Common issues and solutions |
 | [architecture.md](proxmox/docs/architecture.md) | System design and architecture |
 | [ansible.md](proxmox/docs/ansible.md) | How the Ansible directory is structured |
-| [teraform.md](proxmox/docs/terraform.md) | How the terraform directory is structured |
+| [terraform.md](proxmox/docs/terraform.md) | How the Terraform directory is structured |
+| [MikroTik README](network/mikrotik/README.md) | MikroTik network configuration, variables, and deployment |
 
 Additionally further documentation can be found at _docs/services_ for specific services documentation.
 

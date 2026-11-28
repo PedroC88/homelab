@@ -1,0 +1,48 @@
+- name: Test RouterOS result conditions
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - name: Simulating a connection failure
+      ansible.builtin.fail:
+        msg: "host key mismatch for test router"
+      register: result
+      changed_when: "result is not failed and 'ANSIBLE_CHANGED' in (result.stdout_lines | default([[]], true) | first | default([], true))"
+      failed_when: "result is failed or 'ANSIBLE_OK' not in (result.stdout_lines | default([[]], true) | first | default([], true)) or 'ANSIBLE_ERROR' in (result.stdout_lines | default([[]], true) | first | default([], true))"
+      ignore_errors: true
+
+    - name: Verifying the original failure is preserved
+      ansible.builtin.assert:
+        that:
+          - result is failed
+          - not result.changed
+          - result.msg == 'host key mismatch for test router'
+          - result.failed_when_result
+
+    - name: Checking result marker cases
+      ansible.builtin.assert:
+        that:
+          - "(item.result is failed or 'ANSIBLE_OK' not in (item.result.stdout_lines | default([[]], true) | first | default([], true)) or 'ANSIBLE_ERROR' in (item.result.stdout_lines | default([[]], true) | first | default([], true))) == item.failed"
+          - "(item.result is not failed and 'ANSIBLE_CHANGED' in (item.result.stdout_lines | default([[]], true) | first | default([], true))) == item.changed"
+      loop:
+        - result: {stdout_lines: [[ANSIBLE_OK]]}
+          failed: false
+          changed: false
+        - result: {stdout_lines: [[ANSIBLE_OK, ANSIBLE_CHANGED]]}
+          failed: false
+          changed: true
+        - result: {stdout_lines: [[ANSIBLE_OK, ANSIBLE_ERROR]]}
+          failed: true
+          changed: false
+        - result: {stdout_lines: [[]]}
+          failed: true
+          changed: false
+        - result: {stdout_lines: []}
+          failed: true
+          changed: false
+        - result: {}
+          failed: true
+          changed: false
+        - result: {failed: true, stdout_lines: [[ANSIBLE_OK, ANSIBLE_CHANGED]]}
+          failed: true
+          changed: false

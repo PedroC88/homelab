@@ -20,5 +20,5 @@
   loop_control:
     label: "{{ item.interface }}"
   register: bridge_address
-  changed_when: "'ANSIBLE_OK' in bridge_address.stdout_lines[0]"
-  failed_when: "'ANSIBLE_OK' not in bridge_address.stdout_lines[0]"
+  changed_when: "bridge_address is not failed and 'ANSIBLE_OK' in (bridge_address.stdout_lines | default([[]], true) | first | default([], true))"
+  failed_when: "bridge_address is failed or 'ANSIBLE_OK' not in (bridge_address.stdout_lines | default([[]], true) | first | default([], true))"

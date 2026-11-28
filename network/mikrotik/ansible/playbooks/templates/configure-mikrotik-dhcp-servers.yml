@@ -6,8 +6,8 @@
   loop_control:
     label: "{{ item.interface }}"
   register: created_dhcp_pool
-  changed_when: "'ANSIBLE_OK' in created_dhcp_pool.stdout_lines[0]"
-  failed_when: "'ANSIBLE_OK' not in created_dhcp_pool.stdout_lines[0]"
+  changed_when: "created_dhcp_pool is not failed and 'ANSIBLE_OK' in (created_dhcp_pool.stdout_lines | default([[]], true) | first | default([], true))"
+  failed_when: "created_dhcp_pool is failed or 'ANSIBLE_OK' not in (created_dhcp_pool.stdout_lines | default([[]], true) | first | default([], true))"
 
 - name: Creating DHCP network entries
   community.routeros.command:
@@ -17,8 +17,8 @@
   loop_control:
     label: "{{ item.interface }}"
   register: created_dhcp_network
-  changed_when: "'ANSIBLE_OK' in created_dhcp_network.stdout_lines[0]"
-  failed_when: "'ANSIBLE_OK' not in created_dhcp_network.stdout_lines[0]"
+  changed_when: "created_dhcp_network is not failed and 'ANSIBLE_OK' in (created_dhcp_network.stdout_lines | default([[]], true) | first | default([], true))"
+  failed_when: "created_dhcp_network is failed or 'ANSIBLE_OK' not in (created_dhcp_network.stdout_lines | default([[]], true) | first | default([], true))"
 
 - name: Creating DHCP servers
   community.routeros.command:
@@ -28,5 +28,5 @@
   loop_control:
     label: "{{ item.interface }}"
   register: created_dhcp_server
-  changed_when: "'ANSIBLE_OK' in created_dhcp_server.stdout_lines[0]"
-  failed_when: "'ANSIBLE_OK' not in created_dhcp_server.stdout_lines[0]"
+  changed_when: "created_dhcp_server is not failed and 'ANSIBLE_OK' in (created_dhcp_server.stdout_lines | default([[]], true) | first | default([], true))"
+  failed_when: "created_dhcp_server is failed or 'ANSIBLE_OK' not in (created_dhcp_server.stdout_lines | default([[]], true) | first | default([], true))"

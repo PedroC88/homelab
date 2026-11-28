@@ -24,7 +24,7 @@
       - ':foreach i in=[/interface ethernet find] do={ :put ("ANSIBLE_INTERFACE=" . [/interface ethernet get $i name]) }; :put "ANSIBLE_OK"'
   register: ethernet_interfaces
   changed_when: false
-  failed_when: "'ANSIBLE_OK' not in ethernet_interfaces.stdout_lines[0] or 'ANSIBLE_ERROR' in ethernet_interfaces.stdout_lines[0]"
+  failed_when: "ethernet_interfaces is failed or 'ANSIBLE_OK' not in (ethernet_interfaces.stdout_lines | default([[]], true) | first | default([], true)) or 'ANSIBLE_ERROR' in (ethernet_interfaces.stdout_lines | default([[]], true) | first | default([], true))"
   check_mode: false
 
 - name: Extracting physical Ethernet interface names
@@ -44,7 +44,7 @@
   loop: "{{ management_interfaces }}"
   register: management_port
   changed_when: false
-  failed_when: "'ANSIBLE_OK' not in management_port.stdout_lines[0]"
+  failed_when: "management_port is failed or 'ANSIBLE_OK' not in (management_port.stdout_lines | default([[]], true) | first | default([], true))"
   check_mode: false
 
 - name: Verifying the management interface is not a bridge port
@@ -55,4 +55,3 @@
   loop: "{{ management_port.results }}"
   loop_control:
     label: "{{ item.item }}"
-

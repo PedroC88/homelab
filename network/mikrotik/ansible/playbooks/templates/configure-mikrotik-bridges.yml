@@ -3,16 +3,16 @@
     commands:
       - ':foreach i in=[/interface bridge port find where dynamic=no] do={ /interface bridge port remove $i; :put "ANSIBLE_CHANGED" }; :put "ANSIBLE_OK"'
   register: removed_bridge_ports
-  changed_when: "'ANSIBLE_CHANGED' in removed_bridge_ports.stdout_lines[0]"
-  failed_when: "'ANSIBLE_OK' not in removed_bridge_ports.stdout_lines[0]"
+  changed_when: "removed_bridge_ports is not failed and 'ANSIBLE_CHANGED' in (removed_bridge_ports.stdout_lines | default([[]], true) | first | default([], true))"
+  failed_when: "removed_bridge_ports is failed or 'ANSIBLE_OK' not in (removed_bridge_ports.stdout_lines | default([[]], true) | first | default([], true))"
 
 - name: Removing existing bridges
   community.routeros.command:
     commands:
       - ':foreach i in=[/interface bridge find] do={ /interface bridge remove $i; :put "ANSIBLE_CHANGED" }; :put "ANSIBLE_OK"'
   register: removed_bridges
-  changed_when: "'ANSIBLE_CHANGED' in removed_bridges.stdout_lines[0]"
-  failed_when: "'ANSIBLE_OK' not in removed_bridges.stdout_lines[0] or 'ANSIBLE_ERROR' in removed_bridges.stdout_lines[0]"
+  changed_when: "removed_bridges is not failed and 'ANSIBLE_CHANGED' in (removed_bridges.stdout_lines | default([[]], true) | first | default([], true))"
+  failed_when: "removed_bridges is failed or 'ANSIBLE_OK' not in (removed_bridges.stdout_lines | default([[]], true) | first | default([], true)) or 'ANSIBLE_ERROR' in (removed_bridges.stdout_lines | default([[]], true) | first | default([], true))"
 
 - name: Creating configured bridges
   community.routeros.command:
@@ -22,8 +22,8 @@
   loop_control:
     label: "{{ item.name }}"
   register: created_bridge
-  changed_when: "'ANSIBLE_OK' in created_bridge.stdout_lines[0]"
-  failed_when: "'ANSIBLE_OK' not in created_bridge.stdout_lines[0] or 'ANSIBLE_ERROR' in created_bridge.stdout_lines[0]"
+  changed_when: "created_bridge is not failed and 'ANSIBLE_OK' in (created_bridge.stdout_lines | default([[]], true) | first | default([], true))"
+  failed_when: "created_bridge is failed or 'ANSIBLE_OK' not in (created_bridge.stdout_lines | default([[]], true) | first | default([], true)) or 'ANSIBLE_ERROR' in (created_bridge.stdout_lines | default([[]], true) | first | default([], true))"
 
 - name: Adding interfaces to configured bridges
   community.routeros.command:
@@ -33,6 +33,5 @@
   loop_control:
     label: "{{ item.1 }} -> {{ item.0.name }}"
   register: added_bridge_port
-  changed_when: "'ANSIBLE_OK' in added_bridge_port.stdout_lines[0]"
-  failed_when: "'ANSIBLE_OK' not in added_bridge_port.stdout_lines[0] or 'ANSIBLE_ERROR' in added_bridge_port.stdout_lines[0]"
-
+  changed_when: "added_bridge_port is not failed and 'ANSIBLE_OK' in (added_bridge_port.stdout_lines | default([[]], true) | first | default([], true))"
+  failed_when: "added_bridge_port is failed or 'ANSIBLE_OK' not in (added_bridge_port.stdout_lines | default([[]], true) | first | default([], true)) or 'ANSIBLE_ERROR' in (added_bridge_port.stdout_lines | default([[]], true) | first | default([], true))"

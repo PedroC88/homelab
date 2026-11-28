@@ -4,8 +4,8 @@
       - ':foreach i in=[/interface ethernet find where {{ ("name=" ~ item) | community.routeros.quote_argument }} disabled=yes] do={ /interface ethernet enable $i; :put "ANSIBLE_CHANGED" }; :put "ANSIBLE_OK"'
   loop: "{{ mikrotik_0_wan_interfaces + bridge_ports }}"
   register: enabled_interface
-  changed_when: "'ANSIBLE_CHANGED' in enabled_interface.stdout_lines[0]"
-  failed_when: "'ANSIBLE_OK' not in enabled_interface.stdout_lines[0] or 'ANSIBLE_ERROR' in enabled_interface.stdout_lines[0]"
+  changed_when: "enabled_interface is not failed and 'ANSIBLE_CHANGED' in (enabled_interface.stdout_lines | default([[]], true) | first | default([], true))"
+  failed_when: "enabled_interface is failed or 'ANSIBLE_OK' not in (enabled_interface.stdout_lines | default([[]], true) | first | default([], true)) or 'ANSIBLE_ERROR' in (enabled_interface.stdout_lines | default([[]], true) | first | default([], true))"
 
 - name: Disabling unlisted physical interfaces
   community.routeros.command:
@@ -13,6 +13,5 @@
       - ':foreach i in=[/interface ethernet find where {{ ("name=" ~ item) | community.routeros.quote_argument }} disabled=no] do={ /interface ethernet disable $i; :put "ANSIBLE_CHANGED" }; :put "ANSIBLE_OK"'
   loop: "{{ physical_interfaces | difference(mikrotik_0_wan_interfaces + bridge_ports + management_interfaces) }}"
   register: disabled_interface
-  changed_when: "'ANSIBLE_CHANGED' in disabled_interface.stdout_lines[0]"
-  failed_when: "'ANSIBLE_OK' not in disabled_interface.stdout_lines[0] or 'ANSIBLE_ERROR' in disabled_interface.stdout_lines[0]"
-
+  changed_when: "disabled_interface is not failed and 'ANSIBLE_CHANGED' in (disabled_interface.stdout_lines | default([[]], true) | first | default([], true))"
+  failed_when: "disabled_interface is failed or 'ANSIBLE_OK' not in (disabled_interface.stdout_lines | default([[]], true) | first | default([], true)) or 'ANSIBLE_ERROR' in (disabled_interface.stdout_lines | default([[]], true) | first | default([], true))"

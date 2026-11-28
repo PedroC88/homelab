@@ -35,19 +35,18 @@
           - "---"
           - "Connect to the router using WinBox (or any other app)"
           - "Upload the PUBLIC key to the MikroTik: Files -> Upload"
-          - "Create a new user called '{{ mikrotik_0_username }}' for management"
+          - "Create a new user called '{{ mikrotik_0_username }}' for management (group: full, password: random, secure, unimportant)"
           - "Import the uploaded public key for that user under System -> Users -> SSH Keys"
 
     - name: Waiting for the new management key to be installed
       ansible.builtin.pause:
         prompt: "Install the public key for {{ mikrotik_0_username }} before continuing; press Enter when ready"
-      when: generated_key.changed and not ansible_check_mode
 
     - name: Adding the configured MikroTik host to the current run
       ansible.builtin.add_host:
         name: "{{ mikrotik_0_host_ip }}"
         groups: mikrotik_configure
-        ansible_user: "{{ mikrotik_0_username }}"
+        ansible_user: "{{ mikrotik_0_username }}+cet512w"
         ansible_connection: ansible.netcommon.network_cli
         ansible_network_os: community.routeros.routeros
         ansible_ssh_private_key_file: "{{ ssh_key_path }}"

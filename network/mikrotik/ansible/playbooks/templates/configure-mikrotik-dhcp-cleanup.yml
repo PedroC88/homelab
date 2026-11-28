@@ -4,8 +4,8 @@
       - '/ip dhcp-server remove {{ item | community.routeros.quote_argument_value }}; :put "ANSIBLE_OK"'
   loop: "{{ dhcp_plan.servers }}"
   register: removed_dhcp_server
-  changed_when: "'ANSIBLE_OK' in removed_dhcp_server.stdout_lines[0]"
-  failed_when: "'ANSIBLE_OK' not in removed_dhcp_server.stdout_lines[0]"
+  changed_when: "removed_dhcp_server is not failed and 'ANSIBLE_OK' in (removed_dhcp_server.stdout_lines | default([[]], true) | first | default([], true))"
+  failed_when: "removed_dhcp_server is failed or 'ANSIBLE_OK' not in (removed_dhcp_server.stdout_lines | default([[]], true) | first | default([], true))"
 
 - name: Removing non-management DHCP network entries
   community.routeros.command:
@@ -13,8 +13,8 @@
       - '/ip dhcp-server network remove {{ item | community.routeros.quote_argument_value }}; :put "ANSIBLE_OK"'
   loop: "{{ dhcp_plan.networks }}"
   register: removed_dhcp_network
-  changed_when: "'ANSIBLE_OK' in removed_dhcp_network.stdout_lines[0]"
-  failed_when: "'ANSIBLE_OK' not in removed_dhcp_network.stdout_lines[0]"
+  changed_when: "removed_dhcp_network is not failed and 'ANSIBLE_OK' in (removed_dhcp_network.stdout_lines | default([[]], true) | first | default([], true))"
+  failed_when: "removed_dhcp_network is failed or 'ANSIBLE_OK' not in (removed_dhcp_network.stdout_lines | default([[]], true) | first | default([], true))"
 
 - name: Clearing non-management pool chains
   community.routeros.command:
@@ -22,8 +22,8 @@
       - '/ip pool set {{ item | community.routeros.quote_argument_value }} next-pool=none; :put "ANSIBLE_OK"'
   loop: "{{ dhcp_plan.pools }}"
   register: cleared_dhcp_pool
-  changed_when: "'ANSIBLE_OK' in cleared_dhcp_pool.stdout_lines[0]"
-  failed_when: "'ANSIBLE_OK' not in cleared_dhcp_pool.stdout_lines[0]"
+  changed_when: "cleared_dhcp_pool is not failed and 'ANSIBLE_OK' in (cleared_dhcp_pool.stdout_lines | default([[]], true) | first | default([], true))"
+  failed_when: "cleared_dhcp_pool is failed or 'ANSIBLE_OK' not in (cleared_dhcp_pool.stdout_lines | default([[]], true) | first | default([], true))"
 
 - name: Removing non-management IP pools
   community.routeros.command:
@@ -31,5 +31,5 @@
       - '/ip pool remove {{ item | community.routeros.quote_argument_value }}; :put "ANSIBLE_OK"'
   loop: "{{ dhcp_plan.pools }}"
   register: removed_dhcp_pool
-  changed_when: "'ANSIBLE_OK' in removed_dhcp_pool.stdout_lines[0]"
-  failed_when: "'ANSIBLE_OK' not in removed_dhcp_pool.stdout_lines[0]"
+  changed_when: "removed_dhcp_pool is not failed and 'ANSIBLE_OK' in (removed_dhcp_pool.stdout_lines | default([[]], true) | first | default([], true))"
+  failed_when: "removed_dhcp_pool is failed or 'ANSIBLE_OK' not in (removed_dhcp_pool.stdout_lines | default([[]], true) | first | default([], true))"

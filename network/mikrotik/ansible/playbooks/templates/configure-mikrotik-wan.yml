@@ -4,6 +4,5 @@
       - ':local clients [/ip dhcp-client find where {{ ("interface=" ~ item) | community.routeros.quote_argument }}]; :if ([:len $clients] = 0) do={ /ip dhcp-client add {{ ("interface=" ~ item) | community.routeros.quote_argument }} disabled=no; :put "ANSIBLE_CHANGED" } else={ :foreach i in=$clients do={ :if ([/ip dhcp-client get $i disabled] = true) do={ /ip dhcp-client enable $i; :put "ANSIBLE_CHANGED" } } }; :put "ANSIBLE_OK"'
   loop: "{{ mikrotik_0_wan_interfaces }}"
   register: wan_dhcp
-  changed_when: "'ANSIBLE_CHANGED' in wan_dhcp.stdout_lines[0]"
-  failed_when: "'ANSIBLE_OK' not in wan_dhcp.stdout_lines[0] or 'ANSIBLE_ERROR' in wan_dhcp.stdout_lines[0]"
-
+  changed_when: "wan_dhcp is not failed and 'ANSIBLE_CHANGED' in (wan_dhcp.stdout_lines | default([[]], true) | first | default([], true))"
+  failed_when: "wan_dhcp is failed or 'ANSIBLE_OK' not in (wan_dhcp.stdout_lines | default([[]], true) | first | default([], true)) or 'ANSIBLE_ERROR' in (wan_dhcp.stdout_lines | default([[]], true) | first | default([], true))"
