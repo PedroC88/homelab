@@ -79,3 +79,6 @@
 
     - name: Configuring DHCP servers
       ansible.builtin.import_tasks: templates/configure-mikrotik-dhcp-servers.yml
+
+    - name: Configuring IP services
+      ansible.builtin.import_tasks: templates/configure-mikrotik-ip-services.yml

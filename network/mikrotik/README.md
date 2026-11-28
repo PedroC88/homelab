@@ -8,6 +8,7 @@ Review the configuration carefully before the first run:
 
 - Static bridge ports are removed and the existing bridges are recreated.
 - Physical interfaces not listed as WAN, bridge, or management interfaces are disabled.
+- IP services not listed in `mikrotik_0_ip_services` are disabled, and listed services are enabled.
 - Non-management DHCP servers, DHCP networks, IP pools, and pool chains are planned and removed.
 - The automation requires each configured WAN, bridge, and management interface to be unique and physically distinct.
 - Management access must remain on an interface that is not a bridge port.
@@ -28,15 +29,31 @@ Complete these steps before the first automated configuration run. They assume t
 
    Confirm the reset when prompted. The router will reboot and erase all existing configuration.
 
-4. Connect the workstation to `ether5` and set its address to `192.168.88.10/24`. Do not add a gateway unless it is required for an external connection.
+4. Connect the workstation to a `ether5` and set its address to `192.168.88.10/24`. Do not add a gateway unless it is required for an external connection.
 5. Open a RouterOS terminal and enable the management interface:
 
    ```routeros
    /interface ethernet set ether5 disabled=no
-   /ip address add address=192.168.88.1/24 interface=ether5
    ```
 
-6. Verify that the workstation can reach `192.168.88.1` before continuing.
+6. Configure management networking manually, using the values in [ansible/variables/configure-mikrotik-variables.yml](ansible/variables/configure-mikrotik-variables.yml):
+
+   1. Assign the management IP address to `ether5` (the example uses the default `192.168.88.1/24`):
+
+      ```routeros
+      /ip address add address=192.168.88.1/24 interface=ether5
+      ```
+
+   2. Create a DHCP pool, server, and network entry for the management subnet, with the server attached to `ether5`. Adjust the pool range to match your subnet and keep it clear of statically assigned addresses:
+
+      ```routeros
+      /ip pool add name=management-pool ranges=192.168.88.100-192.168.88.200
+      /ip dhcp-server add name=management-dhcp interface=ether5 address-pool=management-pool disabled=no
+      /ip dhcp-server network add address=192.168.88.0/24 gateway=192.168.88.1
+      ```
+
+   3. Verify that the workstation can reach `192.168.88.1` before continuing.
+
 7. Confirm that RouterOS SSH is enabled and that you can authenticate to the router through WinBox or SSH. The automation later creates `mikrotik_0_id_ed25519` and requires you to install the public key for the configured management user.
 
 For a model or cabling layout that does not use `ether5`, choose a different management port and update `management_0_interfaces`, the WAN and bridge port lists, and the router address if necessary.
@@ -112,6 +129,15 @@ DNS servers are assigned to all configured DHCP network entries:
 mikrotik_0_dns_servers:
 - 192.168.4.105
 - 10.0.0.1
+```
+
+Only IP services listed in `mikrotik_0_ip_services` remain enabled:
+
+```yaml
+mikrotik_0_ip_services:
+- winbox
+- www
+- ssh
 ```
 
 Each bridge entry creates a RouterOS bridge, assigns its ports, and creates an address, pool, DHCP network, and DHCP server:

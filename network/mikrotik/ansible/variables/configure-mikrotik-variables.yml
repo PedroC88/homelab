@@ -42,3 +42,8 @@ mikrotik_0_bridges:
     address_pools:
       - 192.168.6.20-192.168.6.254
     default_gateway: 192.168.6.1
+
+mikrotik_0_ip_services:
+- winbox
+- www
+- ssh
