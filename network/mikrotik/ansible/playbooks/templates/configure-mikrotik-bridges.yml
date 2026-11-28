@@ -1,0 +1,38 @@
+- name: Removing existing static bridge ports
+  community.routeros.command:
+    commands:
+      - ':foreach i in=[/interface bridge port find where dynamic=no] do={ /interface bridge port remove $i; :put "ANSIBLE_CHANGED" }; :put "ANSIBLE_OK"'
+  register: removed_bridge_ports
+  changed_when: "'ANSIBLE_CHANGED' in removed_bridge_ports.stdout_lines[0]"
+  failed_when: "'ANSIBLE_OK' not in removed_bridge_ports.stdout_lines[0]"
+
+- name: Removing existing bridges
+  community.routeros.command:
+    commands:
+      - ':foreach i in=[/interface bridge find] do={ /interface bridge remove $i; :put "ANSIBLE_CHANGED" }; :put "ANSIBLE_OK"'
+  register: removed_bridges
+  changed_when: "'ANSIBLE_CHANGED' in removed_bridges.stdout_lines[0]"
+  failed_when: "'ANSIBLE_OK' not in removed_bridges.stdout_lines[0] or 'ANSIBLE_ERROR' in removed_bridges.stdout_lines[0]"
+
+- name: Creating configured bridges
+  community.routeros.command:
+    commands:
+      - '/interface bridge add {{ ("name=" ~ item.name) | community.routeros.quote_argument }}; :put "ANSIBLE_OK"'
+  loop: "{{ mikrotik_0_bridges }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: created_bridge
+  changed_when: "'ANSIBLE_OK' in created_bridge.stdout_lines[0]"
+  failed_when: "'ANSIBLE_OK' not in created_bridge.stdout_lines[0] or 'ANSIBLE_ERROR' in created_bridge.stdout_lines[0]"
+
+- name: Adding interfaces to configured bridges
+  community.routeros.command:
+    commands:
+      - '/interface bridge port add {{ ("bridge=" ~ item.0.name) | community.routeros.quote_argument }} {{ ("interface=" ~ item.1) | community.routeros.quote_argument }}; :put "ANSIBLE_OK"'
+  loop: "{{ mikrotik_0_bridges | subelements('ports') }}"
+  loop_control:
+    label: "{{ item.1 }} -> {{ item.0.name }}"
+  register: added_bridge_port
+  changed_when: "'ANSIBLE_OK' in added_bridge_port.stdout_lines[0]"
+  failed_when: "'ANSIBLE_OK' not in added_bridge_port.stdout_lines[0] or 'ANSIBLE_ERROR' in added_bridge_port.stdout_lines[0]"
+

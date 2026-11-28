@@ -1,0 +1,24 @@
+# - name: Configuring management interface addresses
+#   community.routeros.command:
+#     commands:
+#       - '/ip address add {{ ("interface=" ~ item.interface) | community.routeros.quote_argument }} {{ ("address=" ~ item.ip_address) | community.routeros.quote_argument }}; :put "ANSIBLE_OK"'
+#   loop: "{{ management_0_interfaces }}"
+#   register: management_address
+#   changed_when: "'ANSIBLE_OK' in management_address.stdout_lines[0]"
+#   failed_when: "'ANSIBLE_OK' not in management_address.stdout_lines[0]"
+
+- name: Configuring bridge gateway addresses
+  community.routeros.command:
+    commands:
+      - >-
+        {% if item.address_id %}
+        /ip address set {{ item.address_id | community.routeros.quote_argument_value }} {{ ("interface=" ~ item.interface) | community.routeros.quote_argument }}; :put "ANSIBLE_OK"
+        {% else %}
+        /ip address add {{ ("interface=" ~ item.interface) | community.routeros.quote_argument }} {{ ("address=" ~ item.address) | community.routeros.quote_argument }}; :put "ANSIBLE_OK"
+        {% endif %}
+  loop: "{{ dhcp_plan.configured }}"
+  loop_control:
+    label: "{{ item.interface }}"
+  register: bridge_address
+  changed_when: "'ANSIBLE_OK' in bridge_address.stdout_lines[0]"
+  failed_when: "'ANSIBLE_OK' not in bridge_address.stdout_lines[0]"

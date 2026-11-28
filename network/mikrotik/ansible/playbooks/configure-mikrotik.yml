@@ -1,0 +1,82 @@
+- name: Bootstrap MikroTik Ansible management
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    ssh_key_path: "{{ ssh_path }}/mikrotik_0_id_ed25519"
+  tasks:
+    - name: Creating MikroTik inventory
+      ansible.builtin.template:
+        src: "{{ variable_templates_dir }}/mikrotik-inventory.ini.j2"
+        dest: "{{ playbook_dir }}/../inventories/mikrotik-inventory.ini"
+        mode: "0644"
+
+    - name: Generating Ed25519 SSH key
+      ansible.builtin.command:
+        creates: "{{ ssh_key_path }}"
+        argv:
+          - ssh-keygen
+          - -t
+          - ed25519
+          - -N
+          - ""
+          - -C
+          - ansible-mktk
+          - -f
+          - "{{ ssh_key_path }}"
+      register: generated_key
+
+    - name: Displaying manual setup instructions
+      ansible.builtin.debug:
+        msg:
+          - "SSH key generated: {{ ssh_key_path }}"
+          - "Public key: {{ ssh_key_path }}.pub"
+          - "Router IP: {{ mikrotik_0_host_ip }}"
+          - "---"
+          - "Connect to the router using WinBox (or any other app)"
+          - "Upload the PUBLIC key to the MikroTik: Files -> Upload"
+          - "Create a new user called '{{ mikrotik_0_username }}' for management"
+          - "Import the uploaded public key for that user under System -> Users -> SSH Keys"
+
+    - name: Waiting for the new management key to be installed
+      ansible.builtin.pause:
+        prompt: "Install the public key for {{ mikrotik_0_username }} before continuing; press Enter when ready"
+      when: generated_key.changed and not ansible_check_mode
+
+    - name: Adding the configured MikroTik host to the current run
+      ansible.builtin.add_host:
+        name: "{{ mikrotik_0_host_ip }}"
+        groups: mikrotik_configure
+        ansible_user: "{{ mikrotik_0_username }}"
+        ansible_connection: ansible.netcommon.network_cli
+        ansible_network_os: community.routeros.routeros
+        ansible_ssh_private_key_file: "{{ ssh_key_path }}"
+        ansible_host: "{{ mikrotik_0_host_ip }}"
+
+- name: Configure initial MikroTik settings
+  hosts: mikrotik_configure
+  gather_facts: false
+  tasks:
+    - name: Checking interface configuration
+      ansible.builtin.import_tasks: templates/configure-mikrotik-preflight-interfaces.yml
+
+    - name: Planning DHCP configuration
+      ansible.builtin.import_tasks: templates/configure-mikrotik-preflight-dhcp.yml
+
+    - name: Configuring bridges
+      ansible.builtin.import_tasks: templates/configure-mikrotik-bridges.yml
+
+    - name: Configuring physical interfaces
+      ansible.builtin.import_tasks: templates/configure-mikrotik-interfaces.yml
+
+    - name: Configuring WAN DHCP clients
+      ansible.builtin.import_tasks: templates/configure-mikrotik-wan.yml
+
+    - name: Removing existing DHCP configuration
+      ansible.builtin.import_tasks: templates/configure-mikrotik-dhcp-cleanup.yml
+
+    - name: Configuring bridge addresses
+      ansible.builtin.import_tasks: templates/configure-mikrotik-addresses.yml
+
+    - name: Configuring DHCP servers
+      ansible.builtin.import_tasks: templates/configure-mikrotik-dhcp-servers.yml

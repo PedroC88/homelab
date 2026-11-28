@@ -1,0 +1,44 @@
+management_0_interfaces:
+- interface: ether5
+  description: Management interface 0
+  ip_address: 192.168.88.1/24
+  network: 192.168.88.0
+  default_gateway: 192.168.88.1
+
+mikrotik_0_wan_interfaces:
+- ether1
+
+mikrotik_0_dns_servers:
+- 192.168.4.105
+- 10.0.0.1
+
+# Reset removes non-management DHCP servers, IP pools, and DHCP network entries.
+mikrotik_0_bridges:
+- name: general
+  ports:
+  - ether6
+  - ether7
+  - ether8
+  - ether9
+  - ether10
+  dhcp_server:
+    interface: general
+    lease_time: 1h
+    network: 192.168.4.0/24
+    address_pools:
+      - 192.168.4.10-192.168.4.99
+    default_gateway: 192.168.4.1
+
+- name: secure
+  ports:
+  - ether2
+  - ether3
+  - ether4
+  #- ether5
+  dhcp_server:
+    interface: secure
+    lease_time: 1h
+    network: 192.168.6.0/24
+    address_pools:
+      - 192.168.6.20-192.168.6.254
+    default_gateway: 192.168.6.1

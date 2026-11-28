@@ -1,0 +1,8 @@
+[mikrotik]
+{{ mikrotik_0_host_ip }}
+
+[mikrotik:vars]
+ansible_user={{ mikrotik_0_username | to_json }}
+ansible_connection=ansible.netcommon.network_cli
+ansible_network_os=community.routeros.routeros
+ansible_ssh_private_key_file={{ ssh_key_path | to_json }}

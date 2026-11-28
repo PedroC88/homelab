@@ -1,0 +1,4 @@
+temp_dir: /home/pedro/source/Homelab/network/mikrotik/./tmp
+ssh_path: /home/pedro/source/Homelab/tmp/ssh_keys
+ansible_dir: /home/pedro/source/Homelab/network/mikrotik/
+variable_templates_dir: /home/pedro/source/Homelab/network/mikrotik/ansible/variables/templates
