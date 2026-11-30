@@ -5,6 +5,6 @@
     vm_id: "106"
     vm_name: windscribe
     vm_ip: 192.168.4.{{ vm_id }}
-    vm_ssh_key_path: "{{ (playbook_dir ~ '/../../../tmp/ssh_keys/' ~ vm_name ~ '_id_ed25519') | realpath }}"
+    vm_ssh_key_path: "{{ (playbook_dir ~ '/../../../../tmp/ssh_keys/' ~ vm_name ~ '_id_ed25519') | realpath }}"
     vm_ssh_user: admin
     run_apt_update: true
