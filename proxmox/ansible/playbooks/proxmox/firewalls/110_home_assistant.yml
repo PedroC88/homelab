@@ -15,7 +15,7 @@
     firewall_ipset_name: ipset_services_home_assistant
     firewall_rules:
       # Home Assistant web interface from control devices
-      - source: "+ipset_control_devices"
+      - source: "+ipset_home_network"
         proto: tcp
         dports: "{{ firewall_config.hass_web_port }}"
         action: ACCEPT

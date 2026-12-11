@@ -75,6 +75,18 @@ mikrotik_0_vlans:
           source: {zone: general}
           destination: {zone: internet}
           action: accept
+        - name: general-to-pihole-dns-udp
+          source: {zone: general}
+          destination: {zone: secure, address: 192.168.4.105}
+          protocol: udp
+          destination_port: [53]
+          action: accept
+        - name: general-to-pihole-dns-tcp
+          source: {zone: general}
+          destination: {zone: secure, address: 192.168.4.105}
+          protocol: tcp
+          destination_port: [53]
+          action: accept
         - name: general-to-plex-tcp
           source: {zone: general}
           destination: {zone: secure, address: 192.168.4.111}
@@ -87,17 +99,11 @@ mikrotik_0_vlans:
           protocol: udp
           destination_port: [1900]
           action: accept
-        - name: general-to-pihole-dns-udp
+        - name: general-to-ha
           source: {zone: general}
-          destination: {zone: secure, address: 192.168.4.105}
-          protocol: udp
-          destination_port: [53]
-          action: accept
-        - name: general-to-pihole-dns-tcp
-          source: {zone: general}
-          destination: {zone: secure, address: 192.168.4.105}
+          destination: {zone: secure, address: 192.168.4.110}
           protocol: tcp
-          destination_port: [53]
+          destination_port: [8123]
           action: accept
         - name: general-to-ha-matter-udp
           source: {zone: general}
