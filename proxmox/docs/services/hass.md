@@ -34,15 +34,10 @@ Home Assistant is a virtual machine deployment of a home automation platform use
   Protocol: "tcp"
   Port: "8123"
 
-- Source: "home_network"
+- Source: "any"
   Protocol: "udp"
-  Port: "1900,5353,5400"
+  Port: "5353,1900,5540"
 
-- Source: "home_network"
-  Protocol: "tcp"
-  Port: "5540"
-
-- Source: "home_network"
-  Protocol: "udp"
-  Port: "5540"
+- Source: "any"
+  Protocol: "igmp"
 ```

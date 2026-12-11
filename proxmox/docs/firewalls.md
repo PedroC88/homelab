@@ -34,7 +34,7 @@ Service policies load IDs and ports from the corresponding files in `ansible/var
 3. _deploy_proxmox_firewall_ controls whether [99_proxmox.yml](../ansible/playbooks/proxmox/firewalls/99_proxmox.yml) is executed. This playbook creates:
    - A _local_network_ alias and sets it to proxmox ip. Needed to disable Proxmox's default behavior of allowing any device on the same vnet to access the UI
    - An _ipset_control_devices_ ip set to define the devices that can access the Proxmox UI
-   - A _home_network_ alias to define all devices that make up the home network so they can be referenced in services firewalls'.
+   - An _ipset_home_network_ IP set containing the configured Proxmox subnet (currently `192.168.4.0/24`) and `192.168.6.0/24` for service firewall rules.
    - Two rules to only allow access to the server from _ip_set_control_devices_ on ports 22 and 8006
 4. The other variables control which firewalls under _firewalls/_ will be deployed. The all rely on `template.yml`, to
    - open port 22 to _ip_control_devices_
@@ -67,12 +67,67 @@ A generic container firewall script follows this pattern:
 
 You can add as many rules as supported by Proxmox
 
+### Migrating from the home network alias
+
+Create `ipset_home_network` with `192.168.4.0/24` and `192.168.6.0/24` before changing any service rules. Update existing
+`home_network` alias references to `+ipset_home_network` for NAS SMB, Pi-hole
+DNS (TCP and UDP), Plex, and any other manually managed rules. Verify the
+updated rules, then remove the old `home_network` alias only after no rules
+reference it. The playbook leaves the old alias in place for this transition.
+
+If `ipset_home_network` already exists, add any missing subnet and remove
+members other than those two; the datacenter firewall playbook also reconciles
+the set when run.
+
+The MikroTik VLAN firewall must also permit traffic between VLANs; membership
+in the Proxmox IP set does not override router rules.
+
+### Inbound access by firewall
+
+The table describes configured Proxmox rules, not guarantees of end-to-end
+connectivity. All guest policies using the shared template also allow TCP 22
+from `ipset_control_devices`. Unless stated otherwise, ports below are TCP.
+The control set is `192.168.4.0/24`; the home set contains both
+`192.168.4.0/24` and `192.168.6.0/24`. Control devices therefore receive all
+home network access in addition to their control-only access.
+Other sets represent the corresponding services, not whole subnets. Rules
+without a source apply to all sources, including both networks. Ports are based
+on the current service variables.
+
+Service addresses in `192.168.4.0/24` also belong to the control set and
+therefore receive control-device access, regardless of their service IP set.
+
+| Firewall | Access beyond shared SSH |
+| --- | --- |
+| Proxmox host 99 | Control: 22 and 8006. |
+| TrueNAS VM 100 | Control: 443, 445, 15101; home: 445; `ipset_charter_nextcloud`: 15102; `ipset_services_monitor`: 443, 15101, 15102. |
+| PBS 101 | Control and `ipset_services_monitor`: 8007. |
+| Grafana/Prometheus 102 | Control: 3000, 9090. |
+| Nginx proxy 103 | `ipset_services_domain` and `ipset_services_monitor`: 11401, 11700, 15001, 15100. |
+| Cloudflare 104 | No additional inbound rules. |
+| Pi-hole 105 | Control: 443 and DNS 53 TCP/UDP; home: DNS 53 TCP/UDP; `ipset_services_monitor`: 443. |
+| Tailscale 107 | Any IPv4 source: UDP 41641. |
+| OpenRGB 108 | Control: 6742; `ipset_services_monitor`: 5742. |
+| Services monitor 109 | Control: 3000. |
+| Home Assistant VM 110 | Control and `ipset_services_monitor`: 8123; any source: UDP 1900, 5353, 5540 and IGMP. |
+| Plex 111 | Control and home: 32400. |
+| Torrents 112 | Control: 8443; any IPv4 source: 23902 TCP/UDP. |
+| Arr 113 | Control: 11300, 11301, 11350. |
+| Paperless 114 | Control, `ipset_services_proxy`, `ipset_services_monitor`, and `ipset_services_n8n`: 11401. |
+| n8n 115 | Control, `ipset_services_proxy`, and `ipset_services_monitor`: 11501. |
+| Firefly 117 | Control, `ipset_services_proxy`, `ipset_services_monitor`, and `ipset_services_firefly_integrator`: 11700. |
+| AI 118 | Control and `ipset_services_firefly_integrator`: 11800. |
+| Firefly integrator 119 | Control: 11900. |
+| Chartin sites 150 | Control, `ipset_services_proxy`, and `ipset_services_monitor`: 15001. |
+| Charter Nextcloud 151 | Control and `ipset_services_monitor`: 8080, 15100; `ipset_services_proxy`: 15100. |
+
 ### Important Considerations
 
-- _ip_set_control_devices_ and _home_network_ currently have the same values, I created them separately to support vlan segmentation if the environment supports it.
+- _ipset_control_devices_ contains the configured Proxmox subnet, currently `192.168.4.0/24`; _ipset_home_network_ contains that subnet and `192.168.6.0/24`.
+- The control-device setup adds the configured subnet but does not remove any pre-existing members; review that IP set manually for unexpected entries.
 - It's highly recommended to always deploy the firewalls for any enabled service, otherwise the virtual resource is wide open to any incoming connection (from a network perspective)
 - Some services modify other services (e.g. a new website on a specific port might require a new port on the proxy firewall). Always deploy a service rules from the service's script, updating resources from other scripts makes maintenance harder.
 - For VMs, enable the firewall on every network interface in Proxmox before deploying the VM policy; deployment stops if an interface is not enabled.
 - Port variables for externally or manually configured services must match their actual listening ports. Changing a firewall variable alone does not reconfigure such a service; deploy the service and its firewall together when applicable.
-- IP sets add the configured service address but do not remove old entries. If a resource ID changes, review its IP set and remove obsolete addresses manually.
+- Service IP sets add the configured service address but do not remove old entries. If a resource ID changes, review its IP set and remove obsolete addresses manually. The home network IP set is reconciled separately.
 - Avoid passing `container_id` as an Ansible extra variable to the firewall playbook: extra variables override the per-service ID used to resolve derived ports.

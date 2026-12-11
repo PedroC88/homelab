@@ -42,7 +42,7 @@
         dports: "{{ [firewall_config.truenas_web_port, nas_nextcloud_console_port, nas_nextcloud_api_port] | join(',') }}"
         action: ACCEPT
         log: info
-      - source: "home_network"
+      - source: "+ipset_home_network"
         proto: tcp
         dports: "{{ firewall_config.truenas_smb_port }}" # SMB
         action: ACCEPT
