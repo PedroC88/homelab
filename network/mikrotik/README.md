@@ -238,7 +238,11 @@ General can initiate connections through configured WAN interfaces except to
 RFC 1918 private IPv4 destinations (`10.0.0.0/8`, `172.16.0.0/12`, and
 `192.168.0.0/16`); other addresses routed through WAN are not distinguished from
 the public Internet. General can also connect directly to Plex at
-`192.168.4.111` TCP 32400 and Pi-hole at `192.168.4.105` TCP and UDP 53.
+`192.168.4.111` TCP 32400 and 32469 and UDP 1900, and Pi-hole at
+`192.168.4.105` TCP and UDP 53. The Proxmox Plex firewall currently allows
+only TCP 32400; it must also permit TCP 32469 and UDP 1900 for those packets
+to reach Plex. UDP 1900 multicast discovery may require additional cross-VLAN
+multicast routing or a discovery proxy; this unicast rule does not provide it.
 IPv4 access to Home Assistant Matter Hub at `192.168.4.110` TCP and UDP 5540
 is also allowed. These IPv4 rules alone do not enable cross-VLAN Matter:
 the router currently disables IPv6, and an IPv6-capable mDNS reflector between
@@ -266,7 +270,9 @@ the configured WAN interfaces; `any` matches all routed output interfaces,
 including the management interface and any future networks. Optional `source.address`
 and `destination.address` restrict a rule to an IPv4 address or subnet within
 the corresponding zone. `protocol` (`tcp` or `udp`) and `destination_port`
-can further restrict it. Rules in earlier VLAN entries precede rules in later
+can further restrict it. When present, `destination_port` must be a non-empty
+list of integer ports from 1 to 65535, such as `[32400, 32469]`, and requires
+`protocol`. Rules in earlier VLAN entries precede rules in later
 ones. A disabled rule (`enabled: false`) is not installed.
 
 DHCP clients still receive the router's VLAN gateway as their DNS server; the

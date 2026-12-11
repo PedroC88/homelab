@@ -17,7 +17,7 @@
     - name: Verifying default and VLAN policy
       ansible.builtin.assert:
         that:
-          - "firewall_rules | length == 27"
+          - "firewall_rules | length == 28"
           - "firewall_rules | selectattr('label', 'equalto', 'input established and related') | length == 1"
           - "firewall_rules | selectattr('label', 'equalto', 'forward invalid') | length == 1"
           - "firewall_rules | selectattr('label', 'equalto', 'vlan4-secure DNS udp') | length == 1"
@@ -31,12 +31,13 @@
           - "(firewall_rules | selectattr('label', 'equalto', 'general-deny-wan-private-10 to ether1') | map(attribute='arguments') | first) == ['chain=forward', 'action=drop', 'in-interface=vlan6-general', 'src-address=192.168.6.0/24', 'out-interface=ether1', 'dst-address=10.0.0.0/8', 'comment=manual general-deny-wan-private-10']"
           - "(firewall_rules | selectattr('label', 'equalto', 'general-deny-wan-private-172 to ether1') | map(attribute='arguments') | first) == ['chain=forward', 'action=drop', 'in-interface=vlan6-general', 'src-address=192.168.6.0/24', 'out-interface=ether1', 'dst-address=172.16.0.0/12', 'comment=manual general-deny-wan-private-172']"
           - "(firewall_rules | selectattr('label', 'equalto', 'general-deny-wan-private-192 to ether1') | map(attribute='arguments') | first) == ['chain=forward', 'action=drop', 'in-interface=vlan6-general', 'src-address=192.168.6.0/24', 'out-interface=ether1', 'dst-address=192.168.0.0/16', 'comment=manual general-deny-wan-private-192']"
-          - "(firewall_rules | selectattr('label', 'equalto', 'general-to-plex to vlan4-secure') | map(attribute='arguments') | first) == ['chain=forward', 'action=accept', 'in-interface=vlan6-general', 'src-address=192.168.6.0/24', 'out-interface=vlan4-secure', 'dst-address=192.168.4.111', 'protocol=tcp', 'dst-port=32400', 'comment=manual general-to-plex']"
+          - "(firewall_rules | selectattr('label', 'equalto', 'general-to-plex-tcp to vlan4-secure') | map(attribute='arguments') | first) == ['chain=forward', 'action=accept', 'in-interface=vlan6-general', 'src-address=192.168.6.0/24', 'out-interface=vlan4-secure', 'dst-address=192.168.4.111', 'protocol=tcp', 'dst-port=32400,32469', 'comment=manual general-to-plex-tcp']"
+          - "(firewall_rules | selectattr('label', 'equalto', 'general-to-plex-udp to vlan4-secure') | map(attribute='arguments') | first) == ['chain=forward', 'action=accept', 'in-interface=vlan6-general', 'src-address=192.168.6.0/24', 'out-interface=vlan4-secure', 'dst-address=192.168.4.111', 'protocol=udp', 'dst-port=1900', 'comment=manual general-to-plex-udp']"
           - "(firewall_rules | selectattr('label', 'equalto', 'general-to-pihole-dns-udp to vlan4-secure') | map(attribute='arguments') | first) == ['chain=forward', 'action=accept', 'in-interface=vlan6-general', 'src-address=192.168.6.0/24', 'out-interface=vlan4-secure', 'dst-address=192.168.4.105', 'protocol=udp', 'dst-port=53', 'comment=manual general-to-pihole-dns-udp']"
           - "(firewall_rules | selectattr('label', 'equalto', 'general-to-pihole-dns-tcp to vlan4-secure') | map(attribute='arguments') | first) == ['chain=forward', 'action=accept', 'in-interface=vlan6-general', 'src-address=192.168.6.0/24', 'out-interface=vlan4-secure', 'dst-address=192.168.4.105', 'protocol=tcp', 'dst-port=53', 'comment=manual general-to-pihole-dns-tcp']"
           - "(firewall_rules | selectattr('label', 'equalto', 'general-to-ha-matter-udp to vlan4-secure') | map(attribute='arguments') | first) == ['chain=forward', 'action=accept', 'in-interface=vlan6-general', 'src-address=192.168.6.0/24', 'out-interface=vlan4-secure', 'dst-address=192.168.4.110', 'protocol=udp', 'dst-port=5540', 'comment=manual general-to-ha-matter-udp']"
           - "(firewall_rules | selectattr('label', 'equalto', 'general-to-ha-matter-tcp to vlan4-secure') | map(attribute='arguments') | first) == ['chain=forward', 'action=accept', 'in-interface=vlan6-general', 'src-address=192.168.6.0/24', 'out-interface=vlan4-secure', 'dst-address=192.168.4.110', 'protocol=tcp', 'dst-port=5540', 'comment=manual general-to-ha-matter-tcp']"
-          - "firewall_rules | selectattr('chain', 'equalto', 'forward') | selectattr('arguments', 'contains', 'in-interface=vlan6-general') | list | length == 9"
+          - "firewall_rules | selectattr('chain', 'equalto', 'forward') | selectattr('arguments', 'contains', 'in-interface=vlan6-general') | list | length == 10"
           - "(firewall_rules | map(attribute='label') | list).index('general-deny-wan-private-10 to ether1') < (firewall_rules | map(attribute='label') | list).index('general-to-internet to ether1')"
           - "(firewall_rules | map(attribute='label') | list).index('general-deny-wan-private-172 to ether1') < (firewall_rules | map(attribute='label') | list).index('general-to-internet to ether1')"
           - "(firewall_rules | map(attribute='label') | list).index('general-deny-wan-private-192 to ether1') < (firewall_rules | map(attribute='label') | list).index('general-to-internet to ether1')"
@@ -47,7 +48,7 @@
       ansible.builtin.assert:
         that:
           - "comments | select('match', '^comment=automatic ') | list | length == 17"
-          - "comments | select('match', '^comment=manual ') | list | length == 10"
+          - "comments | select('match', '^comment=manual ') | list | length == 11"
           - "comments | select('search', 'homelab') | list | length == 0"
       vars:
         comments: "{{ firewall_rules | map(attribute='arguments') | flatten | select('match', '^comment=') | list }}"

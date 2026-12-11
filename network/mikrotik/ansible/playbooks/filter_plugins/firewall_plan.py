@@ -66,11 +66,16 @@ def firewall_plan(vlans, dhcp_plan, wan_interfaces):
                 if dst_zone not in ("internet", "any") and dst_zone not in zones:
                     raise ValueError(f"Unknown destination zone for {label}: {dst_zone}")
                 protocol = rule.get("protocol")
-                port = rule.get("destination_port")
+                ports = rule.get("destination_port")
                 if protocol is not None and protocol not in ("tcp", "udp"):
                     raise ValueError(f"Invalid protocol for {label}")
-                if port is not None and (not isinstance(port, int) or isinstance(port, bool) or not 1 <= port <= 65535 or protocol not in ("tcp", "udp")):
-                    raise ValueError(f"Invalid destination port for {label}")
+                if "destination_port" in rule and (
+                    not isinstance(ports, list)
+                    or not ports
+                    or protocol not in ("tcp", "udp")
+                    or any(not isinstance(port, int) or isinstance(port, bool) or not 1 <= port <= 65535 for port in ports)
+                ):
+                    raise ValueError(f"Invalid destination ports for {label}")
 
                 src_network = IPv4Network(network["network"])
                 src_address = source.get("address", str(src_network))
@@ -101,8 +106,8 @@ def firewall_plan(vlans, dhcp_plan, wan_interfaces):
                         args.append("dst-address=" + str(dst_address))
                     if protocol is not None:
                         args.append("protocol=" + protocol)
-                    if port is not None:
-                        args.append("dst-port=" + str(port))
+                    if ports is not None:
+                        args.append("dst-port=" + ",".join(str(port) for port in ports))
                     args.append("comment=manual " + label)
                     add("forward", label + " to " + output if output is not None else label, args)
 

@@ -75,35 +75,41 @@ mikrotik_0_vlans:
           source: {zone: general}
           destination: {zone: internet}
           action: accept
-        - name: general-to-plex
+        - name: general-to-plex-tcp
           source: {zone: general}
           destination: {zone: secure, address: 192.168.4.111}
           protocol: tcp
-          destination_port: 32400
+          destination_port: [32400, 32469]
+          action: accept
+        - name: general-to-plex-udp
+          source: {zone: general}
+          destination: {zone: secure, address: 192.168.4.111}
+          protocol: udp
+          destination_port: [1900]
           action: accept
         - name: general-to-pihole-dns-udp
           source: {zone: general}
           destination: {zone: secure, address: 192.168.4.105}
           protocol: udp
-          destination_port: 53
+          destination_port: [53]
           action: accept
         - name: general-to-pihole-dns-tcp
           source: {zone: general}
           destination: {zone: secure, address: 192.168.4.105}
           protocol: tcp
-          destination_port: 53
+          destination_port: [53]
           action: accept
         - name: general-to-ha-matter-udp
           source: {zone: general}
           destination: {zone: secure, address: 192.168.4.110}
           protocol: udp
-          destination_port: 5540
+          destination_port: [5540]
           action: accept
         - name: general-to-ha-matter-tcp
           source: {zone: general}
           destination: {zone: secure, address: 192.168.4.110}
           protocol: tcp
-          destination_port: 5540
+          destination_port: [5540]
           action: accept
     dhcp_server:
       lease_time: 1h

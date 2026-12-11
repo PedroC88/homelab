@@ -19,7 +19,7 @@ class FirewallPlanTests(unittest.TestCase):
             {"interface": "vlan6", "firewall": {"name": "general", "management_access": False, "rules": [
                 {"name": "plex", "enabled": False, "source": {"zone": "general"},
                  "destination": {"zone": "secure", "address": None}, "protocol": "tcp",
-                 "destination_port": 32400, "action": "accept"},
+                 "destination_port": [32400, 32469], "action": "accept"},
             ]}},
         ]
         self.dhcp = {
@@ -32,15 +32,32 @@ class FirewallPlanTests(unittest.TestCase):
         return plugin.firewall_plan(self.vlans if vlans is None else vlans, self.dhcp, ["ether1"])
 
     def test_plex_is_disabled_until_address_is_supplied(self):
-        self.assertFalse(any("dst-port=32400" in rule["arguments"] for rule in self.plan()))
+        self.assertFalse(any("dst-port=32400,32469" in rule["arguments"] for rule in self.plan()))
         plex = self.vlans[1]["firewall"]["rules"][0]
         plex["enabled"] = True
         with self.assertRaises(AnsibleFilterError):
             self.plan()
         plex["destination"]["address"] = "192.168.4.55"
         rule = next(rule for rule in self.plan() if rule["label"] == "plex to vlan4")
-        for expected in ("src-address=192.168.6.0/24", "dst-address=192.168.4.55", "protocol=tcp", "dst-port=32400"):
+        for expected in ("src-address=192.168.6.0/24", "dst-address=192.168.4.55", "protocol=tcp", "dst-port=32400,32469"):
             self.assertIn(expected, rule["arguments"])
+
+    def test_destination_ports_are_nonempty_integer_lists_with_protocol(self):
+        plex = self.vlans[1]["firewall"]["rules"][0]
+        for ports in ([], 53, None, [0], [65536], [True], ["53"], [53, 65536]):
+            with self.subTest(ports=ports), self.assertRaises(AnsibleFilterError):
+                plex["destination_port"] = ports
+                self.plan()
+        plex["destination_port"] = [1, 65535]
+        plex.pop("protocol")
+        with self.assertRaises(AnsibleFilterError):
+            self.plan()
+        plex["protocol"] = "udp"
+        plex["enabled"] = True
+        plex["destination"]["address"] = "192.168.4.55"
+        rule = next(rule for rule in self.plan() if rule["label"] == "plex to vlan4")
+        self.assertIn("dst-port=1,65535", rule["arguments"])
+        self.assertIn("protocol=udp", rule["arguments"])
 
     def test_wrong_address_or_zone_is_rejected(self):
         plex = self.vlans[1]["firewall"]["rules"][0]
