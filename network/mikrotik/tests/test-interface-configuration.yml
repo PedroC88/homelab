@@ -1,0 +1,33 @@
+- name: Test physical interface configuration
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars_files:
+    - ../ansible/variables/configure-mikrotik-variables.yml
+  vars:
+    physical_interfaces:
+      - ether1
+      - ether2
+      - ether3
+      - ether4
+      - ether5
+      - ether6
+      - ether7
+      - ether8
+      - ether9
+      - ether10
+    bridge_ports: "{{ mikrotik_0_bridges | map(attribute='ports') | flatten }}"
+    management_interfaces: "{{ management_0_interfaces | map(attribute='interface') | list }}"
+  tasks:
+    - name: Rendering physical interface tasks
+      ansible.builtin.set_fact:
+        interface_tasks: "{{ lookup('ansible.builtin.template', playbook_dir ~ '/../ansible/playbooks/templates/configure-mikrotik-interfaces.yml') | from_yaml }}"
+      vars:
+        item: ether1
+
+    - name: Verifying enabled and disabled interfaces
+      ansible.builtin.assert:
+        that:
+          - "interface_tasks[0].loop | from_yaml | sort == ['ether1', 'ether2', 'ether5', 'ether6']"
+          - "interface_tasks[1].loop | from_yaml | sort == ['ether10', 'ether3', 'ether4', 'ether7', 'ether8', 'ether9']"
+          - "'ether5' not in (interface_tasks[1].loop | from_yaml)"

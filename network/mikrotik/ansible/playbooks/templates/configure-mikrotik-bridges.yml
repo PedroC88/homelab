@@ -1,3 +1,20 @@
+- name: Removing existing static bridge VLAN entries
+  community.routeros.command:
+    commands:
+      - >-
+        :onerror err in={
+          :foreach i in=[/interface bridge vlan find where dynamic=no] do={
+            /interface bridge vlan remove $i;
+            :put "ANSIBLE_CHANGED"
+          };
+          :if ([:len [/interface bridge vlan find where dynamic=no]] = 0) do={
+            :put "ANSIBLE_OK"
+          } else={ :put "ANSIBLE_ERROR: static bridge VLAN entries remain" }
+        } do={ :put ("ANSIBLE_ERROR: " . $err) }
+  register: removed_bridge_vlans
+  changed_when: "removed_bridge_vlans is not failed and 'ANSIBLE_CHANGED' in (removed_bridge_vlans.stdout_lines | default([[]], true) | first | default([], true))"
+  failed_when: "removed_bridge_vlans is failed or 'ANSIBLE_OK' not in (removed_bridge_vlans.stdout_lines | default([[]], true) | first | default([], true)) or ((removed_bridge_vlans.stdout_lines | default([[]], true) | first | default([], true)) | select('match', '^ANSIBLE_ERROR($|:)') | list | length > 0)"
+
 - name: Removing existing static bridge ports
   community.routeros.command:
     commands:

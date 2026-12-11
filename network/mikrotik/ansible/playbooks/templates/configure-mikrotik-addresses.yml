@@ -11,11 +11,15 @@
   community.routeros.command:
     commands:
       - >-
-        {% if item.address_id %}
-        /ip address set {{ item.address_id | community.routeros.quote_argument_value }} {{ ("interface=" ~ item.interface) | community.routeros.quote_argument }}; :put "ANSIBLE_OK"
-        {% else %}
-        /ip address add {{ ("interface=" ~ item.interface) | community.routeros.quote_argument }} {{ ("address=" ~ item.address) | community.routeros.quote_argument }}; :put "ANSIBLE_OK"
-        {% endif %}
+        :local addresses [/ip address find where {{ ("address=" ~ item.address) | community.routeros.quote_argument }}];
+        :if ([:len $addresses] = 0) do={
+          /ip address add {{ ("interface=" ~ item.interface) | community.routeros.quote_argument }} {{ ("address=" ~ item.address) | community.routeros.quote_argument }}
+        } else={
+          :if ([:len $addresses] = 1) do={
+            /ip address set [:pick $addresses 0] {{ ("interface=" ~ item.interface) | community.routeros.quote_argument }}
+          } else={ :error "Multiple matching gateway addresses" }
+        };
+        :put "ANSIBLE_OK"
   loop: "{{ dhcp_plan.configured }}"
   loop_control:
     label: "{{ item.interface }}"

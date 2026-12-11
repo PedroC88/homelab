@@ -12,7 +12,7 @@
 - name: Creating DHCP network entries
   community.routeros.command:
     commands:
-      - '/ip dhcp-server network add {{ ("address=" ~ item.network) | community.routeros.quote_argument }} {{ ("gateway=" ~ item.gateway) | community.routeros.quote_argument }} {{ ("dns-server=" ~ (mikrotik_0_dns_servers | join(","))) | community.routeros.quote_argument }}; :put "ANSIBLE_OK"'
+      - '/ip dhcp-server network add {{ ("address=" ~ item.network) | community.routeros.quote_argument }} {{ ("gateway=" ~ item.gateway) | community.routeros.quote_argument }} {{ ("dns-server=" ~ item.gateway) | community.routeros.quote_argument }}; :put "ANSIBLE_OK"'
   loop: "{{ dhcp_plan.configured }}"
   loop_control:
     label: "{{ item.interface }}"

@@ -35,7 +35,12 @@
   ansible.builtin.assert:
     that:
       - (mikrotik_0_wan_interfaces + bridge_ports + management_interfaces) | difference(physical_interfaces) | length == 0
-    fail_msg: "One or more WAN, bridge, or management interfaces are missing from the router."
+      - bridge_names | intersect(physical_interfaces) | length == 0
+    fail_msg: "A configured physical interface is missing, or a bridge name conflicts with a physical interface."
+
+- name: Validating VLAN configuration
+  ansible.builtin.set_fact:
+    vlan_plan: "{{ (mikrotik_0_vlans | default([])) | mikrotik_vlan_plan(mikrotik_0_bridges, physical_interfaces + mikrotik_0_wan_interfaces + management_interfaces) }}"
 
 - name: Checking that the management interface is not a bridge port
   community.routeros.command:

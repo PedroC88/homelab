@@ -1,7 +1,7 @@
 - name: Configuring DHCP clients on WAN interfaces
   community.routeros.command:
     commands:
-      - ':local clients [/ip dhcp-client find where {{ ("interface=" ~ item) | community.routeros.quote_argument }}]; :if ([:len $clients] = 0) do={ /ip dhcp-client add {{ ("interface=" ~ item) | community.routeros.quote_argument }} disabled=no; :put "ANSIBLE_CHANGED" } else={ :foreach i in=$clients do={ :if ([/ip dhcp-client get $i disabled] = true) do={ /ip dhcp-client enable $i; :put "ANSIBLE_CHANGED" } } }; :put "ANSIBLE_OK"'
+      - ':local clients [/ip dhcp-client find where {{ ("interface=" ~ item) | community.routeros.quote_argument }}]; :if ([:len $clients] = 0) do={ /ip dhcp-client add {{ ("interface=" ~ item) | community.routeros.quote_argument }} disabled=no use-peer-dns=yes add-default-route=yes; :put "ANSIBLE_CHANGED" } else={ :foreach i in=$clients do={ :if (([/ip dhcp-client get $i disabled] = true) or ([/ip dhcp-client get $i use-peer-dns] != true) or ([/ip dhcp-client get $i add-default-route] != "yes")) do={ /ip dhcp-client set $i disabled=no use-peer-dns=yes add-default-route=yes; :put "ANSIBLE_CHANGED" } } }; :put "ANSIBLE_OK"'
   loop: "{{ mikrotik_0_wan_interfaces }}"
   register: wan_dhcp
   changed_when: "wan_dhcp is not failed and 'ANSIBLE_CHANGED' in (wan_dhcp.stdout_lines | default([[]], true) | first | default([], true))"

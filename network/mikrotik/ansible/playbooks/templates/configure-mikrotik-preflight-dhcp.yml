@@ -16,4 +16,11 @@
 
 - name: Validating DHCP configuration and planning cleanup
   ansible.builtin.set_fact:
-    dhcp_plan: "{{ current_dhcp.stdout_lines[0] | mikrotik_dhcp_plan(management_0_interfaces, mikrotik_0_bridges, mikrotik_0_dns_servers) }}"
+    dhcp_plan: "{{ current_dhcp.stdout_lines[0] | mikrotik_dhcp_plan(management_0_interfaces, mikrotik_0_bridges, mikrotik_0_upstream_dns, mikrotik_0_vlans | default([]), mikrotik_0_wan_interfaces) }}"
+
+- name: Warning about WAN interfaces without IPv4 addresses
+  ansible.builtin.debug:
+    msg: "WARNING: WAN interface {{ item }} has no IPv4 address in the router snapshot; subnet overlap cannot be verified, and a later DHCP lease may conflict."
+  loop: "{{ dhcp_plan.wan_without_addresses }}"
+  loop_control:
+    label: "{{ item }}"

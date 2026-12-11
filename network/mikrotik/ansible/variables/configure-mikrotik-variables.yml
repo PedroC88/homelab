@@ -5,45 +5,109 @@ management_0_interfaces:
   network: 192.168.88.0
   default_gateway: 192.168.88.1
 
+mikrotik_0_ip_services:
+- winbox
+- ssh
+
 mikrotik_0_wan_interfaces:
 - ether1
 
-mikrotik_0_dns_servers:
+mikrotik_0_upstream_dns:
 - 192.168.4.105
-- 10.0.0.1
 
 # Reset removes non-management DHCP servers, IP pools, and DHCP network entries.
 mikrotik_0_bridges:
-- name: general
-  ports:
-  - ether6
-  - ether7
-  - ether8
-  - ether9
-  - ether10
-  dhcp_server:
-    interface: general
-    lease_time: 1h
-    network: 192.168.4.0/24
-    address_pools:
-      - 192.168.4.10-192.168.4.99
-    default_gateway: 192.168.4.1
-
-- name: secure
+- name: lan
   ports:
   - ether2
-  - ether3
-  - ether4
-  #- ether5
-  dhcp_server:
-    interface: secure
-    lease_time: 1h
-    network: 192.168.6.0/24
-    address_pools:
-      - 192.168.6.20-192.168.6.254
-    default_gateway: 192.168.6.1
+  - ether6
 
-mikrotik_0_ip_services:
-- winbox
-- www
-- ssh
+mikrotik_0_vlans:
+  - id: 4
+    name: secure
+    interface: vlan4-secure
+    bridge: lan
+    tagged_ports:
+      - lan
+      - ether2
+    untagged_ports: []
+    firewall:
+      name: secure
+      management_access: true
+      rules:
+        - name: secure-to-any
+          source: {zone: secure}
+          destination: {zone: any}
+          action: accept
+    dhcp_server:
+      lease_time: 1h
+      network: 192.168.4.0/24
+      address_pools:
+        - 192.168.4.20-192.168.4.80
+      default_gateway: 192.168.4.1
+
+  - id: 6
+    name: general
+    interface: vlan6-general
+    bridge: lan
+    tagged_ports:
+      - lan
+      - ether2
+    untagged_ports:
+      - ether6
+    firewall:
+      name: general
+      management_access: true
+      rules:
+        - name: general-deny-wan-private-10
+          source: {zone: general}
+          destination: {zone: internet, address: 10.0.0.0/8}
+          action: drop
+        - name: general-deny-wan-private-172
+          source: {zone: general}
+          destination: {zone: internet, address: 172.16.0.0/12}
+          action: drop
+        - name: general-deny-wan-private-192
+          source: {zone: general}
+          destination: {zone: internet, address: 192.168.0.0/16}
+          action: drop
+        - name: general-to-internet
+          source: {zone: general}
+          destination: {zone: internet}
+          action: accept
+        - name: general-to-plex
+          source: {zone: general}
+          destination: {zone: secure, address: 192.168.4.111}
+          protocol: tcp
+          destination_port: 32400
+          action: accept
+        - name: general-to-pihole-dns-udp
+          source: {zone: general}
+          destination: {zone: secure, address: 192.168.4.105}
+          protocol: udp
+          destination_port: 53
+          action: accept
+        - name: general-to-pihole-dns-tcp
+          source: {zone: general}
+          destination: {zone: secure, address: 192.168.4.105}
+          protocol: tcp
+          destination_port: 53
+          action: accept
+        - name: general-to-ha-matter-udp
+          source: {zone: general}
+          destination: {zone: secure, address: 192.168.4.110}
+          protocol: udp
+          destination_port: 5540
+          action: accept
+        - name: general-to-ha-matter-tcp
+          source: {zone: general}
+          destination: {zone: secure, address: 192.168.4.110}
+          protocol: tcp
+          destination_port: 5540
+          action: accept
+    dhcp_server:
+      lease_time: 1h
+      network: 192.168.6.0/24
+      address_pools:
+        - 192.168.6.10-192.168.6.99
+      default_gateway: 192.168.6.1

@@ -1,0 +1,27 @@
+- name: Configuring upstream DNS, remote requests, and the cache size
+  community.routeros.command:
+    commands:
+      - >-
+        :local currentServers "";
+        :foreach server in=[/ip dns get servers] do={
+          :if ([:len $currentServers] > 0) do={ :set currentServers ($currentServers . ",") };
+          :set currentServers ($currentServers . $server)
+        };
+        :local desiredServers {{ (mikrotik_0_upstream_dns | join(",")) | to_json }};
+        :if (($currentServers != $desiredServers) or ([/ip dns get allow-remote-requests] != true) or ([/ip dns get cache-size] != 4096) or ([:len [/ip dns get use-doh-server]] > 0)) do={
+          /ip dns set {{ ("servers=" ~ (mikrotik_0_upstream_dns | join(","))) | community.routeros.quote_argument }} allow-remote-requests=yes cache-size=4096KiB use-doh-server="";
+          :set currentServers "";
+          :foreach server in=[/ip dns get servers] do={
+            :if ([:len $currentServers] > 0) do={ :set currentServers ($currentServers . ",") };
+            :set currentServers ($currentServers . $server)
+          };
+          :if (($currentServers = $desiredServers) and ([/ip dns get allow-remote-requests] = true) and ([/ip dns get cache-size] = 4096) and ([:len [/ip dns get use-doh-server]] = 0)) do={
+            :put "ANSIBLE_CHANGED"
+          } else={
+            :put "ANSIBLE_ERROR"
+          }
+        };
+        :put "ANSIBLE_OK"
+  register: dns_settings
+  changed_when: "dns_settings is not failed and 'ANSIBLE_CHANGED' in (dns_settings.stdout_lines | default([[]], true) | first | default([], true))"
+  failed_when: "dns_settings is failed or 'ANSIBLE_OK' not in (dns_settings.stdout_lines | default([[]], true) | first | default([], true)) or 'ANSIBLE_ERROR' in (dns_settings.stdout_lines | default([[]], true) | first | default([], true))"

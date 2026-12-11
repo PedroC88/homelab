@@ -1,0 +1,52 @@
+- name: Test optional bridge DHCP configuration
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars_files:
+    - ../ansible/variables/configure-mikrotik-variables.yml
+  tasks:
+    - name: Planning DHCP using the configured bridges
+      ansible.builtin.set_fact:
+        plan: "{{ ['ANSIBLE_OK'] | mikrotik_dhcp_plan(management_0_interfaces, mikrotik_0_bridges, mikrotik_0_upstream_dns) }}"
+
+    - name: Verifying DHCP is planned only for bridges with a DHCP block
+      ansible.builtin.assert:
+        that:
+          - "plan.configured | map(attribute='interface') | list == mikrotik_0_bridges | selectattr('dhcp_server', 'defined') | map(attribute='name') | list"
+
+    - name: Planning a bridge without DHCP
+      ansible.builtin.set_fact:
+        no_dhcp_plan: "{{ ['ANSIBLE_OK'] | mikrotik_dhcp_plan(management_0_interfaces, [{'name': 'no-dhcp', 'ports': ['ether2']}], mikrotik_0_upstream_dns) }}"
+
+    - name: Verifying the bridge has no DHCP or gateway plan
+      ansible.builtin.assert:
+        that:
+          - no_dhcp_plan.configured | length == 0
+
+    - name: Planning DHCP with a WAN address snapshot
+      ansible.builtin.set_fact:
+        wan_plan: "{{ ['ANSIBLE_ADDRESS|*1|ether1|10.0.0.2/24'] | mikrotik_dhcp_plan(management_0_interfaces, mikrotik_0_bridges, mikrotik_0_upstream_dns, mikrotik_0_vlans, ['ether1', 'ether9']) }}"
+
+    - name: Verifying WAN addresses and missing interfaces are recorded
+      ansible.builtin.assert:
+        that:
+          - wan_plan.wan_without_addresses == ['ether9']
+          - wan_plan.configured | map(attribute='interface') | list == (mikrotik_0_bridges | selectattr('dhcp_server', 'defined') | map(attribute='name') | list) + (mikrotik_0_vlans | selectattr('dhcp_server', 'defined') | map(attribute='interface') | list)
+
+    - name: Rendering production DHCP preflight tasks
+      ansible.builtin.set_fact:
+        preflight_tasks: "{{ lookup('ansible.builtin.template', playbook_dir ~ '/../ansible/playbooks/templates/configure-mikrotik-preflight-dhcp.yml') | from_yaml }}"
+      vars:
+        current_dhcp:
+          stdout_lines:
+            - ['ANSIBLE_ADDRESS|*1|ether1|10.0.0.2/24']
+        management_interfaces: "{{ management_0_interfaces | map(attribute='interface') | list }}"
+        dhcp_plan: "{{ wan_plan }}"
+        item: ether9
+
+    - name: Verifying the production preflight emits a missing WAN warning
+      ansible.builtin.assert:
+        that:
+          - "'ether9' in preflight_tasks[2].loop"
+          - "'WARNING:' in preflight_tasks[2]['ansible.builtin.debug'].msg"
+          - "'ether9' in preflight_tasks[2]['ansible.builtin.debug'].msg"

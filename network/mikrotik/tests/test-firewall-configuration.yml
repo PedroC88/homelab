@@ -1,0 +1,88 @@
+- name: Test VLAN firewall policy
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars_files:
+    - ../ansible/variables/configure-mikrotik-variables.yml
+  vars:
+    templates: "{{ playbook_dir }}/../ansible/playbooks/templates"
+  tasks:
+    - name: Planning DHCP and firewall networks
+      ansible.builtin.set_fact:
+        dhcp_plan: "{{ ['ANSIBLE_OK'] | mikrotik_dhcp_plan(management_0_interfaces, mikrotik_0_bridges, mikrotik_0_upstream_dns, mikrotik_0_vlans) }}"
+
+    - name: Planning firewall policy
+      ansible.builtin.import_tasks: ../ansible/playbooks/templates/configure-mikrotik-preflight-firewall.yml
+
+    - name: Verifying default and VLAN policy
+      ansible.builtin.assert:
+        that:
+          - "firewall_rules | length == 27"
+          - "firewall_rules | selectattr('label', 'equalto', 'input established and related') | length == 1"
+          - "firewall_rules | selectattr('label', 'equalto', 'forward invalid') | length == 1"
+          - "firewall_rules | selectattr('label', 'equalto', 'vlan4-secure DNS udp') | length == 1"
+          - "firewall_rules | selectattr('label', 'equalto', 'vlan6-general DNS tcp') | length == 1"
+          - "firewall_rules | selectattr('label', 'equalto', 'vlan4-secure DHCP') | length == 1"
+          - "firewall_rules | selectattr('label', 'equalto', 'WAN DHCP ether1') | length == 1"
+          - "firewall_rules | selectattr('label', 'equalto', 'management to vlan4-secure') | length == 1"
+          - "firewall_rules | selectattr('label', 'equalto', 'management to vlan6-general') | length == 1"
+          - "(firewall_rules | selectattr('label', 'equalto', 'secure-to-any') | map(attribute='arguments') | first) == ['chain=forward', 'action=accept', 'in-interface=vlan4-secure', 'src-address=192.168.4.0/24', 'comment=manual secure-to-any']"
+          - "(firewall_rules | selectattr('label', 'equalto', 'general-to-internet to ether1') | map(attribute='arguments') | first) == ['chain=forward', 'action=accept', 'in-interface=vlan6-general', 'src-address=192.168.6.0/24', 'out-interface=ether1', 'comment=manual general-to-internet']"
+          - "(firewall_rules | selectattr('label', 'equalto', 'general-deny-wan-private-10 to ether1') | map(attribute='arguments') | first) == ['chain=forward', 'action=drop', 'in-interface=vlan6-general', 'src-address=192.168.6.0/24', 'out-interface=ether1', 'dst-address=10.0.0.0/8', 'comment=manual general-deny-wan-private-10']"
+          - "(firewall_rules | selectattr('label', 'equalto', 'general-deny-wan-private-172 to ether1') | map(attribute='arguments') | first) == ['chain=forward', 'action=drop', 'in-interface=vlan6-general', 'src-address=192.168.6.0/24', 'out-interface=ether1', 'dst-address=172.16.0.0/12', 'comment=manual general-deny-wan-private-172']"
+          - "(firewall_rules | selectattr('label', 'equalto', 'general-deny-wan-private-192 to ether1') | map(attribute='arguments') | first) == ['chain=forward', 'action=drop', 'in-interface=vlan6-general', 'src-address=192.168.6.0/24', 'out-interface=ether1', 'dst-address=192.168.0.0/16', 'comment=manual general-deny-wan-private-192']"
+          - "(firewall_rules | selectattr('label', 'equalto', 'general-to-plex to vlan4-secure') | map(attribute='arguments') | first) == ['chain=forward', 'action=accept', 'in-interface=vlan6-general', 'src-address=192.168.6.0/24', 'out-interface=vlan4-secure', 'dst-address=192.168.4.111', 'protocol=tcp', 'dst-port=32400', 'comment=manual general-to-plex']"
+          - "(firewall_rules | selectattr('label', 'equalto', 'general-to-pihole-dns-udp to vlan4-secure') | map(attribute='arguments') | first) == ['chain=forward', 'action=accept', 'in-interface=vlan6-general', 'src-address=192.168.6.0/24', 'out-interface=vlan4-secure', 'dst-address=192.168.4.105', 'protocol=udp', 'dst-port=53', 'comment=manual general-to-pihole-dns-udp']"
+          - "(firewall_rules | selectattr('label', 'equalto', 'general-to-pihole-dns-tcp to vlan4-secure') | map(attribute='arguments') | first) == ['chain=forward', 'action=accept', 'in-interface=vlan6-general', 'src-address=192.168.6.0/24', 'out-interface=vlan4-secure', 'dst-address=192.168.4.105', 'protocol=tcp', 'dst-port=53', 'comment=manual general-to-pihole-dns-tcp']"
+          - "(firewall_rules | selectattr('label', 'equalto', 'general-to-ha-matter-udp to vlan4-secure') | map(attribute='arguments') | first) == ['chain=forward', 'action=accept', 'in-interface=vlan6-general', 'src-address=192.168.6.0/24', 'out-interface=vlan4-secure', 'dst-address=192.168.4.110', 'protocol=udp', 'dst-port=5540', 'comment=manual general-to-ha-matter-udp']"
+          - "(firewall_rules | selectattr('label', 'equalto', 'general-to-ha-matter-tcp to vlan4-secure') | map(attribute='arguments') | first) == ['chain=forward', 'action=accept', 'in-interface=vlan6-general', 'src-address=192.168.6.0/24', 'out-interface=vlan4-secure', 'dst-address=192.168.4.110', 'protocol=tcp', 'dst-port=5540', 'comment=manual general-to-ha-matter-tcp']"
+          - "firewall_rules | selectattr('chain', 'equalto', 'forward') | selectattr('arguments', 'contains', 'in-interface=vlan6-general') | list | length == 9"
+          - "(firewall_rules | map(attribute='label') | list).index('general-deny-wan-private-10 to ether1') < (firewall_rules | map(attribute='label') | list).index('general-to-internet to ether1')"
+          - "(firewall_rules | map(attribute='label') | list).index('general-deny-wan-private-172 to ether1') < (firewall_rules | map(attribute='label') | list).index('general-to-internet to ether1')"
+          - "(firewall_rules | map(attribute='label') | list).index('general-deny-wan-private-192 to ether1') < (firewall_rules | map(attribute='label') | list).index('general-to-internet to ether1')"
+          - "(firewall_rules | selectattr('chain', 'equalto', 'forward') | list | first).label == 'forward established and related'"
+          - "(firewall_rules | selectattr('chain', 'equalto', 'forward') | list | last).label == 'forward default drop'"
+
+    - name: Verifying firewall comment origins
+      ansible.builtin.assert:
+        that:
+          - "comments | select('match', '^comment=automatic ') | list | length == 17"
+          - "comments | select('match', '^comment=manual ') | list | length == 10"
+          - "comments | select('search', 'homelab') | list | length == 0"
+      vars:
+        comments: "{{ firewall_rules | map(attribute='arguments') | flatten | select('match', '^comment=') | list }}"
+
+    - name: Reading firewall and NAT task definitions
+      ansible.builtin.set_fact:
+        filter_tasks: "{{ lookup('ansible.builtin.file', templates ~ '/configure-mikrotik-firewall.yml') | from_yaml }}"
+        nat_tasks: "{{ lookup('ansible.builtin.file', templates ~ '/configure-mikrotik-nat.yml') | from_yaml }}"
+
+    - name: Verifying staging and NAT comment identifiers
+      ansible.builtin.assert:
+        that:
+          - "'comment=\"automatic staging input drop\"' in filter_tasks[0]['community.routeros.command'].commands[0]"
+          - "'comment=\"automatic staging forward drop\"' in filter_tasks[0]['community.routeros.command'].commands[0]"
+          - "'comment=\"homelab staging input drop\"' in filter_tasks[0]['community.routeros.command'].commands[0]"
+          - "'comment=\"homelab staging forward drop\"' in filter_tasks[0]['community.routeros.command'].commands[0]"
+          - "'comment=\"automatic temporary management\"' in filter_tasks[1]['community.routeros.command'].commands[0]"
+          - "'comment=automatic staging ' in filter_tasks[2]['community.routeros.command'].commands[0]"
+          - "'automatic temporary management' in filter_tasks[3]['community.routeros.command'].commands[0]"
+          - "'automatic staging input drop' in filter_tasks[3]['community.routeros.command'].commands[0]"
+          - "'automatic staging forward drop' in filter_tasks[3]['community.routeros.command'].commands[0]"
+          - "'comment=automatic staging ' in filter_tasks[4]['community.routeros.command'].commands[0]"
+          - "'comment=automatic staging ' in filter_tasks[5]['community.routeros.command'].commands[0]"
+          - "'comment=\"automatic temporary management\"' in filter_tasks[6]['community.routeros.command'].commands[0]"
+          - "'comment=\"automatic WAN masquerade\"' in nat_tasks[1]['community.routeros.command'].commands[0]"
+
+    - name: Planning without General management access
+      ansible.builtin.set_fact:
+        restricted: "{{ test_vlans | mikrotik_firewall_plan(dhcp_plan, mikrotik_0_wan_interfaces) }}"
+      vars:
+        general: "{{ mikrotik_0_vlans[1] | combine({'firewall': mikrotik_0_vlans[1].firewall | combine({'management_access': false})}) }}"
+        test_vlans: "{{ [mikrotik_0_vlans[0], general] }}"
+
+    - name: Verifying management access toggle
+      ansible.builtin.assert:
+        that:
+          - "restricted | selectattr('label', 'equalto', 'management to vlan4-secure') | length == 1"
+          - "restricted | selectattr('label', 'equalto', 'management to vlan6-general') | length == 0"

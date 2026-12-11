@@ -1,0 +1,24 @@
+- name: Replacing existing NAT rules
+  community.routeros.command:
+    commands:
+      - >-
+        :onerror err in={
+          :foreach i in=[/ip firewall nat find] do={ /ip firewall nat remove $i };
+          :put "ANSIBLE_OK"
+        } do={ :put ("ANSIBLE_ERROR: " . $err) }
+  register: nat_cleanup
+  changed_when: "nat_cleanup is not failed and 'ANSIBLE_OK' in (nat_cleanup.stdout_lines | default([[]], true) | first | default([], true))"
+  failed_when: "nat_cleanup is failed or 'ANSIBLE_OK' not in (nat_cleanup.stdout_lines | default([[]], true) | first | default([], true))"
+
+- name: Creating WAN masquerade rules
+  community.routeros.command:
+    commands:
+      - >-
+        :onerror err in={
+          /ip firewall nat add chain=srcnat action=masquerade {{ ("out-interface=" ~ item) | community.routeros.quote_argument }} comment="automatic WAN masquerade";
+          :put "ANSIBLE_OK"
+        } do={ :put ("ANSIBLE_ERROR: " . $err) }
+  loop: "{{ mikrotik_0_wan_interfaces }}"
+  register: nat_rule
+  changed_when: "nat_rule is not failed and 'ANSIBLE_OK' in (nat_rule.stdout_lines | default([[]], true) | first | default([], true))"
+  failed_when: "nat_rule is failed or 'ANSIBLE_OK' not in (nat_rule.stdout_lines | default([[]], true) | first | default([], true))"

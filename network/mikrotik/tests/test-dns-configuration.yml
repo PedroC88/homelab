@@ -1,0 +1,65 @@
+- name: Test DNS and DHCP command rendering
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    templates: "{{ playbook_dir }}/../ansible/playbooks/templates"
+    mikrotik_0_upstream_dns:
+      - 192.0.2.53
+      - 198.51.100.53
+    item:
+      network: 192.168.4.0/24
+      gateway: 192.168.4.1
+      interface: secure
+      pool: secure-pool
+      ranges: 192.168.4.20-192.168.4.254
+      lease_time: 1h
+    dhcp_plan:
+      configured: []
+  tasks:
+    - name: Rendering DNS and DHCP tasks
+      ansible.builtin.set_fact:
+        dns_tasks: "{{ lookup('ansible.builtin.template', templates ~ '/configure-mikrotik-dns.yml') | from_yaml }}"
+        dhcp_tasks: "{{ lookup('ansible.builtin.template', templates ~ '/configure-mikrotik-dhcp-servers.yml') | from_yaml }}"
+
+    - name: Verifying upstream and client DNS commands
+      ansible.builtin.assert:
+        that:
+          - "':local desiredServers \"192.0.2.53,198.51.100.53\"' in dns_tasks[0]['community.routeros.command'].commands[0]"
+          - "'servers=192.0.2.53,198.51.100.53' in dns_tasks[0]['community.routeros.command'].commands[0]"
+          - "'use-doh-server=\"\"' in dns_tasks[0]['community.routeros.command'].commands[0]"
+          - "'cache-size=4096KiB' in dns_tasks[0]['community.routeros.command'].commands[0]"
+          - "'allow-remote-requests=yes' in dns_tasks[0]['community.routeros.command'].commands[0]"
+          - "'gateway=192.168.4.1' in dhcp_tasks[1]['community.routeros.command'].commands[0]"
+          - "'dns-server=192.168.4.1' in dhcp_tasks[1]['community.routeros.command'].commands[0]"
+          - "'192.0.2.53' not in dhcp_tasks[1]['community.routeros.command'].commands[0]"
+          - "'198.51.100.53' not in dhcp_tasks[1]['community.routeros.command'].commands[0]"
+
+    - name: Rendering a single upstream DNS server
+      ansible.builtin.set_fact:
+        dns_tasks: "{{ lookup('ansible.builtin.template', templates ~ '/configure-mikrotik-dns.yml') | from_yaml }}"
+      vars:
+        mikrotik_0_upstream_dns:
+          - 192.0.2.53
+
+    - name: Verifying the single upstream DNS value is a string
+      ansible.builtin.assert:
+        that:
+          - "':local desiredServers \"192.0.2.53\"' in dns_tasks[0]['community.routeros.command'].commands[0]"
+          - "'servers=192.0.2.53' in dns_tasks[0]['community.routeros.command'].commands[0]"
+
+    - name: Rendering WAN DHCP client tasks
+      ansible.builtin.set_fact:
+        wan_tasks: "{{ lookup('ansible.builtin.template', templates ~ '/configure-mikrotik-wan.yml') | from_yaml }}"
+      vars:
+        item: ether1
+        mikrotik_0_wan_interfaces:
+          - ether1
+
+    - name: Verifying peer DNS and default routes for new and existing clients
+      ansible.builtin.assert:
+        that:
+          - "'add interface=ether1 disabled=no use-peer-dns=yes add-default-route=yes' in wan_tasks[0]['community.routeros.command'].commands[0]"
+          - "'[/ip dhcp-client get $i use-peer-dns] != true' in wan_tasks[0]['community.routeros.command'].commands[0]"
+          - "'[/ip dhcp-client get $i add-default-route] != \"yes\"' in wan_tasks[0]['community.routeros.command'].commands[0]"
+          - "'set $i disabled=no use-peer-dns=yes add-default-route=yes' in wan_tasks[0]['community.routeros.command'].commands[0]"

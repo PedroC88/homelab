@@ -1,0 +1,74 @@
+- name: Test route and bridge VLAN cleanup
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - name: Reading cleanup task definitions
+      ansible.builtin.set_fact:
+        route_tasks: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/../ansible/playbooks/templates/configure-mikrotik-routes.yml') | from_yaml }}"
+        bridge_tasks: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/../ansible/playbooks/templates/configure-mikrotik-bridges.yml') | from_yaml }}"
+        plays: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/../ansible/playbooks/configure-mikrotik.yml') | from_yaml }}"
+
+    - name: Verifying route cleanup targets and reports failures
+      ansible.builtin.assert:
+        that:
+          - "route_tasks[0]['community.routeros.command'].commands[0].count('/ip route find where static && dynamic=no && dst-address!=\"0.0.0.0/0\"') == 2"
+          - "'/ip route remove $i' in route_tasks[0]['community.routeros.command'].commands[0]"
+          - "':onerror err in=' in route_tasks[0]['community.routeros.command'].commands[0]"
+          - "'ANSIBLE_CHANGED' in route_tasks[0].changed_when"
+          - "'ANSIBLE_ERROR' in route_tasks[0].failed_when"
+
+    - name: Verifying static VLAN cleanup precedes bridge recreation
+      ansible.builtin.assert:
+        that:
+          - "bridge_tasks[0]['community.routeros.command'].commands[0].count('/interface bridge vlan find where dynamic=no') == 2"
+          - "'/interface bridge vlan remove $i' in bridge_tasks[0]['community.routeros.command'].commands[0]"
+          - "':onerror err in=' in bridge_tasks[0]['community.routeros.command'].commands[0]"
+          - "'ANSIBLE_CHANGED' in bridge_tasks[0].changed_when"
+          - "'ANSIBLE_ERROR' in bridge_tasks[0].failed_when"
+          - "'/interface bridge remove $i' in bridge_tasks[2]['community.routeros.command'].commands[0]"
+
+    - name: Verifying cleanup occurs after preflights and before network recreation
+      ansible.builtin.assert:
+        that:
+          - "task_names.index('Planning DHCP configuration') < task_names.index('Removing obsolete static routes')"
+          - "task_names.index('Validating firewall configuration') < task_names.index('Removing obsolete static routes')"
+          - "task_names.index('Removing obsolete static routes') < task_names.index('Configuring bridges')"
+          - "task_names.index('Configuring bridges') < task_names.index('Configuring VLANs')"
+          - "task_names.index('Configuring VLANs') < task_names.index('Configuring bridge addresses')"
+      vars:
+        task_names: "{{ plays[1].tasks | map(attribute='name') | list }}"
+
+    - name: Checking cleanup result markers
+      ansible.builtin.assert:
+        that:
+          - "route_tasks[0].failed_when | replace('removed_static_routes', 'item.result') == bridge_tasks[0].failed_when | replace('removed_bridge_vlans', 'item.result')"
+          - "route_tasks[0].failed_when | replace('removed_static_routes', 'item.result') == expected_failed_when"
+          - "(item.result is failed or 'ANSIBLE_OK' not in (item.result.stdout_lines | default([[]], true) | first | default([], true)) or ((item.result.stdout_lines | default([[]], true) | first | default([], true)) | select('match', '^ANSIBLE_ERROR($|:)') | list | length > 0)) == item.failed"
+          - "(item.result is not failed and 'ANSIBLE_CHANGED' in (item.result.stdout_lines | default([[]], true) | first | default([], true))) == item.changed"
+      vars:
+        expected_failed_when: "item.result is failed or 'ANSIBLE_OK' not in (item.result.stdout_lines | default([[]], true) | first | default([], true)) or ((item.result.stdout_lines | default([[]], true) | first | default([], true)) | select('match', '^ANSIBLE_ERROR($|:)') | list | length > 0)"
+      loop:
+        - result:
+            stdout: [":onerror err in={\n{... } else={ :put \"ANSIBLE_ERROR: static routes remain\" }\nANSIBLE_CHANGED\nANSIBLE_OK"]
+            stdout_lines: [[":onerror err in={", "{... } else={ :put \"ANSIBLE_ERROR: static routes remain\" }", ANSIBLE_CHANGED, ANSIBLE_OK]]
+          failed: false
+          changed: true
+        - result: {stdout: [ANSIBLE_OK], stdout_lines: [[ANSIBLE_OK]]}
+          failed: false
+          changed: false
+        - result: {stdout: ["ANSIBLE_CHANGED\nANSIBLE_OK"], stdout_lines: [[ANSIBLE_CHANGED, ANSIBLE_OK]]}
+          failed: false
+          changed: true
+        - result: {stdout: ["ANSIBLE_ERROR: removal failed"], stdout_lines: [["ANSIBLE_ERROR: removal failed"]]}
+          failed: true
+          changed: false
+        - result: {stdout: ["ANSIBLE_OK\nANSIBLE_ERROR: removal failed"], stdout_lines: [[ANSIBLE_OK, "ANSIBLE_ERROR: removal failed"]]}
+          failed: true
+          changed: false
+        - result: {}
+          failed: true
+          changed: false
+        - result: {failed: true}
+          failed: true
+          changed: false

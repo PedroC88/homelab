@@ -3,12 +3,12 @@ from ipaddress import IPv4Address, IPv4Interface, IPv4Network
 from ansible.errors import AnsibleFilterError
 
 
-def dhcp_plan(lines, management, bridges, dns_servers):
+def dhcp_plan(lines, management, bridges, dns_servers, vlans=None, wan_interfaces=None):
     try:
         management_names = {item["interface"] for item in management}
         management_networks = [IPv4Interface(item["ip_address"]).network for item in management]
         if not dns_servers:
-            raise ValueError("DHCP DNS servers must be specified")
+            raise ValueError("Upstream DNS servers must be specified")
         for dns in dns_servers:
             IPv4Address(dns)
 
@@ -28,6 +28,19 @@ def dhcp_plan(lines, management, bridges, dns_servers):
                 if len(parts) != count + 1 or not all(required):
                     raise ValueError(f"Invalid router state: {line}")
                 target.append(parts[1:])
+
+        wan_interfaces = wan_interfaces or []
+        wan_networks = []
+        for _, interface, address in addresses:
+            if interface in wan_interfaces:
+                wan_networks.append((interface, IPv4Interface(address).network))
+        wan_with_addresses = {interface for interface, _ in wan_networks}
+        for item, network in zip(management, management_networks):
+            for interface, wan_network in wan_networks:
+                if network.overlaps(wan_network):
+                    raise ValueError(
+                        f"Management subnet {network} on {item['interface']} overlaps WAN {interface} subnet {wan_network}"
+                    )
 
         management_server_ids = {row[0] for row in management_servers}
         if not management_server_ids.issubset({row[0] for row in servers}):
@@ -57,7 +70,16 @@ def dhcp_plan(lines, management, bridges, dns_servers):
 
         configured_networks = []
         configured = []
-        for bridge in bridges:
+        interfaces = list(bridges)
+        for vlan in vlans or []:
+            if "dhcp_server" in vlan:
+                interfaces.append({
+                    "name": vlan["interface"],
+                    "dhcp_server": {**vlan["dhcp_server"], "interface": vlan["interface"]},
+                })
+        for bridge in interfaces:
+            if "dhcp_server" not in bridge:
+                continue
             name, dhcp = bridge["name"], bridge["dhcp_server"]
             if dhcp["interface"] != name:
                 raise ValueError(f"DHCP interface must match bridge {name}")
@@ -68,6 +90,9 @@ def dhcp_plan(lines, management, bridges, dns_servers):
             gateway = IPv4Address(dhcp["default_gateway"])
             if any(subnet.overlaps(other) for other in management_networks + configured_networks):
                 raise ValueError(f"DHCP subnet {subnet} overlaps another configured or management subnet")
+            for interface, wan_network in wan_networks:
+                if subnet.overlaps(wan_network):
+                    raise ValueError(f"DHCP subnet {subnet} on {name} overlaps WAN {interface} subnet {wan_network}")
             if gateway not in subnet or gateway in (subnet.network_address, subnet.broadcast_address):
                 raise ValueError(f"Invalid gateway {gateway} for {subnet}")
             ranges = dhcp["address_pools"]
@@ -105,7 +130,12 @@ def dhcp_plan(lines, management, bridges, dns_servers):
             "servers": [identifier for identifier, _, _, _ in servers if identifier not in management_server_ids],
             "pools": [identifier for identifier, name, _ in pools if name not in protected_pools],
             "networks": [identifier for identifier, _ in networks if identifier not in protected_networks],
+            "management": [
+                {"interface": item["interface"], "network": str(network)}
+                for item, network in zip(management, management_networks)
+            ],
             "configured": configured,
+            "wan_without_addresses": [interface for interface in wan_interfaces if interface not in wan_with_addresses],
         }
     except (KeyError, TypeError, ValueError) as exc:
         raise AnsibleFilterError(f"Cannot prepare DHCP configuration: {exc}") from exc

@@ -1,8 +1,8 @@
-- name: Enabling configured WAN and bridge interfaces
+- name: Enabling configured WAN, bridge, and management interfaces
   community.routeros.command:
     commands:
       - ':foreach i in=[/interface ethernet find where {{ ("name=" ~ item) | community.routeros.quote_argument }} disabled=yes] do={ /interface ethernet enable $i; :put "ANSIBLE_CHANGED" }; :put "ANSIBLE_OK"'
-  loop: "{{ mikrotik_0_wan_interfaces + bridge_ports }}"
+  loop: "{{ mikrotik_0_wan_interfaces + bridge_ports + management_interfaces }}"
   register: enabled_interface
   changed_when: "enabled_interface is not failed and 'ANSIBLE_CHANGED' in (enabled_interface.stdout_lines | default([[]], true) | first | default([], true))"
   failed_when: "enabled_interface is failed or 'ANSIBLE_OK' not in (enabled_interface.stdout_lines | default([[]], true) | first | default([], true)) or 'ANSIBLE_ERROR' in (enabled_interface.stdout_lines | default([[]], true) | first | default([], true))"

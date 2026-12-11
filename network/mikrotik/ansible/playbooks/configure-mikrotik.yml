@@ -62,23 +62,62 @@
     - name: Planning DHCP configuration
       ansible.builtin.import_tasks: templates/configure-mikrotik-preflight-dhcp.yml
 
+    - name: Validating firewall configuration
+      ansible.builtin.import_tasks: templates/configure-mikrotik-preflight-firewall.yml
+
+    - name: Disabling IPv6 on the router
+      community.routeros.command:
+        commands:
+          - ':if (([/ipv6 settings get disable-ipv6] != true) or ([/ipv6 settings get forward] != false)) do={ /ipv6 settings set disable-ipv6=yes forward=no; :if (([/ipv6 settings get disable-ipv6] = true) and ([/ipv6 settings get forward] = false)) do={ :put "ANSIBLE_CHANGED" } else={ :put "ANSIBLE_ERROR" } }; :put "ANSIBLE_OK"'
+      register: ipv6_settings
+      changed_when: "ipv6_settings is not failed and 'ANSIBLE_CHANGED' in (ipv6_settings.stdout_lines | default([[]], true) | first | default([], true))"
+      failed_when: "ipv6_settings is failed or 'ANSIBLE_OK' not in (ipv6_settings.stdout_lines | default([[]], true) | first | default([], true)) or 'ANSIBLE_ERROR' in (ipv6_settings.stdout_lines | default([[]], true) | first | default([], true))"
+
+    - name: Displaying the IPv6 reboot requirement
+      ansible.builtin.debug:
+        msg: "Reboot the router to remove any existing IPv6 SLAAC configuration; IPv6 can still be exchanged directly within a VLAN."
+      when: ipv6_settings.changed
+
+    - name: Removing existing DHCP configuration
+      ansible.builtin.import_tasks: templates/configure-mikrotik-dhcp-cleanup.yml
+
+    - name: Removing obsolete static routes
+      ansible.builtin.import_tasks: templates/configure-mikrotik-routes.yml
+
+    - name: Removing existing VLAN interfaces
+      community.routeros.command:
+        commands:
+          - ':foreach i in=[/interface vlan find] do={ /interface vlan remove $i; :put "ANSIBLE_CHANGED" }; :if ([:len [/interface vlan find]] = 0) do={ :put "ANSIBLE_OK" } else={ :put "ANSIBLE_ERROR" }'
+      register: removed_vlans
+      changed_when: "removed_vlans is not failed and 'ANSIBLE_CHANGED' in (removed_vlans.stdout_lines | default([[]], true) | first | default([], true))"
+      failed_when: "removed_vlans is failed or 'ANSIBLE_OK' not in (removed_vlans.stdout_lines | default([[]], true) | first | default([], true)) or 'ANSIBLE_ERROR' in (removed_vlans.stdout_lines | default([[]], true) | first | default([], true))"
+
     - name: Configuring bridges
       ansible.builtin.import_tasks: templates/configure-mikrotik-bridges.yml
 
     - name: Configuring physical interfaces
       ansible.builtin.import_tasks: templates/configure-mikrotik-interfaces.yml
 
+    - name: Configuring VLANs
+      ansible.builtin.import_tasks: templates/configure-mikrotik-vlans.yml
+
     - name: Configuring WAN DHCP clients
       ansible.builtin.import_tasks: templates/configure-mikrotik-wan.yml
 
-    - name: Removing existing DHCP configuration
-      ansible.builtin.import_tasks: templates/configure-mikrotik-dhcp-cleanup.yml
+    - name: Configuring DNS
+      ansible.builtin.import_tasks: templates/configure-mikrotik-dns.yml
 
     - name: Configuring bridge addresses
       ansible.builtin.import_tasks: templates/configure-mikrotik-addresses.yml
 
     - name: Configuring DHCP servers
       ansible.builtin.import_tasks: templates/configure-mikrotik-dhcp-servers.yml
+
+    - name: Configuring firewall
+      ansible.builtin.import_tasks: templates/configure-mikrotik-firewall.yml
+
+    - name: Configuring NAT
+      ansible.builtin.import_tasks: templates/configure-mikrotik-nat.yml
 
     - name: Configuring IP services
       ansible.builtin.import_tasks: templates/configure-mikrotik-ip-services.yml

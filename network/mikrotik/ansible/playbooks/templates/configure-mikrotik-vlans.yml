@@ -1,0 +1,72 @@
+- name: Creating VLAN interfaces
+  community.routeros.command:
+    commands:
+      - >-
+        /interface vlan add {{ ("name=" ~ item.interface) | community.routeros.quote_argument }} {{ ("interface=" ~ item.bridge) | community.routeros.quote_argument }} {{ ("vlan-id=" ~ item.id) | community.routeros.quote_argument }};
+        :if ([:len [/interface vlan find where {{ ("name=" ~ item.interface) | community.routeros.quote_argument }}]] = 1) do={ :put "ANSIBLE_OK" } else={ :put "ANSIBLE_ERROR" }
+  loop: "{{ mikrotik_0_vlans | default([]) }}"
+  loop_control:
+    label: "{{ item.interface }}"
+  register: created_vlan
+  changed_when: "created_vlan is not failed and 'ANSIBLE_OK' in (created_vlan.stdout_lines | default([[]], true) | first | default([], true))"
+  failed_when: "created_vlan is failed or 'ANSIBLE_OK' not in (created_vlan.stdout_lines | default([[]], true) | first | default([], true)) or 'ANSIBLE_ERROR' in (created_vlan.stdout_lines | default([[]], true) | first | default([], true))"
+
+- name: Configuring trunk ports
+  community.routeros.command:
+    commands:
+      - >-
+        :local ports [/interface bridge port find where {{ ("interface=" ~ item) | community.routeros.quote_argument }}];
+        :if ([:len $ports] = 1) do={
+          :local port [:pick $ports 0];
+          /interface bridge port set $port frame-types=admit-only-vlan-tagged ingress-filtering=yes;
+          :if (([/interface bridge port get $port frame-types] = "admit-only-vlan-tagged") and ([/interface bridge port get $port ingress-filtering] = true)) do={ :put "ANSIBLE_OK" } else={ :put "ANSIBLE_ERROR" }
+        } else={ :put "ANSIBLE_ERROR" }
+  loop: "{{ vlan_plan.trunks }}"
+  register: configured_trunk
+  changed_when: "configured_trunk is not failed and 'ANSIBLE_OK' in (configured_trunk.stdout_lines | default([[]], true) | first | default([], true))"
+  failed_when: "configured_trunk is failed or 'ANSIBLE_OK' not in (configured_trunk.stdout_lines | default([[]], true) | first | default([], true)) or 'ANSIBLE_ERROR' in (configured_trunk.stdout_lines | default([[]], true) | first | default([], true))"
+
+- name: Configuring access ports
+  community.routeros.command:
+    commands:
+      - >-
+        :local ports [/interface bridge port find where {{ ("interface=" ~ item.interface) | community.routeros.quote_argument }}];
+        :if ([:len $ports] = 1) do={
+          :local port [:pick $ports 0];
+          /interface bridge port set $port {{ ("pvid=" ~ item.pvid) | community.routeros.quote_argument }} frame-types=admit-only-untagged-and-priority-tagged ingress-filtering=yes;
+          :if (([/interface bridge port get $port pvid] = {{ item.pvid }}) and ([/interface bridge port get $port frame-types] = "admit-only-untagged-and-priority-tagged") and ([/interface bridge port get $port ingress-filtering] = true)) do={ :put "ANSIBLE_OK" } else={ :put "ANSIBLE_ERROR" }
+        } else={ :put "ANSIBLE_ERROR" }
+  loop: "{{ vlan_plan.access }}"
+  loop_control:
+    label: "{{ item.interface }}"
+  register: configured_access
+  changed_when: "configured_access is not failed and 'ANSIBLE_OK' in (configured_access.stdout_lines | default([[]], true) | first | default([], true))"
+  failed_when: "configured_access is failed or 'ANSIBLE_OK' not in (configured_access.stdout_lines | default([[]], true) | first | default([], true)) or 'ANSIBLE_ERROR' in (configured_access.stdout_lines | default([[]], true) | first | default([], true))"
+
+- name: Creating bridge VLAN entries
+  community.routeros.command:
+    commands:
+      - >-
+        /interface bridge vlan add {{ ("bridge=" ~ item.bridge) | community.routeros.quote_argument }} {{ ("vlan-ids=" ~ item.id) | community.routeros.quote_argument }} {{ ("tagged=" ~ (item.tagged_ports | join(","))) | community.routeros.quote_argument }} {{ ("untagged=" ~ (item.untagged_ports | join(","))) | community.routeros.quote_argument }};
+        :if ([:len [/interface bridge vlan find where {{ ("bridge=" ~ item.bridge) | community.routeros.quote_argument }} {{ ("vlan-ids=" ~ item.id) | community.routeros.quote_argument }} dynamic=no]] = 1) do={ :put "ANSIBLE_OK" } else={ :put "ANSIBLE_ERROR" }
+  loop: "{{ mikrotik_0_vlans | default([]) }}"
+  loop_control:
+    label: "{{ item.interface }}"
+  register: created_vlan_entry
+  changed_when: "created_vlan_entry is not failed and 'ANSIBLE_OK' in (created_vlan_entry.stdout_lines | default([[]], true) | first | default([], true))"
+  failed_when: "created_vlan_entry is failed or 'ANSIBLE_OK' not in (created_vlan_entry.stdout_lines | default([[]], true) | first | default([], true)) or 'ANSIBLE_ERROR' in (created_vlan_entry.stdout_lines | default([[]], true) | first | default([], true))"
+
+- name: Enabling VLAN filtering on configured bridges
+  community.routeros.command:
+    commands:
+      - >-
+        :local bridges [/interface bridge find where {{ ("name=" ~ item) | community.routeros.quote_argument }}];
+        :if ([:len $bridges] = 1) do={
+          :local bridge [:pick $bridges 0];
+          /interface bridge set $bridge frame-types=admit-only-vlan-tagged ingress-filtering=yes vlan-filtering=yes;
+          :if (([/interface bridge get $bridge frame-types] = "admit-only-vlan-tagged") and ([/interface bridge get $bridge ingress-filtering] = true) and ([/interface bridge get $bridge vlan-filtering] = true)) do={ :put "ANSIBLE_OK" } else={ :put "ANSIBLE_ERROR" }
+        } else={ :put "ANSIBLE_ERROR" }
+  loop: "{{ vlan_plan.bridges }}"
+  register: filtered_bridge
+  changed_when: "filtered_bridge is not failed and 'ANSIBLE_OK' in (filtered_bridge.stdout_lines | default([[]], true) | first | default([], true))"
+  failed_when: "filtered_bridge is failed or 'ANSIBLE_OK' not in (filtered_bridge.stdout_lines | default([[]], true) | first | default([], true)) or 'ANSIBLE_ERROR' in (filtered_bridge.stdout_lines | default([[]], true) | first | default([], true))"
