@@ -1,0 +1,18 @@
+- name: Disabling unlisted IP services and enabling configured IP services
+  community.routeros.command:
+    commands:
+      - >-
+        :local enabledServices { {{ mikrotik_0_ip_services | map('to_json') | join(';') }} };
+        :foreach serviceId in=[/ip service find where dynamic=no] do={
+          :local serviceName [/ip service get $serviceId name];
+          :local serviceDisabled [/ip service get $serviceId disabled];
+          :if ($serviceName in $enabledServices) do={
+            :if ($serviceDisabled = true) do={ /ip service enable $serviceId; :put "ANSIBLE_CHANGED" }
+          } else={
+            :if ($serviceDisabled = false) do={ /ip service disable $serviceId; :put "ANSIBLE_CHANGED" }
+          }
+        };
+        :put "ANSIBLE_OK"
+  register: ip_services
+  changed_when: "ip_services is not failed and 'ANSIBLE_CHANGED' in (ip_services.stdout_lines | default([[]], true) | first | default([], true))"
+  failed_when: "ip_services is failed or 'ANSIBLE_OK' not in (ip_services.stdout_lines | default([[]], true) | first | default([], true)) or 'ANSIBLE_ERROR' in (ip_services.stdout_lines | default([[]], true) | first | default([], true))"

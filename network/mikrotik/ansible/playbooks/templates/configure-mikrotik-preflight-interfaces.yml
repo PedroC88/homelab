@@ -1,0 +1,62 @@
+- name: Collecting configured physical interfaces
+  ansible.builtin.set_fact:
+    bridge_ports: "{{ mikrotik_0_bridges | map(attribute='ports') | flatten }}"
+    bridge_names: "{{ mikrotik_0_bridges | map(attribute='name') | list }}"
+    management_interfaces: "{{ management_0_interfaces | map(attribute='interface') | list }}"
+
+- name: Validating interface and bridge configuration
+  ansible.builtin.assert:
+    that:
+      - mikrotik_0_wan_interfaces | length > 0
+      - mikrotik_0_bridges | length > 0
+      - bridge_names | unique | length == bridge_names | length
+      - bridge_ports | unique | length == bridge_ports | length
+      - mikrotik_0_wan_interfaces | unique | length == mikrotik_0_wan_interfaces | length
+      - bridge_ports | intersect(mikrotik_0_wan_interfaces) | length == 0
+      - management_interfaces | length > 0
+      - management_interfaces | unique | length == management_interfaces | length
+      - management_interfaces | intersect(bridge_ports + mikrotik_0_wan_interfaces) | length == 0
+    fail_msg: "WAN, bridge, and management interfaces must be distinct, and bridge names and interfaces must be unique."
+
+- name: Listing physical Ethernet interfaces
+  community.routeros.command:
+    commands:
+      - ':foreach i in=[/interface ethernet find] do={ :put ("ANSIBLE_INTERFACE=" . [/interface ethernet get $i name]) }; :put "ANSIBLE_OK"'
+  register: ethernet_interfaces
+  changed_when: false
+  failed_when: "ethernet_interfaces is failed or 'ANSIBLE_OK' not in (ethernet_interfaces.stdout_lines | default([[]], true) | first | default([], true)) or 'ANSIBLE_ERROR' in (ethernet_interfaces.stdout_lines | default([[]], true) | first | default([], true))"
+  check_mode: false
+
+- name: Extracting physical Ethernet interface names
+  ansible.builtin.set_fact:
+    physical_interfaces: "{{ ethernet_interfaces.stdout_lines[0] | select('match', '^ANSIBLE_INTERFACE=') | map('regex_replace', '^ANSIBLE_INTERFACE=', '') | list }}"
+
+- name: Verifying configured physical interfaces exist
+  ansible.builtin.assert:
+    that:
+      - (mikrotik_0_wan_interfaces + bridge_ports + management_interfaces) | difference(physical_interfaces) | length == 0
+      - bridge_names | intersect(physical_interfaces) | length == 0
+    fail_msg: "A configured physical interface is missing, or a bridge name conflicts with a physical interface."
+
+- name: Validating VLAN configuration
+  ansible.builtin.set_fact:
+    vlan_plan: "{{ (mikrotik_0_vlans | default([])) | mikrotik_vlan_plan(mikrotik_0_bridges, physical_interfaces + mikrotik_0_wan_interfaces + management_interfaces) }}"
+
+- name: Checking that the management interface is not a bridge port
+  community.routeros.command:
+    commands:
+      - ':if ([:len [/interface bridge port find where {{ ("interface=" ~ item) | community.routeros.quote_argument }}]] > 0) do={ :put "ANSIBLE_MANAGEMENT_BRIDGED" }; :put "ANSIBLE_OK"'
+  loop: "{{ management_interfaces }}"
+  register: management_port
+  changed_when: false
+  failed_when: "management_port is failed or 'ANSIBLE_OK' not in (management_port.stdout_lines | default([[]], true) | first | default([], true))"
+  check_mode: false
+
+- name: Verifying the management interface is not a bridge port
+  ansible.builtin.assert:
+    that:
+      - "'ANSIBLE_MANAGEMENT_BRIDGED' not in item.stdout_lines[0]"
+    fail_msg: "{{ item.item }} is a bridge port; removing it could disconnect management. Move management access off the bridge before continuing."
+  loop: "{{ management_port.results }}"
+  loop_control:
+    label: "{{ item.item }}"

@@ -12,7 +12,7 @@
     container_name: "{{ firewall_config.container_name }}"
     firewall_ipset_name: ipset_services_media_servers
     firewall_rules:
-      - source: "home_network"
+      - source: "+ipset_home_network"
         proto: tcp
         dports: "{{ firewall_config.plex_port }}"
         action: ACCEPT

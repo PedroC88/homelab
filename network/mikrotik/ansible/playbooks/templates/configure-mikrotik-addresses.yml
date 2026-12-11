@@ -1,0 +1,28 @@
+# - name: Configuring management interface addresses
+#   community.routeros.command:
+#     commands:
+#       - '/ip address add {{ ("interface=" ~ item.interface) | community.routeros.quote_argument }} {{ ("address=" ~ item.ip_address) | community.routeros.quote_argument }}; :put "ANSIBLE_OK"'
+#   loop: "{{ management_0_interfaces }}"
+#   register: management_address
+#   changed_when: "'ANSIBLE_OK' in management_address.stdout_lines[0]"
+#   failed_when: "'ANSIBLE_OK' not in management_address.stdout_lines[0]"
+
+- name: Configuring bridge gateway addresses
+  community.routeros.command:
+    commands:
+      - >-
+        :local addresses [/ip address find where {{ ("address=" ~ item.address) | community.routeros.quote_argument }}];
+        :if ([:len $addresses] = 0) do={
+          /ip address add {{ ("interface=" ~ item.interface) | community.routeros.quote_argument }} {{ ("address=" ~ item.address) | community.routeros.quote_argument }}
+        } else={
+          :if ([:len $addresses] = 1) do={
+            /ip address set [:pick $addresses 0] {{ ("interface=" ~ item.interface) | community.routeros.quote_argument }}
+          } else={ :error "Multiple matching gateway addresses" }
+        };
+        :put "ANSIBLE_OK"
+  loop: "{{ dhcp_plan.configured }}"
+  loop_control:
+    label: "{{ item.interface }}"
+  register: bridge_address
+  changed_when: "bridge_address is not failed and 'ANSIBLE_OK' in (bridge_address.stdout_lines | default([[]], true) | first | default([], true))"
+  failed_when: "bridge_address is failed or 'ANSIBLE_OK' not in (bridge_address.stdout_lines | default([[]], true) | first | default([], true))"

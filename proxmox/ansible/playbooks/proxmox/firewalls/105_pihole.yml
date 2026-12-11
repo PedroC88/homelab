@@ -15,12 +15,12 @@
         dports: "443"
         action: ACCEPT
         log: info
-      - source: "home_network"
+      - source: "+ipset_home_network"
         proto: tcp
         dports: "53"
         action: ACCEPT
         log: info
-      - source: "home_network"
+      - source: "+ipset_home_network"
         proto: udp
         dports: "53"
         action: ACCEPT

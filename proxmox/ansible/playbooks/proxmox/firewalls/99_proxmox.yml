@@ -15,17 +15,63 @@
     executable: /bin/bash
   changed_when: true
 
-- name: Configuring home_network alias
-  ansible.builtin.shell: |
-    set -euo pipefail
+- name: Reading datacenter IP sets
+  ansible.builtin.command: pvesh get /cluster/firewall/ipset --output-format json
+  register: firewall_datacenter_ipsets
+  changed_when: false
 
-    if pvesh get /cluster/firewall/aliases/home_network >/dev/null 2>&1; then
-      pvesh set /cluster/firewall/aliases/home_network --cidr "{{ proxmox_network_subnet }}.0/{{ proxmox_network_netmask }}"
-    else
-      pvesh create /cluster/firewall/aliases --name home_network --cidr "{{ proxmox_network_subnet }}.0/{{ proxmox_network_netmask }}"
-    fi
-  args:
-    executable: /bin/bash
+- name: Creating ipset_home_network
+  ansible.builtin.command: pvesh create /cluster/firewall/ipset --name ipset_home_network
+  when: "'ipset_home_network' not in (firewall_datacenter_ipsets.stdout | from_json | map(attribute='name') | list)"
+  changed_when: true
+
+- name: Reading ipset_home_network members
+  ansible.builtin.command: pvesh get /cluster/firewall/ipset/ipset_home_network --output-format json
+  register: firewall_home_network_members
+  changed_when: false
+
+- name: Setting the home network subnets
+  ansible.builtin.set_fact:
+    firewall_home_network_subnets: "{{ [proxmox_network_subnet ~ '.0/' ~ proxmox_network_netmask, '192.168.6.0/24'] | unique | list }}"
+
+- name: Adding the home network subnets
+  ansible.builtin.command:
+    argv:
+      - pvesh
+      - create
+      - /cluster/firewall/ipset/ipset_home_network
+      - --cidr
+      - "{{ item }}"
+  loop: "{{ firewall_home_network_subnets }}"
+  when: "item not in (firewall_home_network_members.stdout | from_json | map(attribute='cidr') | list)"
+  changed_when: true
+
+- name: Enabling matches for the home network subnets
+  ansible.builtin.command:
+    argv:
+      - pvesh
+      - set
+      - "/cluster/firewall/ipset/ipset_home_network/{{ item.cidr }}"
+      - --nomatch
+      - "0"
+  loop: "{{ firewall_home_network_members.stdout | from_json }}"
+  loop_control:
+    label: "{{ item.cidr }}"
+  when:
+    - item.cidr in firewall_home_network_subnets
+    - item.nomatch | default(false) | bool
+  changed_when: true
+
+- name: Removing other ipset_home_network members
+  ansible.builtin.command:
+    argv:
+      - pvesh
+      - delete
+      - "/cluster/firewall/ipset/ipset_home_network/{{ item.cidr }}"
+  loop: "{{ firewall_home_network_members.stdout | from_json }}"
+  loop_control:
+    label: "{{ item.cidr }}"
+  when: item.cidr not in firewall_home_network_subnets
   changed_when: true
 
 - name: Configuring ipset_control_devices

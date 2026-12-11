@@ -1,4 +1,6 @@
 *.retry
+tmp/
+network/mikrotik/tmp
 proxmox/tmp/
 proxmox/ansible/inventories/nginx-inventory.ini
 proxmox/ansible/inventories/monitor-inventory.ini

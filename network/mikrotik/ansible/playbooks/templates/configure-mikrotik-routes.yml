@@ -1,0 +1,16 @@
+- name: Removing non-default static IPv4 routes
+  community.routeros.command:
+    commands:
+      - >-
+        :onerror err in={
+          :foreach i in=[/ip route find where static && dynamic=no && dst-address!="0.0.0.0/0"] do={
+            /ip route remove $i;
+            :put "ANSIBLE_CHANGED"
+          };
+          :if ([:len [/ip route find where static && dynamic=no && dst-address!="0.0.0.0/0"]] = 0) do={
+            :put "ANSIBLE_OK"
+          } else={ :put "ANSIBLE_ERROR: static routes remain" }
+        } do={ :put ("ANSIBLE_ERROR: " . $err) }
+  register: removed_static_routes
+  changed_when: "removed_static_routes is not failed and 'ANSIBLE_CHANGED' in (removed_static_routes.stdout_lines | default([[]], true) | first | default([], true))"
+  failed_when: "removed_static_routes is failed or 'ANSIBLE_OK' not in (removed_static_routes.stdout_lines | default([[]], true) | first | default([], true)) or ((removed_static_routes.stdout_lines | default([[]], true) | first | default([], true)) | select('match', '^ANSIBLE_ERROR($|:)') | list | length > 0)"

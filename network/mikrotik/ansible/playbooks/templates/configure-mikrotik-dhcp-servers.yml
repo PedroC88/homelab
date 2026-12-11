@@ -1,0 +1,32 @@
+- name: Creating DHCP address pools
+  community.routeros.command:
+    commands:
+      - '/ip pool add {{ ("name=" ~ item.pool) | community.routeros.quote_argument }} {{ ("ranges=" ~ item.ranges) | community.routeros.quote_argument }}; :put "ANSIBLE_OK"'
+  loop: "{{ dhcp_plan.configured }}"
+  loop_control:
+    label: "{{ item.interface }}"
+  register: created_dhcp_pool
+  changed_when: "created_dhcp_pool is not failed and 'ANSIBLE_OK' in (created_dhcp_pool.stdout_lines | default([[]], true) | first | default([], true))"
+  failed_when: "created_dhcp_pool is failed or 'ANSIBLE_OK' not in (created_dhcp_pool.stdout_lines | default([[]], true) | first | default([], true))"
+
+- name: Creating DHCP network entries
+  community.routeros.command:
+    commands:
+      - '/ip dhcp-server network add {{ ("address=" ~ item.network) | community.routeros.quote_argument }} {{ ("gateway=" ~ item.gateway) | community.routeros.quote_argument }} {{ ("dns-server=" ~ item.gateway) | community.routeros.quote_argument }}; :put "ANSIBLE_OK"'
+  loop: "{{ dhcp_plan.configured }}"
+  loop_control:
+    label: "{{ item.interface }}"
+  register: created_dhcp_network
+  changed_when: "created_dhcp_network is not failed and 'ANSIBLE_OK' in (created_dhcp_network.stdout_lines | default([[]], true) | first | default([], true))"
+  failed_when: "created_dhcp_network is failed or 'ANSIBLE_OK' not in (created_dhcp_network.stdout_lines | default([[]], true) | first | default([], true))"
+
+- name: Creating DHCP servers
+  community.routeros.command:
+    commands:
+      - '/ip dhcp-server add {{ ("name=" ~ item.interface) | community.routeros.quote_argument }} {{ ("interface=" ~ item.interface) | community.routeros.quote_argument }} {{ ("address-pool=" ~ item.pool) | community.routeros.quote_argument }} {{ ("lease-time=" ~ item.lease_time) | community.routeros.quote_argument }} disabled=no; :put "ANSIBLE_OK"'
+  loop: "{{ dhcp_plan.configured }}"
+  loop_control:
+    label: "{{ item.interface }}"
+  register: created_dhcp_server
+  changed_when: "created_dhcp_server is not failed and 'ANSIBLE_OK' in (created_dhcp_server.stdout_lines | default([[]], true) | first | default([], true))"
+  failed_when: "created_dhcp_server is failed or 'ANSIBLE_OK' not in (created_dhcp_server.stdout_lines | default([[]], true) | first | default([], true))"

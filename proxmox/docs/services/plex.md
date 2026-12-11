@@ -26,7 +26,8 @@ Plex is a containerized media server used to catalog, organize, and stream movie
 ## Networking
 
 ```yml
-- Source: "home_network"
+- Source: "+ipset_home_network"
   Protocol: "tcp"
   Port: "32400"
+
 ```

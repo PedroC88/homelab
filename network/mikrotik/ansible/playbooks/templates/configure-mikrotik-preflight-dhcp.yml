@@ -1,0 +1,26 @@
+- name: Reading existing DHCP and IP address configuration
+  community.routeros.command:
+    commands:
+      - >-
+        :foreach i in=[/ip dhcp-server find] do={ :put ("ANSIBLE_SERVER|" . $i . "|" . [/ip dhcp-server get $i name] . "|" . [/ip dhcp-server get $i interface] . "|" . [/ip dhcp-server get $i address-pool]) };
+        {% for interface in management_interfaces %}
+        :foreach i in=[/ip dhcp-server find where {{ ("interface=" ~ interface) | community.routeros.quote_argument }}] do={ :put ("ANSIBLE_MANAGEMENT_SERVER|" . $i) };
+        {% endfor %}
+        :foreach i in=[/ip pool find] do={ :put ("ANSIBLE_POOL|" . $i . "|" . [/ip pool get $i name] . "|" . [/ip pool get $i next-pool]) };
+        :foreach i in=[/ip dhcp-server network find] do={ :put ("ANSIBLE_NETWORK|" . $i . "|" . [/ip dhcp-server network get $i address]) };
+        :foreach i in=[/ip address find] do={ :put ("ANSIBLE_ADDRESS|" . $i . "|" . [/ip address get $i interface] . "|" . [/ip address get $i address]) }; :put "ANSIBLE_OK"
+  register: current_dhcp
+  changed_when: false
+  failed_when: "current_dhcp is failed or 'ANSIBLE_OK' not in (current_dhcp.stdout_lines | default([[]], true) | first | default([], true))"
+  check_mode: false
+
+- name: Validating DHCP configuration and planning cleanup
+  ansible.builtin.set_fact:
+    dhcp_plan: "{{ current_dhcp.stdout_lines[0] | mikrotik_dhcp_plan(management_0_interfaces, mikrotik_0_bridges, mikrotik_0_upstream_dns, mikrotik_0_vlans | default([]), mikrotik_0_wan_interfaces) }}"
+
+- name: Warning about WAN interfaces without IPv4 addresses
+  ansible.builtin.debug:
+    msg: "WARNING: WAN interface {{ item }} has no IPv4 address in the router snapshot; subnet overlap cannot be verified, and a later DHCP lease may conflict."
+  loop: "{{ dhcp_plan.wan_without_addresses }}"
+  loop_control:
+    label: "{{ item }}"

@@ -1,0 +1,63 @@
+- name: Test VLAN planning and command rendering
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    management_0_interfaces:
+      - interface: ether5
+        ip_address: 192.168.88.1/24
+    mikrotik_0_upstream_dns:
+      - 192.0.2.53
+    mikrotik_0_bridges:
+      - name: lan
+        ports: [ether2, ether6]
+    mikrotik_0_vlans:
+      - id: 4
+        interface: vlan4-secure
+        bridge: lan
+        tagged_ports: [lan, ether2]
+        untagged_ports: []
+        dhcp_server:
+          lease_time: 1h
+          network: 192.168.4.0/24
+          default_gateway: 192.168.4.1
+          address_pools: [192.168.4.20-192.168.4.80]
+      - id: 6
+        interface: vlan6-general
+        bridge: lan
+        tagged_ports: [lan, ether2]
+        untagged_ports: [ether6]
+        dhcp_server:
+          lease_time: 1h
+          network: 192.168.6.0/24
+          default_gateway: 192.168.6.1
+          address_pools: [192.168.6.10-192.168.6.99]
+  tasks:
+    - name: Planning VLAN and DHCP configuration
+      ansible.builtin.set_fact:
+        vlan_plan: "{{ mikrotik_0_vlans | mikrotik_vlan_plan(mikrotik_0_bridges, ['ether1', 'ether2', 'ether5', 'ether6']) }}"
+        dhcp_plan: "{{ ['ANSIBLE_OK'] | mikrotik_dhcp_plan(management_0_interfaces, mikrotik_0_bridges, mikrotik_0_upstream_dns, mikrotik_0_vlans) }}"
+
+    - name: Verifying the configured VLAN plan
+      ansible.builtin.assert:
+        that:
+          - "vlan_plan.trunks == ['ether2']"
+          - "vlan_plan.access == [{'interface': 'ether6', 'pvid': 6}]"
+          - "vlan_plan.bridges == ['lan']"
+          - "dhcp_plan.configured | map(attribute='interface') | list == ['vlan4-secure', 'vlan6-general']"
+          - "dhcp_plan.configured | map(attribute='gateway') | list == ['192.168.4.1', '192.168.6.1']"
+
+    - name: Rendering VLAN commands
+      ansible.builtin.set_fact:
+        vlan_tasks: "{{ lookup('ansible.builtin.template', playbook_dir ~ '/../ansible/playbooks/templates/configure-mikrotik-vlans.yml') | from_yaml }}"
+      vars:
+        item: "{{ mikrotik_0_vlans[0] | combine({'pvid': 4}) }}"
+
+    - name: Verifying VLAN commands
+      ansible.builtin.assert:
+        that:
+          - "'name=vlan4-secure interface=lan vlan-id=4' in vlan_tasks[0]['community.routeros.command'].commands[0]"
+          - "'frame-types=admit-only-vlan-tagged ingress-filtering=yes' in vlan_tasks[1]['community.routeros.command'].commands[0]"
+          - "'pvid=4 frame-types=admit-only-untagged-and-priority-tagged ingress-filtering=yes' in vlan_tasks[2]['community.routeros.command'].commands[0]"
+          - "'vlan-ids=4 tagged=lan,ether2' in vlan_tasks[3]['community.routeros.command'].commands[0]"
+          - "'vlan-filtering=yes' in vlan_tasks[4]['community.routeros.command'].commands[0]"

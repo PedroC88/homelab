@@ -1,11 +1,11 @@
 #!/bin/bash
 
+# Load global helpers
+source ../global-helpers.sh
+
 # Constants that shouldn't be modified
-YES_REGEX='^-?([Yy]([Ee][Ss])?)$'
 TEMP_DIR="./tmp"
-SSL_CERTIFICATES_PATH="$TEMP_DIR/ssl_certs"
-SSH_KEYS_PATH="$TEMP_DIR/ssh_keys"
-mkdir -p "$TEMP_DIR" "$SSL_CERTIFICATES_PATH" "$SSH_KEYS_PATH"
+mkdir -p "$TEMP_DIR"
 
 ansible_relative_path="./ansible"
 ansible_vars_relative_path="$ansible_relative_path/variables"
@@ -25,19 +25,6 @@ PROXMOX_NETWORK_SUBNET=$(grep -oP 'proxmox_network_subnet: "\K[^"]*' ./ansible/v
 PROXMOX_SERVER_IP=$(grep -oP 'proxmox_server_ip: "\K[^"]*' ./ansible/variables/proxmox-infrastructure.yml) #"${PROXMOX_NETWORK_SUBNET}.99"
 PROXMOX_SERVER_PORT=$(grep -oP 'proxmox_server_port: "\K[^"]*' ./ansible/variables/proxmox-infrastructure.yml) #"8006"
 PROXMOX_USER_ROOT="root"
-
-RED='\033[0;31m'
-GREEN='\033[0;32m'
-YELLOW='\033[0;33m'
-NC='\033[0m' # No Color
-FINAL_MESSAGE_ERROR="
-${RED}*******************************************************************************************
-There was an error with the last script, review the output and re-run the script as needed.
-*******************************************************************************************${NC}"
-FINAL_MESSAGE_SUCCESS="${GREEN}*******************************************************************************************
-All scripts executed successfully, you can now use the Proxmox web interface
-at: https://${PROXMOX_SERVER_IP}:${PROXMOX_SERVER_PORT}
-*******************************************************************************************${NC}"
 
 # Update and Fully upgrade current host
 update-system() {

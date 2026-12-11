@@ -1,0 +1,3 @@
+skipSilently: yes
+installDependencies: no
+configureMikrotik: yes

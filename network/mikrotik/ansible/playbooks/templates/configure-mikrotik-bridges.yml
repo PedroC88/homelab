@@ -1,0 +1,54 @@
+- name: Removing existing static bridge VLAN entries
+  community.routeros.command:
+    commands:
+      - >-
+        :onerror err in={
+          :foreach i in=[/interface bridge vlan find where dynamic=no] do={
+            /interface bridge vlan remove $i;
+            :put "ANSIBLE_CHANGED"
+          };
+          :if ([:len [/interface bridge vlan find where dynamic=no]] = 0) do={
+            :put "ANSIBLE_OK"
+          } else={ :put "ANSIBLE_ERROR: static bridge VLAN entries remain" }
+        } do={ :put ("ANSIBLE_ERROR: " . $err) }
+  register: removed_bridge_vlans
+  changed_when: "removed_bridge_vlans is not failed and 'ANSIBLE_CHANGED' in (removed_bridge_vlans.stdout_lines | default([[]], true) | first | default([], true))"
+  failed_when: "removed_bridge_vlans is failed or 'ANSIBLE_OK' not in (removed_bridge_vlans.stdout_lines | default([[]], true) | first | default([], true)) or ((removed_bridge_vlans.stdout_lines | default([[]], true) | first | default([], true)) | select('match', '^ANSIBLE_ERROR($|:)') | list | length > 0)"
+
+- name: Removing existing static bridge ports
+  community.routeros.command:
+    commands:
+      - ':foreach i in=[/interface bridge port find where dynamic=no] do={ /interface bridge port remove $i; :put "ANSIBLE_CHANGED" }; :put "ANSIBLE_OK"'
+  register: removed_bridge_ports
+  changed_when: "removed_bridge_ports is not failed and 'ANSIBLE_CHANGED' in (removed_bridge_ports.stdout_lines | default([[]], true) | first | default([], true))"
+  failed_when: "removed_bridge_ports is failed or 'ANSIBLE_OK' not in (removed_bridge_ports.stdout_lines | default([[]], true) | first | default([], true))"
+
+- name: Removing existing bridges
+  community.routeros.command:
+    commands:
+      - ':foreach i in=[/interface bridge find] do={ /interface bridge remove $i; :put "ANSIBLE_CHANGED" }; :put "ANSIBLE_OK"'
+  register: removed_bridges
+  changed_when: "removed_bridges is not failed and 'ANSIBLE_CHANGED' in (removed_bridges.stdout_lines | default([[]], true) | first | default([], true))"
+  failed_when: "removed_bridges is failed or 'ANSIBLE_OK' not in (removed_bridges.stdout_lines | default([[]], true) | first | default([], true)) or 'ANSIBLE_ERROR' in (removed_bridges.stdout_lines | default([[]], true) | first | default([], true))"
+
+- name: Creating configured bridges
+  community.routeros.command:
+    commands:
+      - '/interface bridge add {{ ("name=" ~ item.name) | community.routeros.quote_argument }}; :put "ANSIBLE_OK"'
+  loop: "{{ mikrotik_0_bridges }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: created_bridge
+  changed_when: "created_bridge is not failed and 'ANSIBLE_OK' in (created_bridge.stdout_lines | default([[]], true) | first | default([], true))"
+  failed_when: "created_bridge is failed or 'ANSIBLE_OK' not in (created_bridge.stdout_lines | default([[]], true) | first | default([], true)) or 'ANSIBLE_ERROR' in (created_bridge.stdout_lines | default([[]], true) | first | default([], true))"
+
+- name: Adding interfaces to configured bridges
+  community.routeros.command:
+    commands:
+      - '/interface bridge port add {{ ("bridge=" ~ item.0.name) | community.routeros.quote_argument }} {{ ("interface=" ~ item.1) | community.routeros.quote_argument }}; :put "ANSIBLE_OK"'
+  loop: "{{ mikrotik_0_bridges | subelements('ports') }}"
+  loop_control:
+    label: "{{ item.1 }} -> {{ item.0.name }}"
+  register: added_bridge_port
+  changed_when: "added_bridge_port is not failed and 'ANSIBLE_OK' in (added_bridge_port.stdout_lines | default([[]], true) | first | default([], true))"
+  failed_when: "added_bridge_port is failed or 'ANSIBLE_OK' not in (added_bridge_port.stdout_lines | default([[]], true) | first | default([], true)) or 'ANSIBLE_ERROR' in (added_bridge_port.stdout_lines | default([[]], true) | first | default([], true))"

@@ -38,7 +38,7 @@ TrueNAS is a virtual machine deployment that provides network-attached storage, 
   Protocol: "tcp"
   Port: "443,15101,15102"
 
-- Source: "home_network"
+- Source: "+ipset_home_network"
   Protocol: "tcp"
   Port: "445"
 ```

@@ -1,0 +1,105 @@
+- name: Checking for an interrupted firewall replacement
+  community.routeros.command:
+    commands:
+      - ':if (([:len [/ip firewall filter find where comment="automatic staging input drop"]] = 0) and ([:len [/ip firewall filter find where comment="automatic staging forward drop"]] = 0) and ([:len [/ip firewall filter find where comment="homelab staging input drop"]] = 0) and ([:len [/ip firewall filter find where comment="homelab staging forward drop"]] = 0)) do={ :put "ANSIBLE_OK" } else={ :put "ANSIBLE_ERROR: remove staging rules after reviewing the interrupted firewall replacement" }'
+  register: firewall_staging_check
+  changed_when: false
+  failed_when: "firewall_staging_check is failed or 'ANSIBLE_OK' not in (firewall_staging_check.stdout_lines | default([[]], true) | first | default([], true))"
+  check_mode: false
+
+- name: Protecting management access during firewall replacement
+  community.routeros.command:
+    commands:
+      - >-
+        :onerror err in={
+          :local existing [/ip firewall filter find];
+          :if ([:len $existing] = 0) do={
+            /ip firewall filter add chain=input action=accept {{ ("in-interface=" ~ item.interface) | community.routeros.quote_argument }} {{ ("src-address=" ~ item.network) | community.routeros.quote_argument }} comment="automatic temporary management"
+          } else={
+            /ip firewall filter add chain=input action=accept {{ ("in-interface=" ~ item.interface) | community.routeros.quote_argument }} {{ ("src-address=" ~ item.network) | community.routeros.quote_argument }} comment="automatic temporary management" place-before=[:pick $existing 0]
+          };
+          :put "ANSIBLE_OK"
+        } do={ :put ("ANSIBLE_ERROR: " . $err) }
+  loop: "{{ dhcp_plan.management }}"
+  loop_control:
+    label: "{{ item.interface }}"
+  register: firewall_guard
+  changed_when: "firewall_guard is not failed and 'ANSIBLE_OK' in (firewall_guard.stdout_lines | default([[]], true) | first | default([], true))"
+  failed_when: "firewall_guard is failed or 'ANSIBLE_OK' not in (firewall_guard.stdout_lines | default([[]], true) | first | default([], true))"
+
+- name: Creating default firewall drop rules
+  community.routeros.command:
+    commands:
+      - >-
+        :onerror err in={
+          :local existing [/ip firewall filter find where comment!="automatic temporary management"];
+          :if ([:len $existing] = 0) do={
+            /ip firewall filter add {{ (["chain=" ~ item, "action=drop", "comment=automatic staging " ~ item ~ " drop"] | community.routeros.join) }}
+          } else={
+            /ip firewall filter add {{ (["chain=" ~ item, "action=drop", "comment=automatic staging " ~ item ~ " drop"] | community.routeros.join) }} place-before=[:pick $existing 0]
+          };
+          :put "ANSIBLE_OK"
+        } do={ :put ("ANSIBLE_ERROR: " . $err) }
+  loop: [input, forward]
+  register: firewall_default
+  changed_when: "firewall_default is not failed and 'ANSIBLE_OK' in (firewall_default.stdout_lines | default([[]], true) | first | default([], true))"
+  failed_when: "firewall_default is failed or 'ANSIBLE_OK' not in (firewall_default.stdout_lines | default([[]], true) | first | default([], true))"
+
+- name: Removing existing firewall filter rules
+  community.routeros.command:
+    commands:
+      - >-
+        :onerror err in={
+          :foreach i in=[/ip firewall filter find] do={
+            :local ruleComment [/ip firewall filter get $i comment];
+            :if (($ruleComment != "automatic temporary management") and ($ruleComment != "automatic staging input drop") and ($ruleComment != "automatic staging forward drop")) do={ /ip firewall filter remove $i }
+          };
+          :put "ANSIBLE_OK"
+        } do={ :put ("ANSIBLE_ERROR: " . $err) }
+  register: firewall_cleanup
+  changed_when: "firewall_cleanup is not failed and 'ANSIBLE_OK' in (firewall_cleanup.stdout_lines | default([[]], true) | first | default([], true))"
+  failed_when: "firewall_cleanup is failed or 'ANSIBLE_OK' not in (firewall_cleanup.stdout_lines | default([[]], true) | first | default([], true))"
+
+- name: Creating ordered firewall rules
+  community.routeros.command:
+    commands:
+      - >-
+        :onerror err in={
+          :local anchor [/ip firewall filter find where {{ ("comment=automatic staging " ~ item.chain ~ " drop") | community.routeros.quote_argument }}];
+          :if ([:len $anchor] != 1) do={ :error "Firewall default drop rule is missing or duplicated" };
+          /ip firewall filter add {{ item.arguments | community.routeros.join }} place-before=[:pick $anchor 0];
+          :put "ANSIBLE_OK"
+        } do={ :put ("ANSIBLE_ERROR: " . $err) }
+  loop: "{{ firewall_rules }}"
+  loop_control:
+    label: "{{ item.label }}"
+  register: firewall_rule
+  changed_when: "firewall_rule is not failed and 'ANSIBLE_OK' in (firewall_rule.stdout_lines | default([[]], true) | first | default([], true))"
+  failed_when: "firewall_rule is failed or 'ANSIBLE_OK' not in (firewall_rule.stdout_lines | default([[]], true) | first | default([], true))"
+
+- name: Removing staging firewall drop rules
+  community.routeros.command:
+    commands:
+      - >-
+        :onerror err in={
+          :local anchor [/ip firewall filter find where {{ ("comment=automatic staging " ~ item ~ " drop") | community.routeros.quote_argument }}];
+          :if ([:len $anchor] != 1) do={ :error "Firewall default drop rule is missing or duplicated" };
+          /ip firewall filter remove [:pick $anchor 0];
+          :put "ANSIBLE_OK"
+        } do={ :put ("ANSIBLE_ERROR: " . $err) }
+  loop: [input, forward]
+  register: firewall_finalize
+  changed_when: "firewall_finalize is not failed and 'ANSIBLE_OK' in (firewall_finalize.stdout_lines | default([[]], true) | first | default([], true))"
+  failed_when: "firewall_finalize is failed or 'ANSIBLE_OK' not in (firewall_finalize.stdout_lines | default([[]], true) | first | default([], true))"
+
+- name: Removing temporary management protection
+  community.routeros.command:
+    commands:
+      - >-
+        :onerror err in={
+          :foreach i in=[/ip firewall filter find where comment="automatic temporary management"] do={ /ip firewall filter remove $i };
+          :put "ANSIBLE_OK"
+        } do={ :put ("ANSIBLE_ERROR: " . $err) }
+  register: firewall_guard_removal
+  changed_when: "firewall_guard_removal is not failed and 'ANSIBLE_OK' in (firewall_guard_removal.stdout_lines | default([[]], true) | first | default([], true))"
+  failed_when: "firewall_guard_removal is failed or 'ANSIBLE_OK' not in (firewall_guard_removal.stdout_lines | default([[]], true) | first | default([], true))"
