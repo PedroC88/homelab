@@ -81,7 +81,7 @@ class FirewallPlanTests(unittest.TestCase):
 
     def test_internet_and_zone_rules_preserve_order_and_direction(self):
         self.vlans[0]["firewall"]["rules"] = [
-            {"name": "deny-host", "source": {"zone": "secure", "address": "192.168.4.20"},
+            {"name": "deny-host", "source": {"zone": "secure", "address": ["192.168.4.20"]},
              "destination": {"zone": "general"}, "action": "drop"},
             {"name": "secure-general", "source": {"zone": "secure"},
              "destination": {"zone": "general"}, "action": "accept"},
@@ -105,6 +105,53 @@ class FirewallPlanTests(unittest.TestCase):
         self.assertIn("in-interface=vlan4", rule["arguments"])
         self.assertIn("src-address=192.168.4.0/24", rule["arguments"])
         self.assertFalse(any(arg.startswith(("out-interface=", "dst-address=")) for arg in rule["arguments"]))
+
+    def test_router_destination_uses_input_and_restricts_management_to_host_and_ports(self):
+        self.vlans[0]["firewall"]["rules"] = [
+            {"name": "router-management", "source": {"zone": "secure", "address": ["192.168.4.107", "192.168.4.98"]},
+             "destination": {"zone": "router"}, "protocol": "tcp",
+             "destination_port": [22, 8291], "action": "accept"}
+        ]
+        rules = self.plan()
+        matching = [rule for rule in rules if rule["label"].startswith("router-management from ")]
+        self.assertEqual(len(matching), 2)
+        for rule, address in zip(matching, ["192.168.4.107", "192.168.4.98"]):
+            self.assertEqual(rule["arguments"], [
+                "chain=input", "action=accept", "in-interface=vlan4", "src-address=" + address,
+                "protocol=tcp", "dst-port=22,8291", "comment=manual router-management",
+            ])
+            self.assertLess(rules.index(rule), next(i for i, item in enumerate(rules) if item["label"] == "input default drop"))
+
+    def test_source_addresses_must_be_nonempty_valid_lists_within_zone(self):
+        self.vlans[0]["firewall"]["rules"] = [
+            {"name": "restricted", "source": {"zone": "secure"},
+             "destination": {"zone": "router"}, "action": "accept"}
+        ]
+        source = self.vlans[0]["firewall"]["rules"][0]["source"]
+        for addresses in (None, [], "192.168.4.107", [None], [123], ["bad"], ["192.168.4.107", "192.168.6.107"]):
+            with self.subTest(addresses=addresses), self.assertRaises(AnsibleFilterError):
+                source["address"] = addresses
+                self.plan()
+
+    def test_multiple_sources_and_wan_interfaces_expand_before_next_rule(self):
+        self.vlans[0]["firewall"]["rules"] = [
+            {"name": "deny", "source": {"zone": "secure", "address": ["192.168.4.20", "192.168.4.21"]},
+             "destination": {"zone": "internet"}, "action": "drop"},
+            {"name": "allow", "source": {"zone": "secure"},
+             "destination": {"zone": "internet"}, "action": "accept"},
+        ]
+        rules = plugin.firewall_plan(self.vlans, self.dhcp, ["ether1", "ether9"])
+        relevant = [rule for rule in rules if rule["label"].startswith(("deny to ", "allow to "))]
+        self.assertEqual([rule["label"] for rule in relevant], [
+            "deny to ether1 from 192.168.4.20", "deny to ether9 from 192.168.4.20",
+            "deny to ether1 from 192.168.4.21", "deny to ether9 from 192.168.4.21",
+            "allow to ether1", "allow to ether9",
+        ])
+
+    def test_router_is_reserved_as_zone_name(self):
+        self.vlans[1]["firewall"]["name"] = "router"
+        with self.assertRaises(AnsibleFilterError):
+            self.plan()
 
     def test_any_is_reserved_and_can_be_restricted_by_address(self):
         self.vlans[1]["firewall"]["name"] = "any"

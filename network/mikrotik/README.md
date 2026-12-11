@@ -230,8 +230,9 @@ isolation.
 
 ### Firewall and NAT
 
-The firewall allows management access to the router only from configured
-management interfaces and subnets, plus DNS and DHCP from Secure and General.
+The firewall allows management access to the router from configured
+management interfaces and subnets and from `192.168.4.107` and `192.168.4.98` on Secure
+using SSH (TCP 22) and Winbox (TCP 8291), plus DNS and DHCP from Secure and General.
 WAN DHCP replies are allowed. Secure can initiate forwarded connections to any
 routed destination, including General, the management network and the Internet.
 General can initiate connections through configured WAN interfaces except to
@@ -253,7 +254,10 @@ ULA prefix or Home Assistant IPv6 address has been assigned by this playbook.
 Other General-to-Secure and General-to-management connections are dropped.
 Established and related traffic is allowed, invalid traffic is dropped, and
 other input and forwarded traffic is dropped. Secure's forwarding allowance does
-not grant access to router management services.
+not itself grant access to router management services. The router management
+exception relies on the devices retaining their configured addresses; use DHCP
+reservations or static addresses and ensure RouterOS service ports and address
+restrictions match.
 
 Each VLAN can have a `firewall` block in
 [configure-mikrotik-variables.yml](ansible/variables/configure-mikrotik-variables.yml).
@@ -265,11 +269,16 @@ connections. NAT masquerades traffic leaving each configured WAN interface.
 
 The ordered `rules` list defines `name`, `source.zone`, `destination.zone` and
 `action` (`accept`, `drop`, or `reject`). The source must be the owning zone;
-the destination is another zone name, `internet`, or `any`. `internet` matches
+the destination is another zone name, `internet`, `router`, or `any`. `router`
+creates an input rule for traffic addressed to the router, rather than a
+forwarding rule. `internet` matches
 the configured WAN interfaces; `any` matches all routed output interfaces,
 including the management interface and any future networks. Optional `source.address`
-and `destination.address` restrict a rule to an IPv4 address or subnet within
-the corresponding zone. `protocol` (`tcp` or `udp`) and `destination_port`
+is a non-empty list of IPv4 addresses or subnets within the source zone. Each
+address produces a separate RouterOS rule (one per WAN interface for `internet`).
+When omitted, the whole source zone is used. Optional `destination.address`
+restricts a rule to an IPv4 address or subnet within the corresponding zone.
+`protocol` (`tcp` or `udp`) and `destination_port`
 can further restrict it. When present, `destination_port` must be a non-empty
 list of integer ports from 1 to 65535, such as `[32400, 32469]`, and requires
 `protocol`. Rules in earlier VLAN entries precede rules in later

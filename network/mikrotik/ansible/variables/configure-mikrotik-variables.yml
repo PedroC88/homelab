@@ -35,6 +35,12 @@ mikrotik_0_vlans:
       name: secure
       management_access: true
       rules:
+        - name: tailscale-to-router-management
+          source: {zone: secure, address: [192.168.4.98, 192.168.4.107]}
+          destination: {zone: router}
+          protocol: tcp
+          destination_port: [22, 8291]
+          action: accept
         - name: secure-to-any
           source: {zone: secure}
           destination: {zone: any}
