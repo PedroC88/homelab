@@ -12,7 +12,7 @@ def firewall_plan(vlans, dhcp_plan, wan_interfaces):
                 continue
             firewall = vlan["firewall"]
             name = firewall["name"]
-            if not isinstance(name, str) or not name.strip() or name in ("internet", "any") or name in zones:
+            if not isinstance(name, str) or not name.strip() or name in ("internet", "any", "router") or name in zones:
                 raise ValueError(f"Invalid or duplicate firewall zone: {name}")
             if not isinstance(firewall["management_access"], bool):
                 raise ValueError(f"management_access must be a boolean for {name}")
@@ -63,7 +63,7 @@ def firewall_plan(vlans, dhcp_plan, wan_interfaces):
                 if source["zone"] != name:
                     raise ValueError(f"Rule {label} source must match its VLAN firewall zone {name}")
                 dst_zone = destination["zone"]
-                if dst_zone not in ("internet", "any") and dst_zone not in zones:
+                if dst_zone not in ("internet", "any", "router") and dst_zone not in zones:
                     raise ValueError(f"Unknown destination zone for {label}: {dst_zone}")
                 protocol = rule.get("protocol")
                 ports = rule.get("destination_port")
@@ -78,11 +78,14 @@ def firewall_plan(vlans, dhcp_plan, wan_interfaces):
                     raise ValueError(f"Invalid destination ports for {label}")
 
                 src_network = IPv4Network(network["network"])
-                src_address = source.get("address", str(src_network))
-                if src_address is None or not IPv4Network(src_address, strict=False).subnet_of(src_network):
-                    raise ValueError(f"Invalid source address for {label}")
+                src_addresses = source.get("address", [str(src_network)])
+                if not isinstance(src_addresses, list) or not src_addresses:
+                    raise ValueError(f"Source addresses must be a non-empty list for {label}")
+                for src_address in src_addresses:
+                    if not isinstance(src_address, str) or not IPv4Network(src_address, strict=False).subnet_of(src_network):
+                        raise ValueError(f"Invalid source address for {label}: {src_address}")
                 dst_address = destination.get("address")
-                if dst_zone not in ("internet", "any"):
+                if dst_zone not in ("internet", "any", "router"):
                     dst_network = IPv4Network(zones[dst_zone][1]["network"])
                     if "address" not in destination:
                         dst_address = str(dst_network)
@@ -96,20 +99,24 @@ def firewall_plan(vlans, dhcp_plan, wan_interfaces):
                 if not enabled:
                     continue
                 outputs = wan_interfaces if dst_zone == "internet" else (
-                    [None] if dst_zone == "any" else [zones[dst_zone][1]["interface"]]
+                    [None] if dst_zone in ("any", "router") else [zones[dst_zone][1]["interface"]]
                 )
-                for output in outputs:
-                    args = ["action=" + action, "in-interface=" + network["interface"], "src-address=" + str(src_address)]
-                    if output is not None:
-                        args.append("out-interface=" + output)
-                    if dst_address is not None:
-                        args.append("dst-address=" + str(dst_address))
-                    if protocol is not None:
-                        args.append("protocol=" + protocol)
-                    if ports is not None:
-                        args.append("dst-port=" + ",".join(str(port) for port in ports))
-                    args.append("comment=manual " + label)
-                    add("forward", label + " to " + output if output is not None else label, args)
+                for src_address in src_addresses:
+                    for output in outputs:
+                        args = ["action=" + action, "in-interface=" + network["interface"], "src-address=" + src_address]
+                        if output is not None:
+                            args.append("out-interface=" + output)
+                        if dst_address is not None:
+                            args.append("dst-address=" + str(dst_address))
+                        if protocol is not None:
+                            args.append("protocol=" + protocol)
+                        if ports is not None:
+                            args.append("dst-port=" + ",".join(str(port) for port in ports))
+                        args.append("comment=manual " + label)
+                        rule_label = label + " to " + output if output is not None else label
+                        if len(src_addresses) > 1:
+                            rule_label += " from " + src_address
+                        add("input" if dst_zone == "router" else "forward", rule_label, args)
 
         for chain in ("input", "forward"):
             add(chain, chain + " default drop", ["action=drop", "comment=automatic " + chain + " default drop"])

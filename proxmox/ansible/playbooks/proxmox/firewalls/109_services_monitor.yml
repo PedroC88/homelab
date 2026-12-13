@@ -12,7 +12,7 @@
     container_name: "{{ firewall_config.container_name }}"
     firewall_ipset_name: ipset_services_monitor
     firewall_rules:
-      - source: "+ipset_control_devices"
+      - source: "+ipset_home_network"
         proto: tcp
         dports: "{{ firewall_config.gethomepage_port }}"
         action: ACCEPT
