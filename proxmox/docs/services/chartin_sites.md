@@ -4,6 +4,10 @@
 
 Chartin Sites is a containerized web hosting service used to publish and maintain Chartin websites and lightweight web applications behind your homelab proxy stack. URL: https://corredorescharter.com/
 
+The container also hosts Umami at `analytics.corredorescharter.com`. The
+hostname, public proxy port, and pinned Umami image are configured in
+`ansible/variables/containers/chartin_sites-variables.yml`.
+
 ## 🚀 Deployment
 
 ### Service
@@ -21,14 +25,42 @@ Chartin Sites is a containerized web hosting service used to publish and maintai
   ```yml
   deploy_websites_firewall: true
   ```
-- `ansible/playbooks/proxmox/firewalls/websites.yml`
+- `ansible/playbooks/proxmox/firewalls/150_chartin_sites.yml`
+- Also enable `deploy_proxies_firewall` to allow the Cloudflare tunnel to
+  reach the Umami port on Nginx.
+
+### Umami
+
+The setup playbook installs Docker Compose and runs Umami with PostgreSQL.
+Umami listens only on the container's loopback interface; Caddy and Nginx
+proxy it on TCP port `15050`. PostgreSQL data is stored in the Compose
+volume `umami_umami-db-data`. Back up this volume and
+`/var/lib/chartin_sites/umami/.env`
+together; the latter contains persistent database, application, and 2FA
+secrets. Redeploying the LXC without restoring them loses the analytics data
+and credentials.
+
+Before exposing the service publicly, forward local port 3000 over SSH to
+port 3000 on container 150's loopback interface, for example
+`ssh -L 3000:127.0.0.1:3000 root@<container-150-ip>`. Visit `http://localhost:3000`,
+sign in with Umami's initial `admin` / `umami` credentials, and change the
+password immediately. Then configure the remotely managed
+Cloudflare tunnel with a public hostname for
+`analytics.corredorescharter.com` pointing to the Nginx container over HTTPS
+on port `15050`. Configure the tunnel to trust the homelab origin CA and
+set the origin server name to `chartin_sites`, or disable origin certificate
+verification for this route. The origin certificate is not issued for the
+public hostname.
+
+Register the website in Umami and add its tracking script to the website
+separately; this deployment does not modify the website.
 
 ## Networking
 
 ```yml
 - Source: "+ipset_services_proxy"
   Protocol: "tcp"
-  Port: "15001"
+  Port: "15001,15050"
 
 - Source: "+ipset_services_monitor"
   Protocol: "tcp"
@@ -47,4 +79,6 @@ Chartin Sites is a containerized web hosting service used to publish and maintai
   ```
 - Individual update task: `ansible/playbooks/proxmox/updates/150_chartin_sites.yml`
 - Updates the system packages, pulls the site repositories inside the container, restarts Caddy, then reboots the container.
+- Umami is pinned separately: update `umami_image` and rerun the setup playbook
+  to deploy a newer release. Back up the database before upgrading.
 - See [updates.md](../updates.md) for how to run updates

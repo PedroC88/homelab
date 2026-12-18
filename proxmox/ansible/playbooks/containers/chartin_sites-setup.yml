@@ -4,7 +4,20 @@
     ansible_user: root
     ssl_certs_path: "/etc/caddy/.ssl"
     caddy_path: "/etc/caddy"
+    umami_path: "{{ container_default_user_home_path }}/umami"
   tasks:
+    - name: Adding Docker repository signing key
+      ansible.builtin.get_url:
+        url: "https://download.docker.com/linux/{{ ansible_distribution | lower }}/gpg"
+        dest: /usr/share/keyrings/docker.asc
+        mode: '0644'
+
+    - name: Adding Docker repository
+      ansible.builtin.apt_repository:
+        repo: "deb [arch=amd64 signed-by=/usr/share/keyrings/docker.asc] https://download.docker.com/linux/{{ ansible_distribution | lower }} {{ ansible_distribution_release }} stable"
+        state: present
+        update_cache: false
+
     # Update container and install dependencies
     - name: Updating LXC container
       ansible.builtin.apt:
@@ -21,9 +34,96 @@
           - debian-archive-keyring
           - apt-transport-https
           - git
+          - openssl
+          - docker-ce
+          - docker-ce-cli
+          - containerd.io
+          - docker-compose-plugin
         state: latest
         update_cache: yes
         cache_valid_time: 3600
+
+    - name: Enabling and starting Docker service
+      ansible.builtin.systemd:
+        name: docker
+        state: started
+        enabled: true
+
+    - name: Creating Umami configuration directory
+      ansible.builtin.file:
+        path: "{{ umami_path }}"
+        state: directory
+        owner: root
+        group: root
+        mode: '0700'
+
+    - name: Generating persistent Umami secrets
+      ansible.builtin.shell: |
+        set -euo pipefail
+        umask 077
+        secrets_file=$(mktemp {{ (umami_path ~ '/.env.XXXXXX') | quote }})
+        trap 'rm -f "$secrets_file"' EXIT
+        postgres_password=$(openssl rand -hex 32)
+        app_secret=$(openssl rand -hex 32)
+        two_factor_key=$(openssl rand -hex 32)
+        printf 'POSTGRES_PASSWORD=%s\nAPP_SECRET=%s\nTWO_FACTOR_ENCRYPTION_KEY=%s\n' \
+          "$postgres_password" "$app_secret" "$two_factor_key" > "$secrets_file"
+        mv "$secrets_file" {{ (umami_path ~ '/.env') | quote }}
+      args:
+        executable: /bin/bash
+        creates: "{{ umami_path }}/.env"
+      no_log: true
+
+    - name: Deploying Umami Compose configuration
+      ansible.builtin.copy:
+        dest: "{{ umami_path }}/compose.yml"
+        owner: root
+        group: root
+        mode: '0600'
+        content: |
+          services:
+            umami:
+              image: "{{ umami_image }}"
+              init: true
+              restart: unless-stopped
+              ports:
+                - "127.0.0.1:3000:3000"
+              environment:
+                DATABASE_URL: "postgresql://umami:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@db:5432/umami"
+                APP_SECRET: "${APP_SECRET:?Set APP_SECRET}"
+                TWO_FACTOR_ENCRYPTION_KEY: "${TWO_FACTOR_ENCRYPTION_KEY:?Set TWO_FACTOR_ENCRYPTION_KEY}"
+              depends_on:
+                db:
+                  condition: service_healthy
+              healthcheck:
+                test: ["CMD-SHELL", "curl -fsS http://localhost:3000/api/heartbeat"]
+                interval: 5s
+                timeout: 5s
+                retries: 12
+                start_period: 60s
+            db:
+              image: postgres:15-alpine
+              restart: unless-stopped
+              environment:
+                POSTGRES_DB: umami
+                POSTGRES_USER: umami
+                POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}"
+                TZ: UTC
+              volumes:
+                - umami-db-data:/var/lib/postgresql/data
+              healthcheck:
+                test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+                interval: 5s
+                timeout: 5s
+                retries: 12
+          volumes:
+            umami-db-data:
+
+    - name: Starting and checking Umami
+      ansible.builtin.command:
+        cmd: docker compose up -d --wait --wait-timeout 180
+        chdir: "{{ umami_path }}"
+      changed_when: true
 
     # Adding Caddy GPG key and repository
     - name: Creating the keyring directory for Caddy GPG key
@@ -88,7 +188,7 @@
 
     - name: Copying the certificates to {{ ssl_certs_path }}
       ansible.builtin.copy:
-        src: "{{ container_default_user_home_path }}/{{ item }}"
+        src: "{{ container_default_user_home_path }}/.ssl/{{ item }}"
         dest: "{{ ssl_certs_path }}/{{ item }}"
         remote_src: yes
         owner: caddy
@@ -119,6 +219,18 @@
               tls {{ ssl_certs_path }}/{{ container_name }}.crt {{ ssl_certs_path }}/{{ container_name }}.key
           }
         dest: "{{ caddy_path }}/Caddyfile.d/corredores_charter.caddyfile"
+        owner: "caddy"
+        group: "caddy"
+        mode: '0644'
+
+    - name: Deploying Caddyfile for Umami
+      ansible.builtin.copy:
+        content: |
+          :{{ umami_port }} {
+              reverse_proxy 127.0.0.1:3000
+              tls {{ ssl_certs_path }}/{{ container_name }}.crt {{ ssl_certs_path }}/{{ container_name }}.key
+          }
+        dest: "{{ caddy_path }}/Caddyfile.d/umami.caddyfile"
         owner: "caddy"
         group: "caddy"
         mode: '0644'
@@ -154,10 +266,19 @@
     service_container_id: "{{ public_domain_tunnel_container_id }}"
     domain_name: "{{ corredores_charter_domain }}"
     origin_protocol: "https"
+    nginx_ssl_enabled: true
   tasks:
-    # Configure Nginx server for NextCloud container
-    - name: Include Nginx server configuration tasks
+    # # Configure Nginx server for NextCloud container
+    # - name: Including Nginx server configuration tasks
+    #   ansible.builtin.include_tasks: templates/nginx-server-add.yml
+
+    - name: Including Nginx server configuration tasks for Umami
       ansible.builtin.include_tasks: templates/nginx-server-add.yml
+      vars:
+        service_name: umami
+        service_port: "{{ umami_port }}"
+        nginx_server_name: "{{ umami_hostname }}"
+        nginx_config_name: "{{ container_name }}-umami"
 
 # Restart Container
 - name: Start/Stop container {{ container_id }} - {{ container_name }} as per settings

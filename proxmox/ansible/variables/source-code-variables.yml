@@ -3,8 +3,8 @@
 
 # Bash directories with absolute paths
 temp_dir: /home/pedro/source/Homelab/proxmox/./tmp
-ssh_keys_dir: /home/pedro/source/Homelab/proxmox/tmp/ssh_keys
-ssl_certs_dir: /home/pedro/source/Homelab/proxmox/tmp/ssl_certs
+ssh_keys_dir: /home/pedro/source/Homelab/tmp/ssh_keys
+ssl_certs_dir: /home/pedro/source/Homelab/tmp/ssl_certs
 
 # Terraform directories with absolute paths
 terraform_dir: /home/pedro/source/Homelab/proxmox/./terraform
