@@ -4,7 +4,7 @@
 server {
     listen {{ service_port }};
     http2 on;
-    server_name {{ service_name }}.{{ domain_name }};
+    server_name {{ nginx_server_name | default(service_name ~ '.' ~ domain_name) }};
     client_max_body_size {% if file_upload_size_limit is defined %}{{ file_upload_size_limit }}{% else %}0{% endif %};
 
     ssl_protocols TLSv1.2 TLSv1.3;

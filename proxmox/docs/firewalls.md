@@ -103,7 +103,7 @@ therefore receive control-device access, regardless of their service IP set.
 | TrueNAS VM 100 | Control: 443, 445, 15101; home: 445; `ipset_charter_nextcloud`: 15102; `ipset_services_monitor`: 443, 15101, 15102. |
 | PBS 101 | Control and `ipset_services_monitor`: 8007. |
 | Grafana/Prometheus 102 | Control: 3000, 9090. |
-| Nginx proxy 103 | `ipset_services_domain` and `ipset_services_monitor`: 11401, 11700, 15001, 15100. |
+| Nginx proxy 103 | `ipset_services_domain` and `ipset_services_monitor`: 11401, 11700, 15001, 15050, 15100. |
 | Cloudflare 104 | No additional inbound rules. |
 | Pi-hole 105 | Control: 443 and DNS 53 TCP/UDP; home: DNS 53 TCP/UDP; `ipset_services_monitor`: 443. |
 | Tailscale 107 | Any IPv4 source: UDP 41641. |
@@ -118,7 +118,7 @@ therefore receive control-device access, regardless of their service IP set.
 | Firefly 117 | Control, `ipset_services_proxy`, `ipset_services_monitor`, and `ipset_services_firefly_integrator`: 11700. |
 | AI 118 | Control and `ipset_services_firefly_integrator`: 11800. |
 | Firefly integrator 119 | Control: 11900. |
-| Chartin sites 150 | Control, `ipset_services_proxy`, and `ipset_services_monitor`: 15001. |
+| Chartin sites 150 | `ipset_services_proxy`: 15001, 15050; control and `ipset_services_monitor`: 15001. |
 | Charter Nextcloud 151 | Control and `ipset_services_monitor`: 8080, 15100; `ipset_services_proxy`: 15100. |
 
 ### Important Considerations

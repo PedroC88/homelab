@@ -47,7 +47,7 @@
 - name: Copying Nginx site configuration file to the container
   ansible.builtin.copy:
     src: "{{ temp_dir }}/{{ container_name }}/nginx.conf"
-    dest: "{{ nginx_sites_config_directory }}/{{ container_name }}.conf"
+    dest: "{{ nginx_sites_config_directory }}/{{ nginx_config_name | default(container_name) }}.conf"
     owner: "nginx" # SHOULD'T BE HARD-CODED BUT CONTAINER_USER REFERENCES THE CURRENT CONTAINER USER, NOT THE USER ON THE NGINX HOST
     group: "nginx" # SHOULD'T BE HARD-CODED BUT CONTAINER_USER_GROUP REFERENCES THE CURRENT CONTAINER USER GROUP, NOT THE USER GROUP ON THE NGINX HOST
     mode: '0660'

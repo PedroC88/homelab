@@ -14,7 +14,7 @@
     firewall_rules:
       - source: "+ipset_services_proxy"
         proto: tcp
-        dports: "{{ firewall_config.corredores_charter_port }}"
+        dports: "{{ [firewall_config.corredores_charter_port, firewall_config.umami_port] | join(',') }}"
         action: ACCEPT
         log: info
       - source: "+ipset_services_monitor"
