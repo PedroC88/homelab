@@ -266,6 +266,17 @@
         enabled: yes
         state: started
 
+    - name: Validating Grafana API token
+      ansible.builtin.assert:
+        that:
+          - grafana_edit_token | default('') is string
+          - grafana_edit_token | default('') | trim | length > 0
+        fail_msg: >-
+          Set grafana_edit_token in ansible/variables/secrets.yml.
+          Create a Grafana API token after starting Grafana, then rerun the deployment.
+          See proxmox/docs/ansible.md for secrets setup.
+        quiet: true
+
     - name: Configuring Loki datasource for Grafana
       ansible.builtin.grafana_datasource:
         state: present

@@ -72,10 +72,32 @@ ansible/
 
 ### Variables
 
-- `nas-infrastructure,yml`, `proxmox-infrastructure.yml` and `public-domain.yml` must be created manually and contains the details for each of those services. These are passed as addional variables to the containers and VMs deployments so that playbooks can integrate with those other services
+- `nas-infrastructure.yml`, `proxmox-infrastructure.yml` and `public-domain.yml` contain non-secret infrastructure settings. Credentials belong in the ignored `secrets.yml` file described below.
 - `source-code-variables.yml` serves the same purpose, but it's created dinamically and the user doesn't have to do anything with it
 - `templates\` contains all the jinja2 templates used during playbooks execution
 - `containers\` and `vms\` have all the variables for each of services supported by this project
+
+### Secrets
+
+From the repository root, create a local file from the committed empty template:
+
+```bash
+cp -n proxmox/ansible/variables/secrets.example.yml proxmox/ansible/variables/secrets.yml
+chmod 600 proxmox/ansible/variables/secrets.yml
+```
+
+The copy command does not overwrite an existing secrets file. Set the required values in `secrets.yml`; never commit it. The deployment script loads it automatically and validates credentials needed by enabled deployments:
+
+| Deployment | Required values |
+|---|---|
+| Provisioning a container or VM | `proxmox_api_token_id`, `proxmox_api_token_secret` |
+| Cloudflare | `public_domain_provider_tunnel_installer_token` |
+| TrueNAS storage, Ente, Nextcloud, Charter Nextcloud or Paperless | `nas_app_manager_api_key` |
+| Nginx Grafana integration | `grafana_edit_token` |
+
+Monitor setup also requires `grafana_edit_token`; create it after Grafana starts, set it in the local file, and rerun setup. Firefly setup similarly asks for `firefly_user_token` when it reaches the API configuration; create the token in Firefly, add it to the local file, and rerun. VM password entries are optional when using SSH key authentication.
+
+The local file is loaded by `configure-proxmox.sh` when a selected workflow needs it. For a playbook invoked directly, supply it explicitly with `-e @ansible/variables/secrets.yml` from the `proxmox` directory. Generated SSH keys and certificates remain in the ignored `tmp/` directories; generated Terraform variables, state, and verbose logs can also contain secrets and must not be shared. An ignore rule does not remove secrets already committed to Git history.
 
 ### Playbooks
 

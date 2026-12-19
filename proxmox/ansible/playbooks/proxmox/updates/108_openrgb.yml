@@ -7,49 +7,32 @@
     run_apt_update: true
     reboot_container: false
 
-# Downloading latest OpenRGB and its hidapi-hotplug dependencies
-- name: Downloading latest OpenRGB release and dependencies to /tmp in container 108 - openrgb
+- name: Installing verified OpenRGB release and dependencies in container 108 - openrgb
   ansible.builtin.shell: |
     set -euo pipefail
     pct exec 108 -- bash -c '
-      set -e
+      set -euo pipefail
       command -v curl >/dev/null || { apt-get update && apt-get install -y curl; }
-      fetch() {
-        curl -fsSL -o "/tmp/$1" "$2"
-      }
-      URL=$(curl -fsSL https://api.github.com/repos/CalcProgrammer1/OpenRGB/releases/latest \
-        | grep -o "https://[^\"]*_amd64_trixie_[^\"]*\.deb" | head -n1)
-      [ -n "$URL" ]
-      fetch openrgb.deb "$URL"
-      HIDAPI_RELEASE=$(curl -fsSL https://codeberg.org/api/v1/repos/OpenRGB/hidapi-hotplug/releases/latest)
-      for LIB in libhidapi-hotplug-hidraw0 libhidapi-hotplug-libusb0; do
-        LIB_URL=$(echo "$HIDAPI_RELEASE" | grep -o "https://[^\"]*/${LIB}_[^\"/]*_trixie_amd64\.deb" | head -n1)
-        [ -n "$LIB_URL" ]
-        fetch "$LIB.deb" "$LIB_URL"
-      done
-    '
-  args:
-    executable: /bin/bash
-  when: update_openrgb
-  changed_when: true
+      workdir=$(mktemp -d)
+      trap "rm -rf -- \"$workdir\"" EXIT
+      cd "$workdir"
+      curl -fsSL --proto "=https" --proto-redir "=https" -o openrgb.deb https://codeberg.org/OpenRGB/OpenRGB/releases/download/release_1.1/openrgb_1.1_amd64_trixie_8e16de2.deb
+      curl -fsSL --proto "=https" --proto-redir "=https" -o hidraw.deb https://codeberg.org/OpenRGB/hidapi-hotplug/releases/download/hidapi-hotplug-0.15.0/libhidapi-hotplug-hidraw0_0.15.0-1_trixie_amd64.deb
+      curl -fsSL --proto "=https" --proto-redir "=https" -o libusb.deb https://codeberg.org/OpenRGB/hidapi-hotplug/releases/download/hidapi-hotplug-0.15.0/libhidapi-hotplug-libusb0_0.15.0-1_trixie_amd64.deb
+      printf "%s\n" \
+        "45d1ecf6a5d7b8e309ec6edd45a5759eac4eff14101ed210a87b88d121747d25  openrgb.deb" \
+        "4c12ad429aad50b6e38ff7a04be37268a2401b76884d4067f70ed9df37ebbd2d  hidraw.deb" \
+        "ff4c563d396a80acd876454bf831af3e6578e4bd1d0b5b47990f75e6577450a6  libusb.deb" \
+        | sha256sum --check
 
-# Installing OpenRGB
-- name: Installing OpenRGB in container 108 - openrgb
-  ansible.builtin.shell: |
-    set -euo pipefail
-    pct exec 108 -- bash -c '
-      set -e
       # The OpenRGB trixie package wrongly depends on libmbedtls14, which only exists in bookworm
       if ! dpkg -s libmbedtls14 >/dev/null 2>&1; then
         apt-get install -y equivs
-        cd /tmp
         printf "Section: misc\nPriority: optional\nStandards-Version: 3.9.2\nPackage: libmbedtls14\nVersion: 99.0\nMaintainer: homelab <root@localhost>\nArchitecture: all\nDescription: Placeholder for the incorrect OpenRGB libmbedtls14 dependency\n" > libmbedtls14-placeholder
         equivs-build libmbedtls14-placeholder
         dpkg -i libmbedtls14_99.0_all.deb
-        rm -f libmbedtls14-placeholder libmbedtls14_99.0_all.deb
       fi
-      apt-get install -y /tmp/libhidapi-hotplug-hidraw0.deb /tmp/libhidapi-hotplug-libusb0.deb /tmp/openrgb.deb
-      rm -f /tmp/openrgb.deb /tmp/libhidapi-hotplug-hidraw0.deb /tmp/libhidapi-hotplug-libusb0.deb
+      apt-get install -y ./hidraw.deb ./libusb.deb ./openrgb.deb
     '
   args:
     executable: /bin/bash

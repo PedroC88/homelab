@@ -43,6 +43,53 @@ ifDeployCharterNextCloud=$(grep -E '^deployCharterNextCloud: yes' "$deploymentSe
 ifDeployPaperlessNgx=$(grep -E '^deployPaperlessNgx: yes' "$deploymentSettings")
 ifDeployN8nContainer=$(grep -E '^deployN8nContainer: yes' "$deploymentSettings")
 
+secrets_file="$PWD/ansible/variables/secrets.yml"
+secret_args=()
+
+required_secrets=()
+for deployment in \
+    "$ifDeployTrueNasVM" "$ifDeployProxmoxBackupServer" "$ifEnableProxmoxHardwareMonitoring" \
+    "$ifDeployNginxProxy" "$ifDeployCloudflare" "$ifDeployWindscribeVM" \
+    "$ifDeployOpenRGBContainer" "$ifDeployGetHomepageContainer" "$ifDeployHassVM" \
+    "$ifDeployTorrentsContainer" "$ifDeployArrSuiteContainer" "$ifDeployFireFlyContainer" \
+    "$ifDeployAiContainer" "$ifDeployFireflyIntegratorContainer" "$ifDeployEnteContainer" \
+    "$ifDeployKaliVM" "$ifDeployNextCloudContainer" "$ifDeployMailcowVM" \
+    "$ifDeployChartinSites" "$ifDeployCharterNextCloud" "$ifDeployPaperlessNgx" \
+    "$ifDeployN8nContainer"; do
+    if [[ -n "$deployment" ]]; then
+        required_secrets+=(proxmox_api_token_id proxmox_api_token_secret)
+        break
+    fi
+done
+
+if [[ -n "$ifDeployCloudflare" ]]; then
+    required_secrets+=(public_domain_provider_tunnel_installer_token)
+fi
+if [[ -n "$ifConfigureTrueNasStorage$ifDeployEnteContainer$ifDeployNextCloudContainer$ifDeployCharterNextCloud$ifDeployPaperlessNgx" ]]; then
+    required_secrets+=(nas_app_manager_api_key)
+fi
+if [[ -n "$ifDeployNginxProxy" ]]; then
+    required_secrets+=(grafana_edit_token)
+fi
+if ((${#required_secrets[@]})); then
+    if [[ ! -r "$secrets_file" ]]; then
+        echo -e "${RED}Required secrets file $secrets_file is missing or unreadable.${NC}" >&2
+        echo "If absent, create $secrets_file from ansible/variables/secrets.example.yml; otherwise correct its permissions. Set the required values and run chmod 600 on it. See docs/ansible.md." >&2
+        exit 1
+    fi
+    if ! command -v ansible-playbook >/dev/null 2>&1; then
+        echo -e "${RED}Ansible is required to validate secrets. Install Ansible, then rerun the deployment.${NC}" >&2
+        exit 1
+    fi
+    required_secret_names=$(IFS=,; echo "${required_secrets[*]}")
+    if ! HOMELAB_SECRETS_FILE="$secrets_file" HOMELAB_REQUIRED_SECRET_NAMES="$required_secret_names" \
+            ansible-playbook -i localhost, \
+            ansible/playbooks/proxmox/validate-secrets.yml; then
+        exit 1
+    fi
+    secret_args=(-e "@$secrets_file")
+fi
+
 if [[ ! -z $ifUpdateSystem ]]; then
     if update-system -yes; then
         echo -e "${GREEN}System update completed successfully${NC}"
@@ -96,6 +143,7 @@ if [[ ! -z $ifDeployFirewalls ]]; then
             -i "./ansible/inventories/pve1-inventory.ini" \
             -e "@./ansible/variables/source-code-variables.yml" \
             -e "@./ansible/variables/proxmox-infrastructure.yml" \
+            "${secret_args[@]}" \
             ansible/playbooks/proxmox/deploy-firewall.yml; then
         echo -e "$FINAL_MESSAGE_ERROR"
         exit 1
@@ -110,6 +158,7 @@ if [[ ! -z $ifUpdateContainers ]]; then
             -i "./ansible/inventories/pve1-inventory.ini" \
             -e "@./ansible/variables/source-code-variables.yml" \
             -e "@./ansible/variables/proxmox-infrastructure.yml" \
+            "${secret_args[@]}" \
             ansible/playbooks/proxmox/update-services.yml; then
         echo -e "$FINAL_MESSAGE_ERROR"
         exit 1
@@ -147,6 +196,7 @@ if [[ ! -z $ifUpdateProxmoxDataCenterSettings ]]; then
             -i "./ansible/inventories/pve1-inventory.ini" \
             -e "@./ansible/variables/source-code-variables.yml" \
             -e "@./ansible/variables/proxmox-infrastructure.yml" \
+            "${secret_args[@]}" \
             ansible/playbooks/proxmox/configure-storage.yml; then
         echo -e "$FINAL_MESSAGE_ERROR"
         exit 1
@@ -156,6 +206,7 @@ if [[ ! -z $ifUpdateProxmoxDataCenterSettings ]]; then
             -i "./ansible/inventories/pve1-inventory.ini" \
             -e "@./ansible/variables/source-code-variables.yml" \
             -e "@./ansible/variables/proxmox-infrastructure.yml" \
+            "${secret_args[@]}" \
             ansible/playbooks/proxmox/enable-passthrough.yml; then
         echo -e "$FINAL_MESSAGE_ERROR"
         exit 1
@@ -178,7 +229,7 @@ Before continuing, ensure to complete the following steps:
   1.b Follow the official installation guide: https://www.truenas.com/docs/scale/25.10/gettingstarted/install/
 2. Make sure the trueNAS web interface is accessible on the following IP: ${PROXMOX_NETWORK_SUBNET}.$vm_id
 3. Generate an API key for the TrueNAS VM to allow Ansible to manage it (required for automatic storage configuration)
-    3.a Update the nas_app_manager_api_key variable in ansible/variables/nas-infrastructure.yml with the generated API key
+    3.a Set nas_app_manager_api_key in ansible/variables/secrets.yml to the generated API key
 4. Create a default dataset and update the nas_default_pool variable in ansible/variables/nas-infrastructure.yml with the name of that dataset (e.g. NAS)
 5. Create a SMB share called plex (if deploying the Plex or torrents containers)
 6. Create a User called plex with rwx access to the plex share (make note of the user password, you will be prompted for it later)
@@ -198,6 +249,7 @@ if [[ ! -z $ifConfigureTrueNasStorage ]]; then
             -i "./ansible/inventories/nas-inventory.ini" \
             -e "@./ansible/variables/source-code-variables.yml" \
             -e "@./ansible/variables/proxmox-infrastructure.yml" \
+            "${secret_args[@]}" \
             -e "@./ansible/variables/nas-infrastructure.yml" \
             -e "@./ansible/variables/vms/trueNAS-variables.yml" \
             ansible/playbooks/vms/trueNAS-setup.yml; then
@@ -222,6 +274,7 @@ if [[ ! -z $ifEnableProxmoxHardwareMonitoring ]]; then
             -i "./ansible/inventories/pve1-inventory.ini" \
             -e "@./ansible/variables/source-code-variables.yml" \
             -e "@./ansible/variables/proxmox-infrastructure.yml" \
+            "${secret_args[@]}" \
             ansible/playbooks/proxmox/enable-hardware-monitoring.yml; then
         echo -e "$FINAL_MESSAGE_ERROR"
         exit 1
@@ -272,6 +325,7 @@ if [[ ! -z $ifDeployHassVM ]]; then
             -i "./ansible/inventories/pve1-inventory.ini" \
             -e "@./ansible/variables/source-code-variables.yml" \
             -e "@./ansible/variables/proxmox-infrastructure.yml" \
+            "${secret_args[@]}" \
             -e "@./ansible/variables/vms/hass-variables.yml" \
             ansible/playbooks/vms/install-virtual-machine.yml; then
         echo -e "$FINAL_MESSAGE_ERROR"
@@ -290,6 +344,7 @@ if [[ ! -z $ifConfigureMountPoints ]]; then
             -i "./ansible/inventories/pve1-inventory.ini" \
             -e "@./ansible/variables/source-code-variables.yml" \
             -e "@./ansible/variables/proxmox-infrastructure.yml" \
+            "${secret_args[@]}" \
             -e "truenas_server_ip=$nas_server_ip" \
             ansible/playbooks/proxmox/configure-mount-points.yml; then
         echo -e "$FINAL_MESSAGE_ERROR"
@@ -380,6 +435,7 @@ if [[ ! -z $ifDeployEntePostInstallSetup ]]; then
         -i "./ansible/inventories/containers/ente-inventory.ini" \
         -e "@./ansible/variables/source-code-variables.yml" \
         -e "@./ansible/variables/proxmox-infrastructure.yml" \
+        "${secret_args[@]}" \
         -e "@./ansible/variables/containers/ente-variables.yml" \
         ansible/playbooks/containers/ente-postinstall-setup.yml || exit 1
 elif [[ ! $ifSkipSilently ]]; then

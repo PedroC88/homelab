@@ -4,8 +4,6 @@ proxmox_server_port: "8006"
 proxmox_node: "pve1"
 
 # Proxmox API Configuration
-proxmox_api_token_id: "root@pam!ansible"
-proxmox_api_token_secret: "d3f97f94-0e99-4bae-a2ab-90dc02a7aef7"
 
 # Network Configuration
 proxmox_network_subnet: "192.168.4"

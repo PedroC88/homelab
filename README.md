@@ -17,7 +17,7 @@ This project does not communicate with me or any other 3rd party, it doesn't cap
    - OpenSSL
 - **Proxmox Keys**
    - An ssh key to connect to the server from the deployment machine
-   - An API Key to be set on the proxmox-infrastructure.yml file
+   - A Proxmox API token for provisioning resources
 
 ### Step 1: Configure Infrastructure Settings
 
@@ -31,14 +31,21 @@ nano proxmox/ansible/variables/proxmox-infrastructure.yml
 ```yaml
 # Your Proxmox server details
 proxmox_server_ip: "YOUR_PROXMOX_IP"          # e.g., "192.168.1.100"
-proxmox_api_token_id: "root@pam!ansible"      # API token from Proxmox
-proxmox_api_token_secret: "YOUR_API_TOKEN"    # API token secret
 
 # Network configuration (match your home network)
 proxmox_network_subnet: "YOUR_SUBNET"         # e.g., "192.168.1" (first 3 octects without CIDR)
 proxmox_network_netmask: <int>                # e.g., 16 or 24 or any other valid mask
 proxmox_network_gateway: "YOUR_GATEWAY"       # e.g., "192.168.1.1"
 ```
+
+Store credentials separately in the ignored local secrets file:
+
+```bash
+cp -n proxmox/ansible/variables/secrets.example.yml proxmox/ansible/variables/secrets.yml
+chmod 600 proxmox/ansible/variables/secrets.yml
+```
+
+Set `proxmox_api_token_id` and `proxmox_api_token_secret` there for resource provisioning. Set only the other credentials needed by the services you enable; see [Ansible secrets setup](proxmox/docs/ansible.md#secrets).
 
 The following files are also important depending on the virtual resources you'll be deploying
    - `proxmox/ansible/variables/nas-infrastructure.yml`

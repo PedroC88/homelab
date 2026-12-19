@@ -32,8 +32,8 @@ vm_qemu_agent_enabled: true
 # User Accounts
 vm_setup_cloud_init: true
 vm_root_user: "root"
-vm_root_password: "7mK$xQ.nP9_hB2vW@jL"
+vm_root_password: "{{ kali_vm_root_password | default('') }}"
 vm_default_user: "kali"
 vm_default_user_group: "kali"
-vm_default_user_password: "pR4tK8#mQ2xNj$vY9wL"
+vm_default_user_password: "{{ kali_vm_default_user_password | default('') }}"
 vm_default_user_home_path: "/var/lib/kali"

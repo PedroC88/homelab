@@ -31,8 +31,8 @@ vm_qemu_agent_enabled: false
 
 # User Accounts
 vm_root_user: "root"
-vm_root_password: "kpY}.aR._H#uuEpS"
+vm_root_password: "{{ mailcow_vm_root_password | default('') }}"
 vm_default_user: "mailcow"
 vm_default_user_group: "mailcow"
-vm_default_user_password: "kpY}.aR._H#uuEpS"
+vm_default_user_password: "{{ mailcow_vm_default_user_password | default('') }}"
 vm_default_user_home_path: "/var/lib/mailcow"
