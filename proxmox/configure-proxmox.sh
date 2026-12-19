@@ -33,11 +33,6 @@ ifDeployArrSuiteContainer=$(grep -E '^deployArrSuiteContainer: yes' "$deployment
 ifDeployFireFlyContainer=$(grep -E '^deployFireFlyContainer: yes' "$deploymentSettings")
 ifDeployAiContainer=$(grep -E '^deployAiContainer: yes' "$deploymentSettings")
 ifDeployFireflyIntegratorContainer=$(grep -E '^deployFireflyIntegratorContainer: yes' "$deploymentSettings")
-ifDeployEnteContainer=$(grep -E '^deployEnteContainer: yes' "$deploymentSettings")
-ifDeployEntePostInstallSetup=$(grep -E '^deployEntePostInstallSetup: yes' "$deploymentSettings")
-ifDeployKaliVM=$(grep -E '^deployKaliVM: yes' "$deploymentSettings")
-ifDeployNextCloudContainer=$(grep -E '^deployNextCloudContainer: yes' "$deploymentSettings")
-ifDeployMailcowVM=$(grep -E '^deployMailcowVM: yes' "$deploymentSettings")
 ifDeployChartinSites=$(grep -E '^deployChartinSites: yes' "$deploymentSettings")
 ifDeployCharterNextCloud=$(grep -E '^deployCharterNextCloud: yes' "$deploymentSettings")
 ifDeployPaperlessNgx=$(grep -E '^deployPaperlessNgx: yes' "$deploymentSettings")
@@ -52,8 +47,7 @@ for deployment in \
     "$ifDeployNginxProxy" "$ifDeployCloudflare" "$ifDeployWindscribeVM" \
     "$ifDeployOpenRGBContainer" "$ifDeployGetHomepageContainer" "$ifDeployHassVM" \
     "$ifDeployTorrentsContainer" "$ifDeployArrSuiteContainer" "$ifDeployFireFlyContainer" \
-    "$ifDeployAiContainer" "$ifDeployFireflyIntegratorContainer" "$ifDeployEnteContainer" \
-    "$ifDeployKaliVM" "$ifDeployNextCloudContainer" "$ifDeployMailcowVM" \
+    "$ifDeployAiContainer" "$ifDeployFireflyIntegratorContainer" \
     "$ifDeployChartinSites" "$ifDeployCharterNextCloud" "$ifDeployPaperlessNgx" \
     "$ifDeployN8nContainer"; do
     if [[ -n "$deployment" ]]; then
@@ -65,7 +59,7 @@ done
 if [[ -n "$ifDeployCloudflare" ]]; then
     required_secrets+=(public_domain_provider_tunnel_installer_token)
 fi
-if [[ -n "$ifConfigureTrueNasStorage$ifDeployEnteContainer$ifDeployNextCloudContainer$ifDeployCharterNextCloud$ifDeployPaperlessNgx" ]]; then
+if [[ -n "$ifConfigureTrueNasStorage$ifDeployCharterNextCloud$ifDeployPaperlessNgx" ]]; then
     required_secrets+=(nas_app_manager_api_key)
 fi
 if [[ -n "$ifDeployNginxProxy" ]]; then
@@ -421,53 +415,11 @@ elif [[ ! $ifSkipSilently ]]; then
     echo -e "${YELLOW}Skipping Firefly Integrator container deployment.${NC}"
 fi
 
-# Deploy the Ente container using Ansible
-if [[ ! -z $ifDeployEnteContainer ]]; then
-    deploy-container "ente" || exit 1
-elif [[ ! $ifSkipSilently ]]; then
-    echo -e "${YELLOW}Skipping Ente container deployment.${NC}"
-fi
-
-# Deploy the Ente post-install setup using Ansible
-if [[ ! -z $ifDeployEntePostInstallSetup ]]; then
-    ansible-playbook \
-        -i "./ansible/inventories/pve1-inventory.ini" \
-        -i "./ansible/inventories/containers/ente-inventory.ini" \
-        -e "@./ansible/variables/source-code-variables.yml" \
-        -e "@./ansible/variables/proxmox-infrastructure.yml" \
-        "${secret_args[@]}" \
-        -e "@./ansible/variables/containers/ente-variables.yml" \
-        ansible/playbooks/containers/ente-postinstall-setup.yml || exit 1
-elif [[ ! $ifSkipSilently ]]; then
-    echo -e "${YELLOW}Skipping Ente post-install setup.${NC}"
-fi
-
 # Deploy the OpenRGB container using Ansible
 if [[ ! -z $ifDeployOpenRGBContainer ]]; then
     deploy-container "openrgb" || exit 1
 elif [[ ! $ifSkipSilently ]]; then
     echo -e "${YELLOW}Skipping OpenRGB container deployment.${NC}"
-fi
-
-# Deploy the NextCloud container using Ansible
-if [[ ! -z $ifDeployNextCloudContainer ]]; then
-    deploy-container "nextcloud" || exit 1
-elif [[ ! $ifSkipSilently ]]; then
-    echo -e "${YELLOW}Skipping NextCloud container deployment.${NC}"
-fi
-
-# Deploy the Kali VM using Ansible
-if [[ ! -z $ifDeployKaliVM ]]; then
-    deploy-vm "kali" true || exit 1
-elif [[ ! $ifSkipSilently ]]; then
-    echo -e "${YELLOW}Skipping Kali Virtual Machine deployment.${NC}"
-fi
-
-# Deploy the Mailcow VM using Ansible
-if [[ ! -z $ifDeployMailcowVM ]]; then
-    deploy-vm "mailcow" || exit 1
-elif [[ ! $ifSkipSilently ]]; then
-    echo -e "${YELLOW}Skipping Mailcow Virtual Machine deployment.${NC}"
 fi
 
 # Deploy the Chartin Sites using Ansible

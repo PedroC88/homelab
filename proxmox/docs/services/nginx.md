@@ -55,7 +55,6 @@ Add the following play to your container:
     proxy_user: "{{ nginx_proxy_user }}"               # SHOULD'T BE HARD-CODED BUT CONTAINER_USER REFERENCES THE CURRENT CONTAINER USER, NOT THE USER ON THE NGINX HOST
     proxy_user_group: "{{ nginx_proxy_user_group }}"   # SHOULD'T BE HARD-CODED BUT CONTAINER_USER REFERENCES THE CURRENT CONTAINER USER, NOT THE USER ON THE NGINX HOST
   tasks:
-    # Configure Nginx server for NextCloud container
     - name: Include Nginx server configuration tasks
       ansible.builtin.include_tasks: templates/nginx-server-add.yml
 ```

@@ -192,14 +192,6 @@ The first run generates `tmp/ssh_keys/mikrotik_0_id_ed25519` and pauses for the 
 
 * OpenRGB starts on boot but not by Proxmox, see the [OpenRGB](proxmox/docs/services/openrgb.md) documentation for more details.
 
-There are templates for the following services as well but for different reasons, they are not being used, are not maitained and aren't supported.
-| Service | Type | Description | Port | VM/Container ID | Startup Order | Startup Delay (in s)|
-|---------|------|-------------|------|----------------|----------------|---------------|
-| **Kali** | Virtual Machine | Kali Linux | - | 108 | 50 | - |
-| **NextCloud** | Container | NextCloud AIO for Chartin | 11301/11302 | 140 | Onboot | - |
-| **Mailcow** | Virtual Machine | mailcow Mail Server | - | 114 | 50 | 0s |
-| **Ente** | Container | Ente Photo Server | - | 115 | Onboot | - |
-
 **\*Boot Order**: Containers use Proxmox's boot order (`container_onboot: true`) rather than explicit startup sequencing. All containers are configured to start automatically on host boot.
 
 ## 📁 Project Structure

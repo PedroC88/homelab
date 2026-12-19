@@ -102,11 +102,11 @@ Just be sure to include the following play at end of the playbook, to ensure tha
       ```
    - Add a new block to the install script to deploy your VM
       ``` bash
-      # Deploy the Kali VM using Ansible
+      # Deploy the example VM using Ansible
       if [[ ! -z $ifdeployMyExampleService ]]; then
           deploy-vm "myExampleService" true || exit 1
       elif [[ ! $ifSkipSilently ]]; then
-          echo -e "${YELLOW}Skipping Kali Virtual Machine deployment.${NC}"
+          echo -e "${YELLOW}Skipping example Virtual Machine deployment.${NC}"
       fi
       ```
       - The second parameter to `deploy-vm` is whether the setup is ran automatically after deploying the terraform template.

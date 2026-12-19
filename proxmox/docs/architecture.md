@@ -188,8 +188,7 @@ Proxmox Host
 ├── nas-thin-pool           VM disks backed by NAS storage
 └── Mount points (on host)
     ├── /mnt/smb/plex               SMB share from TrueNAS (media library)
-    ├── /mnt/smb/plex-torrent       SMB share from TrueNAS (download staging)
-    └── /mnt/nfs/ente               NFS share from TrueNAS (Ente photo data)
+    └── /mnt/smb/plex-torrent       SMB share from TrueNAS (download staging)
 
 Bind mounts pass the host mount points directly into the relevant containers.
 ```
@@ -207,4 +206,4 @@ TrueNAS (VM 100) is the primary network storage provider. The Proxmox host mount
 
 **Ephemeral credentials in `tmp/`** — SSH keys and SSL certificates are generated fresh per deployment into `tmp/`, which is not committed to version control. After deployment these should be moved to secure off-repo storage.
 
-**Separate VM path for GUI-only installers** — Services that require manual installation (TrueNAS, Home Assistant, Mailcow) use a two-phase approach: the VM is provisioned first, manual installation is completed via the Proxmox web console, and then the automated configuration phase runs against the live service.
+**Separate VM path for GUI-only installers** — Services that require manual installation (TrueNAS, Home Assistant) use a two-phase approach: the VM is provisioned first, manual installation is completed via the Proxmox web console, and then the automated configuration phase runs against the live service.

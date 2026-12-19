@@ -268,7 +268,6 @@
     origin_protocol: "https"
     nginx_ssl_enabled: true
   tasks:
-    # # Configure Nginx server for NextCloud container
     # - name: Including Nginx server configuration tasks
     #   ansible.builtin.include_tasks: templates/nginx-server-add.yml
 

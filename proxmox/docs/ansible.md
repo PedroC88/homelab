@@ -92,7 +92,7 @@ The copy command does not overwrite an existing secrets file. Set the required v
 |---|---|
 | Provisioning a container or VM | `proxmox_api_token_id`, `proxmox_api_token_secret` |
 | Cloudflare | `public_domain_provider_tunnel_installer_token` |
-| TrueNAS storage, Ente, Nextcloud, Charter Nextcloud or Paperless | `nas_app_manager_api_key` |
+| TrueNAS storage, Charter Nextcloud or Paperless | `nas_app_manager_api_key` |
 | Nginx Grafana integration | `grafana_edit_token` |
 
 Monitor setup also requires `grafana_edit_token`; create it after Grafana starts, set it in the local file, and rerun setup. Firefly setup similarly asks for `firefly_user_token` when it reaches the API configuration; create the token in Firefly, add it to the local file, and rerun. VM password entries are optional when using SSH key authentication.

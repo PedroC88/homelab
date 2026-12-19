@@ -77,6 +77,7 @@ class SecretValidationTests(unittest.TestCase):
             ("deployCloudflare", api, "public_domain_provider_tunnel_installer_token"),
             ("configureTrueNasStorage", "", "nas_app_manager_api_key"),
             ("deployNginxProxy", api, "grafana_edit_token"),
+            ("deployCharterNextCloud", api, "nas_app_manager_api_key"),
             ("deployHassVM", 'proxmox_api_token_id: "example-id"\n', "proxmox_api_token_secret"),
             ("deployHassVM", 'proxmox_api_token_id: "example-id"\nproxmox_api_token_secret: "  "\n', "proxmox_api_token_secret"),
             ("configureTrueNasStorage", "[invalid yaml", "nas_app_manager_api_key"),
@@ -98,6 +99,15 @@ class SecretValidationTests(unittest.TestCase):
         self.assertTrue(self.marker.exists(), result.stdout + result.stderr)
         self.assertNotIn("example-secret", result.stdout + result.stderr)
         self.assertNotIn("example-tunnel-token", result.stdout + result.stderr)
+
+    def test_charter_nextcloud_accepts_its_required_secrets(self):
+        secrets = (
+            'proxmox_api_token_id: "example-id"\n'
+            'proxmox_api_token_secret: "example-secret"\n'
+            'nas_app_manager_api_key: "example-nas-key"\n'
+        )
+        result = self.run_deployment("deployCharterNextCloud", secrets)
+        self.assertTrue(self.marker.exists(), result.stdout + result.stderr)
 
     def test_ssh_only_workflow_does_not_require_api_secrets(self):
         result = self.run_deployment("updateContainers")
