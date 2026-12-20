@@ -209,7 +209,7 @@
               --config.file={{ prometheus_config_dir }}/prometheus.yml \
               --storage.tsdb.path={{ prometheus_data_dir }} \
               --storage.tsdb.retention.time=365d \
-              --storage.tsdb.retention.size={{ container_storage_size | int | minus(5)" }}GB \
+              --storage.tsdb.retention.size={{ (container_storage_size | int) - 5 }}GB \
               --web.listen-address=0.0.0.0:{{ prometheus_port }} \
               --web.enable-lifecycle \
               --web.config.file={{ prometheus_config_dir }}/web.yml
@@ -218,6 +218,12 @@
           WantedBy=multi-user.target
         dest: /etc/systemd/system/prometheus.service
         mode: '0644'
+
+    - name: Installing Grafana
+      ansible.builtin.apt:
+        name: grafana
+        state: present
+        update_cache: yes
 
     # Configure Prometheus Datasource
     - name: Creating Grafana provisioning directories
@@ -265,36 +271,6 @@
         name: loki
         enabled: yes
         state: started
-
-    - name: Validating Grafana API token
-      ansible.builtin.assert:
-        that:
-          - grafana_edit_token | default('') is string
-          - grafana_edit_token | default('') | trim | length > 0
-        fail_msg: >-
-          Set grafana_edit_token in ansible/variables/secrets.yml.
-          Create a Grafana API token after starting Grafana, then rerun the deployment.
-          See proxmox/docs/ansible.md for secrets setup.
-        quiet: true
-
-    - name: Configuring Loki datasource for Grafana
-      ansible.builtin.grafana_datasource:
-        state: present
-        url: "https://localhost:{{ grafana_port }}"
-        grafana_api_key: "{{ grafana_edit_token }}"
-        name: "{{ grafana_loki_datasource }}"
-        ds_type: loki
-        access: proxy
-        ds_url: http://localhost:3100
-        is_default: false
-        validate_certs: false
-
-    # Install Grafana
-    - name: Installing Grafana
-      ansible.builtin.apt:
-        name: grafana
-        state: present
-        update_cache: yes
 
     # Configure Grafana
     - name: Configuring Grafana to listen on all interfaces
@@ -444,11 +420,36 @@
         msg: "Prometheus not ready after 60 seconds"
 
     - name: Waiting for Grafana to be ready
-      ansible.builtin.wait_for:
-        port: "{{ grafana_port }}"
-        delay: 10
-        timeout: 60
-        msg: "Grafana not ready after 60 seconds"
+      ansible.builtin.uri:
+        url: "https://localhost:{{ grafana_port }}/api/health"
+        validate_certs: false
+        status_code: 200
+      register: grafana_health
+      until: grafana_health.status | default(0) == 200
+      retries: 12
+      delay: 5
+
+    - name: Obtaining the Grafana API token
+      ansible.builtin.include_tasks: ../tasks/obtain-local-secret.yml
+      vars:
+        secret_variable: grafana_edit_token
+        secret_prompt: >-
+          Open https://{{ proxmox_network_subnet }}.{{ container_id }}:{{ grafana_port }},
+          sign in, and create an Admin service-account token in Grafana.
+          Enter the token here (input is hidden)
+
+    - name: Configuring Loki datasource for Grafana
+      ansible.builtin.grafana_datasource:
+        state: present
+        url: "https://localhost:{{ grafana_port }}"
+        grafana_api_key: "{{ obtained_secret }}"
+        name: "{{ grafana_loki_datasource }}"
+        ds_type: loki
+        access: proxy
+        ds_url: http://localhost:3100
+        is_default: false
+        validate_certs: false
+      no_log: true
 
     - name: Checking Prometheus service status
       ansible.builtin.command:

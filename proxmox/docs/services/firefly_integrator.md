@@ -52,6 +52,14 @@ The playbook pauses so you can authorize the accounts:
 4. Run `ortie auth get --account <gmail|outlook>` and follow the instructions.
 5. Press enter in the playbook to continue.
 
+For each configured AI model, the playbook prompts privately for a missing API
+key and saves it under `firefly_integrator_ai_keys` in the ignored
+`ansible/variables/secrets.yml`. It also prompts for `firefly_integrator_token`,
+a Firefly III personal access token, and saves it separately from the token
+used by Firefly setup. Set these values in advance to avoid credential prompts.
+When adding an AI key, Ansible rewrites the local secrets YAML and preserves its
+values, but not comments or formatting. Ortie account authorization remains a manual step.
+
 ## ⏱️ Scheduling
 
 `email-finder-process.sh` runs as a lingering systemd **user** service of `email_finder`, so it starts at boot without a login. It restarts itself 1 hour after each run ends (`Restart=always`, `RestartSec=1h`).

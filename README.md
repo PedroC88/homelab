@@ -45,7 +45,7 @@ cp -n proxmox/ansible/variables/secrets.example.yml proxmox/ansible/variables/se
 chmod 600 proxmox/ansible/variables/secrets.yml
 ```
 
-Set `proxmox_api_token_id` and `proxmox_api_token_secret` there for resource provisioning. Set only the other credentials needed by the services you enable; see [Ansible secrets setup](proxmox/docs/ansible.md#secrets).
+Set `proxmox_api_token_id` and `proxmox_api_token_secret` there; they are required on every run. Set only the other credentials needed by the services you enable; see [Ansible secrets setup](proxmox/docs/ansible.md#secrets).
 
 The following files are also important depending on the virtual resources you'll be deploying
    - `proxmox/ansible/variables/nas-infrastructure.yml`

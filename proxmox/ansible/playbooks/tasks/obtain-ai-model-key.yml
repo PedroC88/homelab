@@ -1,0 +1,14 @@
+- name: Obtaining the AI model API key
+  ansible.builtin.include_tasks: obtain-local-secret.yml
+  vars:
+    secret_variable: firefly_integrator_ai_keys
+    secret_label: "firefly_integrator_ai_keys[{{ ai_model }}]"
+    secret_is_mapping: true
+    secret_current_value: "{{ ai_model_api_keys[ai_model] | default('') }}"
+    secret_value_to_save: "{{ ai_model_api_keys | combine({ai_model: obtained_secret | trim}) }}"
+    secret_prompt: "Enter the API key for AI model {{ ai_model }} (input is hidden)"
+
+- name: Recording the AI model API key
+  ansible.builtin.set_fact:
+    ai_model_api_keys: "{{ ai_model_api_keys | combine({ai_model: obtained_secret | trim}) }}"
+  no_log: true

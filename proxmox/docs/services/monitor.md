@@ -16,6 +16,11 @@ Monitor is a containerized observability stack that combines metrics collection 
 - `ansible/variables/containers/monitor-variables.yml`
 - `ansible/playbooks/containers/monitor-setup.yml`
 
+After Grafana starts, create an Admin service-account token in its web interface.
+If `grafana_edit_token` is not set in the ignored `ansible/variables/secrets.yml`,
+the playbook prompts for it privately and saves it there for subsequent runs.
+Set it beforehand for unattended runs.
+
 ### Firewall
 - Enable deploy_services_metrics_firewall in `playbooks/proxmox/deploy-firewall.yml`
   ```yml

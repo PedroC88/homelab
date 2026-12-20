@@ -304,6 +304,8 @@ validate-paths() {
 
 }
 
+# configure-proxmox.sh sets secret_args to (-e "@<secrets file>") after validation.
+# "${secret_args[@]}" passes both array elements separately to ansible-playbook.
 deploy-vm() {
     vm_name=$1
     configure_vm=$2

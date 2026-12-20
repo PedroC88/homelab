@@ -16,6 +16,10 @@ TrueNAS is a virtual machine deployment that provides network-attached storage, 
 - `ansible/variables/vms/trueNAS-variables.yml`
 - `ansible/playbooks/vms/trueNAS-setup.yml`
 
+After installing TrueNAS, create its API key. Storage setup prompts privately for
+the key if `nas_app_manager_api_key` is missing, and saves it to the ignored
+`ansible/variables/secrets.yml`. Set it there beforehand for unattended runs.
+
 ### Firewall
 - Enable deploy_nas_firewall in `playbooks/proxmox/deploy-firewall.yml`
   ```yml

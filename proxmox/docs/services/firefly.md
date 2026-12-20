@@ -15,6 +15,7 @@ Firefly III is a self-hosted personal finance manager that helps you keep track 
 
 - `ansible/variables/containers/firefly-variables.yml`
 - `ansible/playbooks/containers/firefly-setup.yml`
+- When Firefly starts, create a personal access token in its web interface and enter it at the hidden prompt. The token is saved in the ignored `ansible/variables/secrets.yml` for later runs. For unattended runs, set `firefly_user_token` in that file beforehand.
 
 ### Firewall
 - Enable deploy_firefly_firewall in `playbooks/proxmox/deploy-firewall.yml`

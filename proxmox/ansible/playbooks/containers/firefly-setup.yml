@@ -215,16 +215,6 @@
         chdir: "{{ container_default_user_home_path }}"
         cmd: docker compose down && docker compose up -d --force-recreate
 
-    # # Get FireFly III User Token for API access
-    # # - name: Requesting user token through terminal for FireFly III API access
-    # #   ansible.builtin.debug:
-    # #     msg: "Please generate a user token through the FireFly III web interface for API access."
-
-    # # - name: Capturing user token input for FireFly III API access
-    # #   ansible.builtin.pause:
-    # #     prompt: "Enter the user token obtained from the FireFly III web interface: "
-    # #   register: user_token_input
-
     - name: Waiting for FireFly to be available
       ansible.builtin.uri:
         url: "{{ firefly_url }}"
@@ -236,21 +226,19 @@
       retries: 6
       delay: 10
 
-    - name: Validating Firefly API token
-      ansible.builtin.assert:
-        that:
-          - firefly_user_token | default('') is string
-          - firefly_user_token | default('') | trim | length > 0
-        fail_msg: >-
-          Create a Firefly API token, set firefly_user_token in
-          ansible/variables/secrets.yml, and rerun the deployment.
-          See proxmox/docs/ansible.md for secrets setup.
-        quiet: true
+    - name: Obtaining the Firefly API token
+      ansible.builtin.include_tasks: ../tasks/obtain-local-secret.yml
+      vars:
+        secret_variable: firefly_user_token
+        secret_prompt: >-
+          Open {{ firefly_url }}, create or sign in to your account, and create
+          a personal access token in the Firefly III web interface.
+          Enter the token here (input is hidden)
 
     - name: Setting Firefly API token
       ansible.builtin.set_fact:
         user_token_input:
-          user_input: "{{ firefly_user_token }}"
+          user_input: "{{ obtained_secret }}"
       no_log: true
 
     # Configure Currencies

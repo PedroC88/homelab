@@ -283,13 +283,14 @@
   tasks:
     - name: Retrieving the Loki Datasource UID from Grafana
       ansible.builtin.uri:
-        url: "https://localhost:{{ grafana_port }}/api/datasources/name/{{ grafana_loki_datasource }}-manual"
+        url: "https://localhost:{{ grafana_port }}/api/datasources/name/{{ grafana_loki_datasource }}"
         method: GET
         headers:
           Authorization: "Bearer {{ grafana_edit_token }}"
         return_content: yes
         validate_certs: false
       register: loki_datasource_info
+      no_log: true
 
     - name: Extracting the Loki Datasource UID
       ansible.builtin.set_fact:
@@ -313,6 +314,7 @@
         grafana_api_key: "{{ grafana_edit_token }}"
         path: "{{ grafana_dashboards_dir }}/nginx-dashboard.json"
         overwrite: true
+      no_log: true
 
 # Restart Container
 - name: Start/Stop container {{ container_id }} - {{ container_name }} as per settings

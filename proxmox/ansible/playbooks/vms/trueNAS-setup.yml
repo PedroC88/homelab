@@ -15,8 +15,8 @@
            {{ proxmox_network_subnet }}.{{ vm_id }}
 
          3. Generate an API key in TrueNAS for Ansible automation.
-           3.a Update `nas_app_manager_api_key` in
-              `ansible/variables/nas-infrastructure.yml`.
+           3.a You will be prompted for the key after these steps unless
+              `nas_app_manager_api_key` is already set in `ansible/variables/secrets.yml`.
 
          4. Create a default dataset and update `nas_default_pool` in
            `ansible/variables/nas-infrastructure.yml` (example: `NAS`).
@@ -34,6 +34,12 @@
 
          9. Press Enter to continue after completing these steps.
 
+    - name: Obtaining the TrueNAS API key
+      ansible.builtin.include_tasks: ../tasks/obtain-local-secret.yml
+      vars:
+        secret_variable: nas_app_manager_api_key
+        secret_prompt: "Enter the TrueNAS API key (input is hidden)"
+
 - name: Passthrough Drives to TrueNAS
   hosts: pve1
   become: yes
@@ -46,49 +52,56 @@
 
 - name: Provision TrueNAS Storage for Proxmox
   hosts: nas
+  vars:
+    truenas_runtime_api_key: "{{ hostvars['localhost'].obtained_secret }}"
   tasks:
     - name: Querying NAS for dataset {{ nas_thin_storage_dataset }} for Proxmox Thin Storage
       ansible.builtin.command:
         cmd: >-
-          midclt -K "{{ nas_app_manager_api_key }}"
+          midclt -K "{{ truenas_runtime_api_key }}"
           call pool.dataset.query
           '[["name","=","{{ nas_thin_storage_dataset }}"]]'
       register: dataset_query_result
       changed_when: false
+      no_log: true
 
     - name: Creating dataset {{ nas_thin_storage_dataset }} for Proxmox Thin Storage
       ansible.builtin.command:
         cmd: >-
-          midclt -K "{{ nas_app_manager_api_key }}"
+          midclt -K "{{ truenas_runtime_api_key }}"
           call pool.dataset.create
           '{"name":"{{ nas_thin_storage_dataset }}","type":"FILESYSTEM","compression":"LZ4", "create_ancestors": true}'
       when: dataset_query_result.stdout == "[]"
+      no_log: true
 
     - name: Granting full dataset filesystem permissions for Proxmox via TrueNAS API
       ansible.builtin.command:
         cmd: >-
-          midclt -K "{{ nas_app_manager_api_key }}"
+          midclt -K "{{ truenas_runtime_api_key }}"
           call filesystem.setperm
           '{"path":"/mnt/{{ nas_thin_storage_dataset }}","uid":0,"gid":0,"mode":"777","options":{"stripacl":true,"recursive":false,"traverse":false}}'
       register: dataset_setperm_job
       changed_when: (dataset_setperm_job.stdout | trim | length) > 0
+      no_log: true
 
     - name: Waiting for dataset permission job to complete
       ansible.builtin.command:
         cmd: >-
-          midclt -K "{{ nas_app_manager_api_key }}"
+          midclt -K "{{ truenas_runtime_api_key }}"
           call core.job_wait {{ dataset_setperm_job.stdout | trim }}
       register: dataset_setperm_wait_result
       changed_when: false
+      no_log: true
 
     - name: Reading dataset permission job status
       ansible.builtin.command:
         cmd: >-
-          midclt -K "{{ nas_app_manager_api_key }}"
+          midclt -K "{{ truenas_runtime_api_key }}"
           call core.get_jobs
           '[["id","=",{{ dataset_setperm_job.stdout | trim }}]]'
       register: dataset_setperm_job_status
       changed_when: false
+      no_log: true
 
     - name: Validating dataset permission job succeeded
       ansible.builtin.assert:
@@ -102,30 +115,33 @@
     - name: Querying NAS for NFS export for dataset {{ nas_thin_storage_dataset }}
       ansible.builtin.command:
         cmd: >-
-          midclt -K "{{ nas_app_manager_api_key }}"
+          midclt -K "{{ truenas_runtime_api_key }}"
           call sharing.nfs.query
           '[["path","=","/mnt/{{ nas_thin_storage_dataset }}"]]'
       register: nfs_export_query_result
       changed_when: false
+      no_log: true
 
     - name: Creating NFS export for dataset {{ nas_thin_storage_dataset }}
       ansible.builtin.command:
         cmd: >-
-          midclt -K "{{ nas_app_manager_api_key }}"
+          midclt -K "{{ truenas_runtime_api_key }}"
           call sharing.nfs.create
           '{"path":"/mnt/{{ nas_thin_storage_dataset }}","hosts":["{{ proxmox_server_ip }}"],"maproot_user":"root","maproot_group":"root","ro":false}'
       when: nfs_export_query_result.stdout == "[]"
       register: nfs_export_creation_result
       changed_when: nfs_export_creation_result.stdout != "[]"
+      no_log: true
 
     - name: Querying NAS for NFS export for dataset {{ nas_thin_storage_dataset }} after creation
       ansible.builtin.command:
         cmd: >-
-          midclt -K "{{ nas_app_manager_api_key }}"
+          midclt -K "{{ truenas_runtime_api_key }}"
           call sharing.nfs.query
           '[["path","=","/mnt/{{ nas_thin_storage_dataset }}"]]'
       register: nfs_export_query_after_creation_result
       changed_when: false
+      no_log: true
 
     - name: Displaying NFS export details for dataset {{ nas_thin_storage_dataset }}
       ansible.builtin.debug:
@@ -134,11 +150,12 @@
     - name: Granting permissions to the NFS export for dataset {{ nas_thin_storage_dataset }}
       ansible.builtin.command:
         cmd: >-
-          midclt -K "{{ nas_app_manager_api_key }}"
+          midclt -K "{{ truenas_runtime_api_key }}"
           call sharing.nfs.update {{ (nfs_export_query_after_creation_result.stdout | from_json | first).id }}
           '{"hosts":["{{ proxmox_server_ip }}"],"maproot_user":"root","maproot_group":"root","ro":false}'
       register: nfs_export_permission_update_result
       changed_when: nfs_export_permission_update_result.stdout != "[]"
+      no_log: true
 
 - name: Configure TrueNAS Storage
   hosts: pve1
