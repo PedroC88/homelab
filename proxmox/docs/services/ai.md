@@ -36,10 +36,6 @@ Each model gets:
 
 Models listen on port `118` + `0` + the model's position in the list (first model: `11800`, second: `11801`, ...). If you change the port, update `ai_agent_port` in the Email Finder variables and the firewall rules too.
 
-### ⚠️ Temporary settings
-
-- The container currently runs as the `ollama` user and home (`/var/lib/ollama`) while testing in an older container. Switch back to `{{ container_name }}` when redeploying.
-
 ## Networking
 
 ```yml
