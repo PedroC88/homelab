@@ -20,6 +20,18 @@
     update_chartin_sites: false
     update_charter_nextcloud: false
   tasks:
+    - name: Validating the Corredores Charter GitHub token for updates
+      ansible.builtin.assert:
+        that:
+          - corredores_charter_git_token | default('') is string
+          - corredores_charter_git_token | default('') | trim | length > 0
+        fail_msg: >-
+          Set corredores_charter_git_token in ansible/variables/secrets.yml.
+          Create the file from ansible/variables/secrets.example.yml if needed.
+          See proxmox/docs/services/chartin_sites.md for setup instructions.
+        quiet: true
+      when: update_chartin_sites
+
     # Update Proxmox Hosts
     - name: Updating Proxmox hosts
       ansible.builtin.shell: |

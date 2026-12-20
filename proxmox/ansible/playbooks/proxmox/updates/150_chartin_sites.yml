@@ -7,16 +7,124 @@
     run_apt_update: true
     reboot_container: false
 
-- name: Updating hosted sites
+- name: Loading the Chartin Sites configuration
+  ansible.builtin.include_vars:
+    file: "{{ playbook_dir }}/../../variables/containers/chartin_sites-variables.yml"
+    name: chartin_sites_config
   when: update_chartin_sites
-  ansible.builtin.shell: |
-    set -euo pipefail
-    pct exec 150 -- bash -c 'if [ -d {{ site_path }}/.git ]; then git -C {{ site_path }} pull --ff-only; fi'
-  loop:
-    - /etc/caddy/sites/corredores_charter
-  loop_control:
-    loop_var: site_path
-    label: "{{ site_path | basename }}"
+
+- name: Preparing the Corredores Charter GitHub credential
+  when: update_chartin_sites
+  block:
+    - name: Creating a temporary credential file on the Proxmox host
+      ansible.builtin.tempfile:
+        state: file
+        prefix: chartin-git-
+      register: chartin_git_temp
+
+    - name: Rendering the temporary GitHub credential
+      ansible.builtin.template:
+        src: "{{ playbook_dir }}/../containers/templates/corredores-git-credentials.j2"
+        dest: "{{ chartin_git_temp.path }}"
+        mode: '0600'
+      no_log: true
+
+    - name: Creating the Git credentials directory in the container
+      ansible.builtin.command:
+        argv: [pct, exec, '150', '--', install, -d, -m, '0700', /root/.config/homelab]
+      changed_when: false
+
+    - name: Copying the GitHub credential into the container
+      ansible.builtin.command:
+        argv:
+          - pct
+          - push
+          - '150'
+          - "{{ chartin_git_temp.path }}"
+          - /root/.config/homelab/corredores-git-credentials
+          - --perms
+          - '0600'
+          - --user
+          - root
+          - --group
+          - root
+      no_log: true
+  rescue:
+    - name: Reporting the GitHub credential transfer failure
+      ansible.builtin.fail:
+        msg: >-
+          Could not transfer the Corredores Charter GitHub credential to container 150.
+          Check container availability and permissions.
+  always:
+    - name: Removing the temporary GitHub credential
+      ansible.builtin.file:
+        path: "{{ chartin_git_temp.path }}"
+        state: absent
+      when: chartin_git_temp.path is defined
+
+- name: Checking the Corredores Charter repository
+  ansible.builtin.command:
+    argv: [pct, exec, '150', '--', test, -d, /etc/caddy/sites/corredores_charter/.git]
+  register: chartin_git_repository
+  failed_when: chartin_git_repository.rc not in [0, 1]
+  changed_when: false
+  when: update_chartin_sites
+
+- name: Updating the Corredores Charter website
+  when:
+    - update_chartin_sites
+    - chartin_git_repository.rc | default(1) == 0
+  block:
+    - name: Reading the website remote URL
+      ansible.builtin.command:
+        argv: [pct, exec, '150', '--', git, -C, /etc/caddy/sites/corredores_charter, remote, get-url, origin]
+      register: chartin_git_origin
+      changed_when: false
+      no_log: true
+
+    - name: Removing credentials from the website remote URL
+      ansible.builtin.command:
+        argv:
+          - pct
+          - exec
+          - '150'
+          - '--'
+          - git
+          - -C
+          - /etc/caddy/sites/corredores_charter
+          - remote
+          - set-url
+          - origin
+          - "{{ chartin_sites_config.corredores_charter_git_repository }}"
+      when: chartin_git_origin.stdout != chartin_sites_config.corredores_charter_git_repository
+      no_log: true
+
+    - name: Pulling the Corredores Charter website
+      ansible.builtin.command:
+        argv:
+          - pct
+          - exec
+          - '150'
+          - '--'
+          - env
+          - GIT_TERMINAL_PROMPT=0
+          - git
+          - -C
+          - /etc/caddy/sites/corredores_charter
+          - -c
+          - credential.helper=
+          - -c
+          - credential.helper=store --file=/root/.config/homelab/corredores-git-credentials
+          - pull
+          - --ff-only
+      changed_when: true
+      no_log: true
+  rescue:
+    - name: Reporting the website update failure
+      ansible.builtin.fail:
+        msg: >-
+          Could not update the Corredores Charter repository. Check network access,
+          the repository URL, and the GitHub token's repository permissions.
 
 - name: Restarting caddy after updating all sites
   when: update_chartin_sites

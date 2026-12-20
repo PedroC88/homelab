@@ -92,6 +92,7 @@ The copy command does not overwrite an existing secrets file. Set the required v
 |---|---|
 | Every run | `proxmox_api_token_id`, `proxmox_api_token_secret` |
 | Cloudflare | `public_domain_provider_tunnel_installer_token` |
+| Chartin Sites deployment or website updates | `corredores_charter_git_token` |
 | Charter Nextcloud or Paperless without TrueNAS storage setup | `nas_app_manager_api_key` |
 | Nginx Grafana integration without monitor setup | `grafana_edit_token` |
 

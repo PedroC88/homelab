@@ -1,12 +1,15 @@
 import os
 from pathlib import Path
 import errno
+import base64
+import http.server
 import pty
 import select
 import shlex
 import shutil
 import subprocess
 import tempfile
+import threading
 import time
 import unittest
 
@@ -84,6 +87,9 @@ class SecretValidationTests(unittest.TestCase):
         api = 'proxmox_api_token_id: "example-id"\nproxmox_api_token_secret: "example-secret"\n'
         for flag, secrets, missing in (
             ("deployCloudflare", api, "public_domain_provider_tunnel_installer_token"),
+            ("deployChartinSites", api, "corredores_charter_git_token"),
+            ("deployChartinSites", api + 'corredores_charter_git_token: "  "\n',
+             "corredores_charter_git_token"),
             ("deployNginxProxy", api, "grafana_edit_token"),
             ("deployCharterNextCloud", api, "nas_app_manager_api_key"),
             ("deployHassVM", 'proxmox_api_token_id: "example-id"\n', "proxmox_api_token_secret"),
@@ -116,6 +122,16 @@ class SecretValidationTests(unittest.TestCase):
         )
         result = self.run_deployment("deployCharterNextCloud", secrets)
         self.assertTrue(self.marker.exists(), result.stdout + result.stderr)
+
+    def test_chartin_sites_accepts_its_required_token_without_logging_it(self):
+        result = self.run_deployment(
+            "deployChartinSites",
+            'proxmox_api_token_id: "example-id"\n'
+            'proxmox_api_token_secret: "example-secret"\n'
+            'corredores_charter_git_token: "example-git-token"\n',
+        )
+        self.assertTrue(self.marker.exists(), result.stdout + result.stderr)
+        self.assertNotIn("example-git-token", result.stdout + result.stderr)
 
     def test_api_credentials_are_required_without_a_deployment(self):
         for flag, secrets, missing in (
@@ -190,6 +206,8 @@ class SecretValidationTests(unittest.TestCase):
         cases = (
             ("cloudflare", "cloudflare", "Validating Cloudflare tunnel token",
              "public_domain_provider_tunnel_installer_token"),
+            ("chartin_sites", "chartin_sites", "Validating the Corredores Charter GitHub token",
+             "corredores_charter_git_token"),
         )
         for service, host, task, variable in cases:
             with self.subTest(service=service):
@@ -208,6 +226,200 @@ class SecretValidationTests(unittest.TestCase):
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn(variable, result.stdout + result.stderr)
                 self.assertIn("secrets.yml", result.stdout + result.stderr)
+
+    def test_website_update_requires_token_before_other_updates(self):
+        result = subprocess.run(
+            ["ansible-playbook", "-i", "pve1,", "-c", "local",
+             "-e", '{"update_chartin_sites": true}',
+             str(ROOT / "proxmox/ansible/playbooks/proxmox/update-services.yml")],
+            capture_output=True, text=True, timeout=60,
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("corredores_charter_git_token", result.stdout + result.stderr)
+        self.assertNotIn("Updating Proxmox hosts", result.stdout)
+
+
+class ChartinGitCredentialTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        self.token = "example/git:@+%token"
+        self.credentials = self.root / "git-credentials"
+        self.playbook = self.root / "test.yml"
+        self.secret_file = self.root / "secrets.yml"
+        self.secret_file.write_text(yaml.safe_dump({"corredores_charter_git_token": self.token}))
+        self.template = ROOT / "proxmox/ansible/playbooks/containers/templates/corredores-git-credentials.j2"
+
+    def run_playbook(self, tasks, extra_vars=None, env=None):
+        self.playbook.write_text(yaml.safe_dump([{
+            "hosts": "localhost", "connection": "local", "gather_facts": False,
+            "vars": extra_vars or {}, "tasks": tasks,
+        }]))
+        return subprocess.run(
+            ["ansible-playbook", "-i", "localhost,", str(self.playbook), "-e", f"@{self.secret_file}"],
+            capture_output=True, text=True, timeout=60, env=env,
+        )
+
+    def test_disabled_website_updates_do_not_require_token(self):
+        source = ROOT / "proxmox/ansible/playbooks/proxmox/update-services.yml"
+        tasks = yaml.safe_load(source.read_text())[0]["tasks"]
+        task = next(item for item in tasks if item.get("name") == "Validating the Corredores Charter GitHub token for updates")
+        self.secret_file.write_text("{}\n")
+        result = self.run_playbook([task], {"update_chartin_sites": False})
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_git_credential_template_authenticates_without_storing_a_remote_token(self):
+        source = ROOT / "proxmox/ansible/playbooks/containers/chartin_sites-setup.yml"
+        tasks = yaml.safe_load(source.read_text())[0]["tasks"]
+        block = next(item for item in tasks if item.get("name") == "Saving the Corredores Charter GitHub credential")
+        task = block["block"][0]
+        task["ansible.builtin.template"]["src"] = str(self.template)
+        task["ansible.builtin.template"]["dest"] = str(self.credentials)
+        task["ansible.builtin.template"].pop("owner")
+        task["ansible.builtin.template"].pop("group")
+        result = self.run_playbook([task])
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertNotIn(self.token, result.stdout + result.stderr)
+        self.assertEqual(self.credentials.stat().st_mode & 0o777, 0o600)
+        credential = subprocess.run(
+            ["git", "-c", "credential.helper=", "-c", f"credential.helper=store --file={self.credentials}",
+             "credential", "fill"],
+            input="protocol=https\nhost=github.com\n\n", capture_output=True, text=True, timeout=10,
+            env={**os.environ, "GIT_TERMINAL_PROMPT": "0"},
+        )
+        self.assertEqual(credential.returncode, 0, credential.stderr)
+        self.assertIn(f"password={self.token}\n", credential.stdout)
+        config = yaml.safe_load(
+            (ROOT / "proxmox/ansible/variables/containers/chartin_sites-variables.yml").read_text()
+        )
+        self.assertNotIn("@", config["corredores_charter_git_repository"])
+
+    def test_update_refreshes_credential_and_removes_old_remote_secret(self):
+        source = ROOT / "proxmox/ansible/playbooks/proxmox/updates/150_chartin_sites.yml"
+        names = {
+            "Loading the Chartin Sites configuration",
+            "Preparing the Corredores Charter GitHub credential",
+            "Checking the Corredores Charter repository",
+            "Updating the Corredores Charter website",
+        }
+        tasks = [task for task in yaml.safe_load(source.read_text()) if task.get("name") in names]
+        self.assertEqual(len(tasks), len(names))
+        tasks[0]["ansible.builtin.include_vars"]["file"] = str(
+            ROOT / "proxmox/ansible/variables/containers/chartin_sites-variables.yml"
+        )
+        tasks[1]["block"][1]["ansible.builtin.template"]["src"] = str(self.template)
+        binary = self.root / "bin"
+        binary.mkdir()
+        pct = binary / "pct"
+        pct.write_text(
+            "#!/bin/sh\n"
+            "printf '%s\\n' \"$*\" >> \"$TEST_PCT_LOG\"\n"
+            "if [ \"$1\" = push ]; then\n"
+            "  if [ \"${TEST_FAIL_PUSH:-0}\" = 1 ]; then exit 1; fi\n"
+            "  install -m 600 \"$3\" \"$TEST_CREDENTIAL_DEST\"\n"
+            "fi\n"
+            "case \"$*\" in *'remote get-url origin'*) "
+            "printf '%s\\n' 'https://x-access-token:old-example-token@github.com/example/repo.git';; esac\n"
+            "exit 0\n"
+        )
+        pct.chmod(0o755)
+        log = self.root / "pct.log"
+        env = {
+            **os.environ,
+            "PATH": str(binary) + os.pathsep + os.environ["PATH"],
+            "TEST_PCT_LOG": str(log),
+            "TEST_CREDENTIAL_DEST": str(self.credentials),
+        }
+        result = self.run_playbook(tasks, {"update_chartin_sites": True}, env)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertNotIn(self.token, result.stdout + result.stderr)
+        self.assertNotIn("old-example-token", result.stdout + result.stderr)
+        calls = log.read_text()
+        self.assertIn("remote set-url origin https://github.com/", calls)
+        self.assertIn("credential.helper=store --file=/root/.config/homelab/corredores-git-credentials", calls)
+        self.assertNotIn(self.token, calls)
+        push = next(line for line in calls.splitlines() if line.startswith("push 150 "))
+        self.assertFalse(Path(push.split()[2]).exists())
+        self.assertEqual(self.credentials.stat().st_mode & 0o777, 0o600)
+        env["TEST_FAIL_PUSH"] = "1"
+        result = self.run_playbook(tasks, {"update_chartin_sites": True}, env)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Could not transfer", result.stdout + result.stderr)
+        push = [line for line in log.read_text().splitlines() if line.startswith("push 150 ")][-1]
+        self.assertFalse(Path(push.split()[2]).exists())
+
+    def test_clone_uses_credential_without_saving_it_in_origin(self):
+        repository = self.root / "website.git"
+        worktree = self.root / "source"
+        subprocess.run(["git", "init", "--bare", str(repository)], capture_output=True, check=True)
+        subprocess.run(["git", "init", str(worktree)], capture_output=True, check=True)
+        (worktree / "index.html").write_text("test site\n")
+        subprocess.run(["git", "-C", str(worktree), "add", "index.html"], capture_output=True, check=True)
+        subprocess.run(
+            ["git", "-C", str(worktree), "-c", "user.name=Test", "-c",
+             "user.email=test@example.invalid", "commit", "-m", "test"],
+            capture_output=True, check=True,
+        )
+        subprocess.run(
+            ["git", "-C", str(worktree), "push", str(repository), "HEAD:refs/heads/main"],
+            capture_output=True, check=True,
+        )
+        subprocess.run(["git", "--git-dir", str(repository), "symbolic-ref", "HEAD", "refs/heads/main"],
+                       capture_output=True, check=True)
+        subprocess.run(["git", "--git-dir", str(repository), "update-server-info"],
+                       capture_output=True, check=True)
+        expected = "Basic " + base64.b64encode(f"x-access-token:{self.token}".encode()).decode()
+        directory = str(self.root)
+
+        class GitHandler(http.server.SimpleHTTPRequestHandler):
+            def __init__(self, *args, **kwargs):
+                super().__init__(*args, directory=directory, **kwargs)
+
+            def do_GET(self):
+                if self.headers.get("Authorization") != expected:
+                    self.send_response(401)
+                    self.send_header("WWW-Authenticate", 'Basic realm="test"')
+                    self.end_headers()
+                    return
+                super().do_GET()
+
+            def log_message(self, format, *args):
+                pass
+
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), GitHandler)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            host = f"127.0.0.1:{server.server_port}"
+            template = self.root / "credentials.j2"
+            template.write_text(self.template.read_text().replace("https://", "http://").replace("github.com", host))
+            setup = yaml.safe_load(
+                (ROOT / "proxmox/ansible/playbooks/containers/chartin_sites-setup.yml").read_text()
+            )[0]["tasks"]
+            credential_block = next(item for item in setup if item.get("name") == "Saving the Corredores Charter GitHub credential")
+            credential_task = credential_block["block"][0]
+            credential_task["ansible.builtin.template"].update(src=str(template), dest=str(self.credentials))
+            credential_task["ansible.builtin.template"].pop("owner")
+            credential_task["ansible.builtin.template"].pop("group")
+            clone_block = next(item for item in setup if item.get("name") == "Deploying Corredores Charter website")
+            clone = clone_block["block"][0]
+            destination = self.root / "checkout"
+            url = f"http://{host}/website.git"
+            clone["ansible.builtin.git"].update(repo=url, dest=str(destination))
+            clone["environment"]["GIT_CONFIG_VALUE_1"] = f"store --file={self.credentials}"
+            result = self.run_playbook([credential_task, clone])
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertNotIn(self.token, result.stdout + result.stderr)
+            self.assertEqual((destination / "index.html").read_text(), "test site\n")
+            origin = subprocess.check_output(
+                ["git", "-C", str(destination), "remote", "get-url", "origin"], text=True
+            ).strip()
+            self.assertEqual(origin, url)
+        finally:
+            server.shutdown()
+            thread.join(timeout=10)
+            server.server_close()
 
 
 class FireflyTokenTests(unittest.TestCase):

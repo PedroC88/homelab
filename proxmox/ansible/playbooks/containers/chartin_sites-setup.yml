@@ -6,6 +6,17 @@
     caddy_path: "/etc/caddy"
     umami_path: "{{ container_default_user_home_path }}/umami"
   tasks:
+    - name: Validating the Corredores Charter GitHub token
+      ansible.builtin.assert:
+        that:
+          - corredores_charter_git_token | default('') is string
+          - corredores_charter_git_token | default('') | trim | length > 0
+        fail_msg: >-
+          Set corredores_charter_git_token in ansible/variables/secrets.yml.
+          Create the file from ansible/variables/secrets.example.yml if needed.
+          See proxmox/docs/services/chartin_sites.md for setup instructions.
+        quiet: true
+
     - name: Adding Docker repository signing key
       ansible.builtin.get_url:
         url: "https://download.docker.com/linux/{{ ansible_distribution | lower }}/gpg"
@@ -198,6 +209,31 @@
         - "{{ container_name }}.crt"
         - "{{ container_name }}.key"
 
+    - name: Creating the Git credentials directory
+      ansible.builtin.file:
+        path: /root/.config/homelab
+        state: directory
+        owner: root
+        group: root
+        mode: '0700'
+
+    - name: Saving the Corredores Charter GitHub credential
+      block:
+        - name: Writing the Corredores Charter GitHub credential
+          ansible.builtin.template:
+            src: templates/corredores-git-credentials.j2
+            dest: /root/.config/homelab/corredores-git-credentials
+            owner: root
+            group: root
+            mode: '0600'
+          no_log: true
+      rescue:
+        - name: Reporting the GitHub credential setup failure
+          ansible.builtin.fail:
+            msg: >-
+              Could not save the Corredores Charter GitHub credential in the container.
+              Check the credentials directory and its permissions.
+
     # Deploy Corredores Charter website and Caddyfile
     - name: Clearing the Corredores Charter website directory if it exists
       ansible.builtin.file:
@@ -205,9 +241,25 @@
         state: absent
 
     - name: Deploying Corredores Charter website
-      ansible.builtin.git:
-        repo: "{{ corredores_charter_git_repository }}"
-        dest: "{{ caddy_path }}/sites/corredores_charter"
+      block:
+        - name: Cloning the Corredores Charter website
+          ansible.builtin.git:
+            repo: "{{ corredores_charter_git_repository }}"
+            dest: "{{ caddy_path }}/sites/corredores_charter"
+          environment:
+            GIT_TERMINAL_PROMPT: "0"
+            GIT_CONFIG_COUNT: "2"
+            GIT_CONFIG_KEY_0: credential.helper
+            GIT_CONFIG_VALUE_0: ""
+            GIT_CONFIG_KEY_1: credential.helper
+            GIT_CONFIG_VALUE_1: "store --file=/root/.config/homelab/corredores-git-credentials"
+          no_log: true
+      rescue:
+        - name: Reporting the website clone failure
+          ansible.builtin.fail:
+            msg: >-
+              Could not clone the Corredores Charter repository. Check network access,
+              the repository URL, and the GitHub token's repository permissions.
 
     - name: Deploying Caddyfile for Corredores Charter website
       ansible.builtin.copy:

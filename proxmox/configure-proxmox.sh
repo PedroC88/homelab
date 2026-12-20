@@ -44,6 +44,9 @@ required_secrets=(proxmox_api_token_id proxmox_api_token_secret)
 if [[ -n "$ifDeployCloudflare" ]]; then
     required_secrets+=(public_domain_provider_tunnel_installer_token)
 fi
+if [[ -n "$ifDeployChartinSites" ]]; then
+    required_secrets+=(corredores_charter_git_token)
+fi
 if [[ -z "$ifConfigureTrueNasStorage" && -n "$ifDeployCharterNextCloud$ifDeployPaperlessNgx" ]]; then
     required_secrets+=(nas_app_manager_api_key)
 fi

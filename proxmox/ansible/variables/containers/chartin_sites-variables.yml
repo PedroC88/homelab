@@ -27,7 +27,7 @@ container_default_install_root_ca: false
 file_upload_size_limit: "2M"
 
 # Chartin Sites Container Specific Variables
-corredores_charter_git_repository: "https://pedroc88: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@github.com/pedroc88/charter-website.git"
+corredores_charter_git_repository: "https://github.com/pedroc88/charter-website.git"
 corredores_charter_port: "{{ container_id}}01"
 corredores_charter_domain: "corredorescharter.com"
 umami_hostname: "analytics.corredorescharter.com"

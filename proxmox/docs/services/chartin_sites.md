@@ -20,6 +20,17 @@ hostname, public proxy port, and pinned Umami image are configured in
 - `ansible/variables/containers/chartin_sites-variables.yml`
 - `ansible/playbooks/containers/chartin_sites-setup.yml`
 
+Set `corredores_charter_git_token` in the ignored
+`ansible/variables/secrets.yml` to a GitHub token with read access to the
+website repository. Create that file from `secrets.example.yml` if needed.
+The deployment and website update tasks require it; direct playbook runs must
+load the file with `-e @ansible/variables/secrets.yml`.
+
+The token is also stored in a root-only credential file inside container 150
+for Git operations. Updating the website refreshes that file from the local
+secrets file and removes credentials from the Git remote URL. Revoke any
+previously committed token; moving it does not remove it from Git history.
+
 ### Firewall
 - Enable deploy_websites_firewall in `playbooks/proxmox/deploy-firewall.yml`
   ```yml
