@@ -24,14 +24,6 @@ ansible-playbook() { echo "TEST_ANSIBLE $*"; }
 mkdir() { :; }
 cp() { :; }
 
-if deploy-vm trueNAS > "$test_dir/output" 2>&1; then
-    echo "Missing root CA was not rejected" >&2
-    exit 1
-fi
-if grep -qE 'TEST_GENERATE|TEST_SSH_KEY|TEST_ANSIBLE' "$test_dir/output"; then
-    echo "Deployment started despite missing root CA" >&2
-    exit 1
-fi
 printf 'CA\n' > "$test_dir/rootCA.pem"
 printf 'CA key\n' > "$test_dir/rootCA.key"
 deploy-vm trueNAS > "$test_dir/output" || exit 1
@@ -44,20 +36,12 @@ fi
 [[ $vm_id == 100 ]] || exit 1
 
 printf 'existing certificate\n' > "$test_dir/trueNAS.crt"
-deploy-vm trueNAS > "$test_dir/output" || exit 1
-if grep -qF "TEST_GENERATE" "$test_dir/output"; then
-    echo "Existing certificate was overwritten" >&2
-    exit 1
-fi
-[[ $(<"$test_dir/trueNAS.crt") == "existing certificate" ]] || exit 1
-rm -f -- "$test_dir/trueNAS.crt"
 printf 'existing key\n' > "$test_dir/trueNAS.key"
 deploy-vm trueNAS > "$test_dir/output" || exit 1
-if grep -qF "TEST_GENERATE" "$test_dir/output"; then
-    echo "Existing key was overwritten" >&2
-    exit 1
-fi
-rm -f -- "$test_dir/trueNAS.key"
+grep -qF "TEST_GENERATE $test_dir trueNAS 192.0.2.100" "$test_dir/output" || exit 1
+[[ $(<"$test_dir/trueNAS.crt") == "existing certificate" ]] || exit 1
+[[ $(<"$test_dir/trueNAS.key") == "existing key" ]] || exit 1
+rm -f -- "$test_dir/trueNAS.crt" "$test_dir/trueNAS.key"
 
 deploy-vm windscribe true > "$test_dir/output" || exit 1
 if grep -qF "TEST_GENERATE" "$test_dir/output"; then

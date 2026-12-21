@@ -39,6 +39,9 @@ Nginx is a containerized reverse proxy and traffic routing layer that fronts int
 
 To integrate a service with Nginx you need to deploy the integration with your service's playbook. In addition, if firewalls are enabled, you must update the nginx firewall yaml to allow connectivity on the new incoming ports.
 
+Nginx listens over HTTP by default. Services that generate an Nginx certificate
+can opt in to HTTPS by setting `nginx_ssl_enabled: true` in their proxy play.
+
 ### Containers
 
 Add the following play to your container:

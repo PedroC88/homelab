@@ -17,6 +17,14 @@
           See proxmox/docs/services/chartin_sites.md for setup instructions.
         quiet: true
 
+    - name: Generating Chartin Sites and Umami SSL certificates
+      ansible.builtin.shell:
+        cmd: "{{ lookup('ansible.builtin.template', variable_templates_dir ~ '/generate-site-ssl-certificates.sh.j2') }}"
+        executable: /bin/bash
+      delegate_to: localhost
+      register: chartin_sites_ssl_certificate_result
+      changed_when: "'Generated site SSL certificate for ' in chartin_sites_ssl_certificate_result.stdout"
+
     - name: Adding Docker repository signing key
       ansible.builtin.get_url:
         url: "https://download.docker.com/linux/{{ ansible_distribution | lower }}/gpg"
@@ -197,17 +205,15 @@
         group: caddy
         mode: '0755'
 
-    - name: Copying the certificates to {{ ssl_certs_path }}
+    - name: Deploying the website and Umami SSL certificates to Caddy
       ansible.builtin.copy:
-        src: "{{ container_default_user_home_path }}/.ssl/{{ item }}"
-        dest: "{{ ssl_certs_path }}/{{ item }}"
-        remote_src: yes
+        src: "{{ ssl_certs_dir }}/{{ item[0] }}.{{ item[1] }}"
+        dest: "{{ ssl_certs_path }}/{{ item[0] }}.{{ item[1] }}"
         owner: caddy
         group: caddy
-        mode: '0755'
-      loop:
-        - "{{ container_name }}.crt"
-        - "{{ container_name }}.key"
+        mode: "{{ '0600' if item[1] == 'key' else '0644' }}"
+        backup: true
+      loop: "{{ site_ssl_certificates | map(attribute='name') | list | product(['crt', 'key']) | list }}"
 
     - name: Creating the Git credentials directory
       ansible.builtin.file:
@@ -280,7 +286,7 @@
         content: |
           :{{ umami_port }} {
               reverse_proxy 127.0.0.1:3000
-              tls {{ ssl_certs_path }}/{{ container_name }}.crt {{ ssl_certs_path }}/{{ container_name }}.key
+              tls {{ ssl_certs_path }}/{{ container_name }}-umami.crt {{ ssl_certs_path }}/{{ container_name }}-umami.key
           }
         dest: "{{ caddy_path }}/Caddyfile.d/umami.caddyfile"
         owner: "caddy"

@@ -22,7 +22,10 @@ container_template: "debian-12-standard_12.12-1_amd64.tar.zst"
 container_default_user_group: "proxmox-backup"
 container_default_user: "pedro"
 container_default_user_home_path: "/home/pedro"
-container_generate_ssl_certificate: true
+site_ssl_certificates:
+  - name: "{{ container_name }}"
+    ip_address: "{{ proxmox_network_subnet }}.{{ container_id }}"
+    install_in_container: true
 container_nas_username: "pbs"
 
 # Backup Details for Bakcup jobs Proxmox Backup Server

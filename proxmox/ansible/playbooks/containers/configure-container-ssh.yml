@@ -152,3 +152,16 @@
           cp {{ container_default_user_home_path }}/.ssh/authorized_keys /root/.ssh/authorized_keys
           chmod 600 /root/.ssh/authorized_keys
           chown root:root /root/.ssh/authorized_keys"
+
+    - name: Generating and installing requested SSL certificates
+      ansible.builtin.shell:
+        cmd: "{{ lookup('ansible.builtin.template', variable_templates_dir ~ '/generate-site-ssl-certificates.sh.j2') }}"
+        executable: /bin/bash
+      delegate_to: localhost
+      become: false
+      when: site_ssl_certificates is defined and site_ssl_certificates != false
+      register: container_ssl_certificate_result
+      changed_when: >-
+        'Generated SSL certificate for ' in container_ssl_certificate_result.stdout or
+        'Generated site SSL certificate for ' in container_ssl_certificate_result.stdout or
+        'Installing SSL certificate on ' in container_ssl_certificate_result.stdout

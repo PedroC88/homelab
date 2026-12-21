@@ -83,10 +83,20 @@ fi
 
 # Generate and install self-signed SSL certificate
 if [[ ! -z $ifGenerateProxmoxSslCert ]]; then
-    generate-self-signed-root-ssl-certificate "$SSL_CERTIFICATES_PATH"
-    generate-self-signed-ssl-certificate "$SSL_CERTIFICATES_PATH" "proxmox" "$PROXMOX_SERVER_IP"
+    if [[ -z "$PROXMOX_NODE" ]]; then
+        echo "Proxmox node name is missing from ansible/variables/proxmox-infrastructure.yml." >&2
+        exit 1
+    fi
+    if ! generate-self-signed-root-ssl-certificate "$SSL_CERTIFICATES_PATH"; then
+        echo "Failed to generate or reuse the root CA." >&2
+        exit 1
+    fi
+    if ! generate-self-signed-ssl-certificate "$SSL_CERTIFICATES_PATH" "$PROXMOX_NODE" "$PROXMOX_SERVER_IP"; then
+        echo "Failed to generate the SSL certificate for $PROXMOX_NODE." >&2
+        exit 1
+    fi
 
-    if install-self-signed-ssl-certificate "$SSL_CERTIFICATES_PATH" "proxmox" "$PROXMOX_USER_ROOT" "$PROXMOX_SERVER_IP" "/etc/pve/local/pveproxy-ssl"; then
+    if install-self-signed-ssl-certificate "$SSL_CERTIFICATES_PATH" "$PROXMOX_NODE" "$PROXMOX_USER_ROOT" "$PROXMOX_SERVER_IP" "/etc/pve/local/pveproxy-ssl" "$SSH_KEYS_PATH/proxmox_id_ed25519"; then
         ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -i "$SSH_KEYS_PATH/proxmox_id_ed25519" "${PROXMOX_USER_ROOT}@${PROXMOX_SERVER_IP}" "
             systemctl restart pveproxy
         "

@@ -22,7 +22,6 @@ container_mac_address: "BC:24:11:31:2D:8A" # Specify MAC Address in format XX:XX
 container_default_user_group: "charter"
 container_default_user: "charter"
 container_default_user_home_path: "/var/lib/{{ container_default_user }}"
-container_generate_ssl_certificate: true
 nextcloud_docker_image: "ghcr.io/nextcloud-releases/all-in-one:latest"
 nextcloud_config_port: "8080"
 nextcloud_APACHE_PORT: "{{ container_id }}00"

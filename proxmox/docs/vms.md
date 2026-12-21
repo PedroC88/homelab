@@ -53,7 +53,7 @@ vm_default_user_home_path: "/var/lib/{{ vm_default_user }}" # Home path for the 
 
 ```
 
-VM certificates are installed and tested manually. Existing certificate or key files are not overwritten.
+VM certificates are installed and tested manually. Existing pairs are reused; incomplete pairs stop deployment without being overwritten.
 
 ### Important Considerations ⚠️
 

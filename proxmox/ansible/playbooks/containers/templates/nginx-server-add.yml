@@ -4,13 +4,13 @@
     state: directory
   delegate_to: localhost
 
-- name: Generating Nginx site configuration file from j2 template
+- name: Generating Nginx site configuration file from j2 template (HTTP)
   template:
     src: "{{ variable_templates_dir }}/nginx-site.conf.j2"
     dest: "{{ temp_dir }}/{{ container_name }}/nginx.conf"
     backup: no
   delegate_to: localhost
-  when: not nginx_ssl_enabled
+  when: not (nginx_ssl_enabled | default(false) | bool)
 
 - name: Creating SSL certificate directory for Nginx
   ansible.builtin.file:
@@ -19,30 +19,31 @@
     owner: "nginx"
     group: "nginx"
     mode: '0750'
-  when: nginx_ssl_enabled
+  when: nginx_ssl_enabled | default(false) | bool
 
 - name: Deploying SSL certificates for Nginx
   ansible.builtin.copy:
-    src: "{{ ssl_certs_dir }}/{{ container_name }}.{{ extension }}"
-    dest: "/var/lib/nginx/ssl_certificates/{{ service_name }}.{{ extension }}"
+    src: "{{ ssl_certs_dir }}/{{ nginx_config_name | default(service_name) }}.{{ extension }}"
+    dest: "/var/lib/nginx/ssl_certificates/{{ nginx_config_name | default(service_name) }}.{{ extension }}"
     owner: "nginx"
     group: "nginx"
     mode: '0640'
-  when: nginx_ssl_enabled
+    backup: true
+  when: nginx_ssl_enabled | default(false) | bool
   loop:
     - "crt"
     - "key"
   loop_control:
-    label: "{{ container_name }}.{{ extension }}"
+    label: "{{ nginx_config_name | default(service_name) }}.{{ extension }}"
     loop_var: extension
 
-- name: Generating Nginx site configuration file from j2 template with SSL
+- name: Generating Nginx site configuration file from j2 template (SSL)
   template:
     src: "{{ variable_templates_dir }}/nginx-site-ssl.conf.j2"
     dest: "{{ temp_dir }}/{{ container_name }}/nginx.conf"
     backup: no
   delegate_to: localhost
-  when: nginx_ssl_enabled
+  when: nginx_ssl_enabled | default(false) | bool
 
 - name: Copying Nginx site configuration file to the container
   ansible.builtin.copy:

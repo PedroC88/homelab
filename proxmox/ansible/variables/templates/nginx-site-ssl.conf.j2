@@ -7,8 +7,8 @@ server {
     server_name {{ nginx_server_name | default(service_name ~ '.' ~ domain_name) }};
     client_max_body_size {% if file_upload_size_limit is defined %}{{ file_upload_size_limit }}{% else %}0{% endif %};
 
-    ssl_certificate     /var/lib/nginx/ssl_certificates/{{ service_name }}.crt;
-    ssl_certificate_key /var/lib/nginx/ssl_certificates/{{ service_name }}.key;
+    ssl_certificate     /var/lib/nginx/ssl_certificates/{{ nginx_config_name | default(service_name) }}.crt;
+    ssl_certificate_key /var/lib/nginx/ssl_certificates/{{ nginx_config_name | default(service_name) }}.key;
 
     ssl_protocols TLSv1.2 TLSv1.3;
     ssl_ciphers HIGH:!aNULL:!MD5;

@@ -4,6 +4,34 @@
     ansible_user: root
     firefly_url: https://{{ proxmox_network_subnet }}.{{ container_id }}:{{ firefly_port }}
   tasks:
+    - name: Generating Firefly site SSL certificate
+      ansible.builtin.shell:
+        cmd: "{{ lookup('ansible.builtin.template', variable_templates_dir ~ '/generate-site-ssl-certificates.sh.j2') }}"
+        executable: /bin/bash
+      delegate_to: localhost
+      register: firefly_ssl_certificate_result
+      changed_when: "'Generated site SSL certificate for ' in firefly_ssl_certificate_result.stdout"
+
+    - name: Creating Firefly SSL certificate directory
+      ansible.builtin.file:
+        path: "{{ container_default_user_home_path }}/.ssl"
+        state: directory
+        owner: root
+        group: root
+        mode: '0700'
+
+    - name: Deploying Firefly site SSL certificate
+      ansible.builtin.copy:
+        src: "{{ ssl_certs_dir }}/{{ item }}"
+        dest: "{{ container_default_user_home_path }}/.ssl/{{ item }}"
+        owner: root
+        group: root
+        mode: "{{ '0600' if item.endswith('.key') else '0644' }}"
+        backup: true
+      loop:
+        - firefly.crt
+        - firefly.key
+
     # Update apt, upgrade system and install dependencies
     - name: Adding Docker's official GPG key
       ansible.builtin.deb822_repository:
@@ -63,7 +91,7 @@
               ports:
                 - "{{ firefly_port }}:{{ firefly_port }}"
               volumes:
-                # Mount your self-signed SSL certificates from the host machine
+                # Mount the site's SSL certificate from the host machine
                 - {{ container_default_user_home_path }}/.ssl/{{ container_name }}.crt:/etc/nginx/ssl/fullchain.crt:ro
                 - {{ container_default_user_home_path }}/.ssl/{{ container_name }}.key:/etc/nginx/ssl/privkey.key:ro
                 # Inline Nginx configuration override
@@ -811,6 +839,7 @@
     domain_name: "{{ public_domain_name_chartin }}"
     origin_protocol: "https"
     nginx_ssl_enabled: true
+    nginx_config_name: "{{ container_name }}"
     proxy_user: "nginx" # SHOULD'T BE HARD-CODED BUT CONTAINER_USER REFERENCES THE CURRENT CONTAINER USER, NOT THE USER ON THE NGINX HOST
     proxy_user_group: "nginx" # SHOULD'T BE HARD-CODED BUT CONTAINER_USER REFERENCES THE CURRENT CONTAINER USER, NOT THE USER ON THE NGINX HOST
   tasks:

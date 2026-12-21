@@ -8,6 +8,12 @@ The container also hosts Umami at `analytics.corredorescharter.com`. The
 hostname, public proxy port, and pinned Umami image are configured in
 `ansible/variables/containers/chartin_sites-variables.yml`.
 
+The setup generates and reuses separate certificates for the website
+(`corredorescharter.com` and `www.corredorescharter.com`) and Umami
+(`analytics.corredorescharter.com`) under `tmp/ssl_certs/`. Caddy and
+Nginx receive the matching site certificate. An existing certificate is
+preserved; deployment fails if it does not cover the configured site.
+
 ## 🚀 Deployment
 
 ### Service
@@ -58,10 +64,8 @@ sign in with Umami's initial `admin` / `umami` credentials, and change the
 password immediately. Then configure the remotely managed
 Cloudflare tunnel with a public hostname for
 `analytics.corredorescharter.com` pointing to the Nginx container over HTTPS
-on port `15050`. Configure the tunnel to trust the homelab origin CA and
-set the origin server name to `chartin_sites`, or disable origin certificate
-verification for this route. The origin certificate is not issued for the
-public hostname.
+on port `15050`. Configure the tunnel to trust the homelab origin CA and use
+`analytics.corredorescharter.com` as the origin server name.
 
 Register the website in Umami and add its tracking script to the website
 separately; this deployment does not modify the website.

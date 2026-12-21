@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+set -eo pipefail
+
+cd {{ (variable_templates_dir ~ '/../../..') | quote }}
+source ./load-helper-functions.sh
+
+{% for certificate in site_ssl_certificates %}
+generate-self-signed-ssl-certificate {{ ssl_certs_dir | quote }} {{ certificate.name | quote }}{% if certificate.ip_address is defined %} {{ certificate.ip_address | quote }}{% else %} --site{% for dns_name in certificate.dns_names %} {{ dns_name | quote }}{% endfor %}{% endif %}{{ '\n' }}
+{% if certificate.install_in_container | default(false) | bool %}
+install-self-signed-ssl-certificate {{ ssl_certs_dir | quote }} {{ certificate.name | quote }} root {{ (proxmox_network_subnet ~ '.' ~ container_id) | quote }} {{ (container_default_user_home_path ~ '/.ssl') | quote }} {{ (ssh_keys_dir ~ '/' ~ container_name ~ '_id_ed25519') | quote }}
+{% endif %}
+{% endfor %}

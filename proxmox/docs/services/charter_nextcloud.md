@@ -16,6 +16,9 @@ Charter Nextcloud is a containerized deployment of Nextcloud tailored for Charte
 - `ansible/variables/containers/charter_nextcloud-variables.yml`
 - `ansible/playbooks/containers/charter_nextcloud-setup.yml`
 
+The container does not generate a separate application certificate. Nextcloud
+AIO manages its admin interface certificate, while the app uses an HTTP origin.
+
 ### Firewall
 - Enable deploy_charter_nextcloud_firewall in `playbooks/proxmox/deploy-firewall.yml`
   ```yml

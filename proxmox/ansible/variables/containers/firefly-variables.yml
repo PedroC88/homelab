@@ -23,8 +23,11 @@ container_mac_address: "BC:24:11:CE:19:A2" # Specify MAC Address in format XX:XX
 container_default_user: "{{ container_name }}"
 container_default_user_group: "{{ container_default_user }}"
 container_default_user_home_path: "/var/lib/{{ container_default_user }}"
-container_generate_ssl_certificate: true
 firefly_port: "{{ container_id }}00"
+site_ssl_certificates:
+  - name: firefly
+    dns_names:
+      - "firefly.{{ public_domain_name_chartin }}"
 # firefly_default_currency: "DOP"
 firefly_currencies:
   - code: DOP

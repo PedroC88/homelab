@@ -22,6 +22,10 @@ container_template: "ubuntu-25.04-standard_25.04-1.1_amd64.tar.zst"
 container_default_user_group: "proxmox-monitor"
 container_default_user: "pedro"
 container_default_user_home_path: "/home/pedro"
+site_ssl_certificates:
+  - name: "{{ container_name }}"
+    ip_address: "{{ proxmox_network_subnet }}.{{ container_id }}"
+    install_in_container: true
 
 # Monitoring Stack Configuration
 # Prometheus Configuration
