@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [[ $# -ne 1 || -z ${1:-} || $1 == "." || $1 == ".." || $1 == */* ]]; then
+    echo "Usage: $0 <directory-name>" >&2
+    echo "The name must be a single directory name next to the repository." >&2
+    exit 1
+fi
+
+script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
+repo_dir=$(cd -- "$script_dir/.." && pwd -P)
+extension_dir="$(dirname -- "$repo_dir")/$1"
+
+if ! mkdir -- "$extension_dir"; then
+    echo "Could not create extension directory: $extension_dir" >&2
+    exit 1
+fi
+
+cp -- "$repo_dir/.gitignore" "$extension_dir/.gitignore"
+
+for directory in \
+    proxmox/ansible/playbooks/containers \
+    proxmox/ansible/playbooks/vms \
+    proxmox/ansible/variables/containers \
+    proxmox/ansible/variables/vms; do
+    mkdir -p -- "$extension_dir/$directory"
+    touch -- "$extension_dir/$directory/.gitkeep"
+done
+
+touch -- "$extension_dir/proxmox/configure-proxmox-extension.yml"
+
+echo "Extension directory created: $extension_dir"
+echo "Initialize and push its Git repository separately."

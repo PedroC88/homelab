@@ -6,6 +6,22 @@ This is an overview of the documentation, see the [Other Documentation Resources
 
 This project does not communicate with me or any other 3rd party, it doesn't capture or share any keys or private details. Feel free to run it and experiment with it knowing that if something fails you can always update and try again.
 
+## Extension Repository Skeleton
+
+To create a sibling directory for private container and VM setup files:
+
+```bash
+./proxmox/extend-repo.sh Homelab-private
+```
+
+The script copies this repository's `.gitignore` and creates the matching Proxmox
+playbook and variable directories and an empty `proxmox/configure-proxmox-extension.yml`.
+It does not initialize Git; initialize the directory and configure its remote
+separately. When that extension settings file is present in the Proxmox directory
+used for deployment, its existing deployment settings take precedence over
+`configure-proxmox.yml`. It uses the same `setting: yes` or `setting: no` format.
+Overlaying the extension and loading new deployment actions are not implemented yet.
+
 ## 🚀 Quick Start Guide
 
 ### Prerequisites

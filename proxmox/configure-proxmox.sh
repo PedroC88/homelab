@@ -8,35 +8,56 @@ if [[ "$(basename "$(pwd)")" != "proxmox" ]]; then
 fi
 
 deploymentSettings=./configure-proxmox.yml
-ifSkipSilently=$(grep -E '^skipSilently: yes' "$deploymentSettings")
-ifUpdateSystem=$(grep -E '^updateSystem: yes' "$deploymentSettings")
-ifGenerateProxmoxSslCert=$(grep -E '^generateProxmoxSslCert: yes' "$deploymentSettings")
-ifGenerateProxmoxSshKey=$(grep -E '^generateProxmoxSshKey: yes' "$deploymentSettings")
-ifDeployFirewalls=$(grep -E '^deployFirewalls: yes' "$deploymentSettings")
-ifUpdateContainers=$(grep -E '^updateContainers: yes' "$deploymentSettings")
-ifInstallAnsible=$(grep -E '^installAnsible: yes' "$deploymentSettings")
-ifUpdateProxmoxDataCenterSettings=$(grep -E '^updateProxmoxDataCenterSettings: yes' "$deploymentSettings")
-ifDeployTrueNasVM=$(grep -E '^deployTrueNasVM: yes' "$deploymentSettings")
-ifConfigureTrueNasStorage=$(grep -E '^configureTrueNasStorage: yes' "$deploymentSettings")
-ifDeployProxmoxBackupServer=$(grep -E '^deployProxmoxBackupServer: yes' "$deploymentSettings")
-ifEnableProxmoxHardwareMonitoring=$(grep -E '^enableProxmoxHardwareMonitoring: yes' "$deploymentSettings")
-ifDeployNginxProxy=$(grep -E '^deployNginxProxy: yes' "$deploymentSettings")
-ifDeployCloudflare=$(grep -E '^deployCloudflare: yes' "$deploymentSettings")
-ifDeployWindscribeVM=$(grep -E '^deployWindscribeVM: yes' "$deploymentSettings")
-ifDeployOpenRGBContainer=$(grep -E '^deployOpenRGBContainer: yes' "$deploymentSettings")
-ifDeployGetHomepageContainer=$(grep -E '^deployGetHomepageContainer: yes' "$deploymentSettings")
-ifDeployHassVM=$(grep -E '^deployHassVM: yes' "$deploymentSettings")
-ifConfigureMountPoints=$(grep -E '^configureMountPoints: yes' "$deploymentSettings")
-ifDeployPlexContainer=$(grep -E '^deployPlexContainer: yes' "$deploymentSettings")
-ifDeployTorrentsContainer=$(grep -E '^deployTorrentsContainer: yes' "$deploymentSettings")
-ifDeployArrSuiteContainer=$(grep -E '^deployArrSuiteContainer: yes' "$deploymentSettings")
-ifDeployFireFlyContainer=$(grep -E '^deployFireFlyContainer: yes' "$deploymentSettings")
-ifDeployAiContainer=$(grep -E '^deployAiContainer: yes' "$deploymentSettings")
-ifDeployFireflyIntegratorContainer=$(grep -E '^deployFireflyIntegratorContainer: yes' "$deploymentSettings")
-ifDeployChartinSites=$(grep -E '^deployChartinSites: yes' "$deploymentSettings")
-ifDeployCharterNextCloud=$(grep -E '^deployCharterNextCloud: yes' "$deploymentSettings")
-ifDeployPaperlessNgx=$(grep -E '^deployPaperlessNgx: yes' "$deploymentSettings")
-ifDeployN8nContainer=$(grep -E '^deployN8nContainer: yes' "$deploymentSettings")
+extensionSettings=./configure-proxmox-extension.yml
+if [[ ! -f "$deploymentSettings" || ! -r "$deploymentSettings" ]]; then
+    echo "Deployment settings file $deploymentSettings is missing or unreadable." >&2
+    exit 1
+fi
+if [[ -e "$extensionSettings" || -L "$extensionSettings" ]]; then
+    if [[ ! -f "$extensionSettings" || ! -r "$extensionSettings" ]]; then
+        echo "Extension settings file $extensionSettings is not a readable file." >&2
+        exit 1
+    fi
+fi
+
+deployment-setting() {
+    local setting=$1
+    local settings_file=$deploymentSettings
+    if [[ -f "$extensionSettings" ]] && grep -q -E "^${setting}:" "$extensionSettings"; then
+        settings_file=$extensionSettings
+    fi
+    grep -E "^${setting}: yes" "$settings_file"
+}
+
+ifSkipSilently=$(deployment-setting skipSilently)
+ifUpdateSystem=$(deployment-setting updateSystem)
+ifGenerateProxmoxSslCert=$(deployment-setting generateProxmoxSslCert)
+ifGenerateProxmoxSshKey=$(deployment-setting generateProxmoxSshKey)
+ifDeployFirewalls=$(deployment-setting deployFirewalls)
+ifUpdateContainers=$(deployment-setting updateContainers)
+ifInstallAnsible=$(deployment-setting installAnsible)
+ifUpdateProxmoxDataCenterSettings=$(deployment-setting updateProxmoxDataCenterSettings)
+ifDeployTrueNasVM=$(deployment-setting deployTrueNasVM)
+ifConfigureTrueNasStorage=$(deployment-setting configureTrueNasStorage)
+ifDeployProxmoxBackupServer=$(deployment-setting deployProxmoxBackupServer)
+ifEnableProxmoxHardwareMonitoring=$(deployment-setting enableProxmoxHardwareMonitoring)
+ifDeployNginxProxy=$(deployment-setting deployNginxProxy)
+ifDeployCloudflare=$(deployment-setting deployCloudflare)
+ifDeployWindscribeVM=$(deployment-setting deployWindscribeVM)
+ifDeployOpenRGBContainer=$(deployment-setting deployOpenRGBContainer)
+ifDeployGetHomepageContainer=$(deployment-setting deployGetHomepageContainer)
+ifDeployHassVM=$(deployment-setting deployHassVM)
+ifConfigureMountPoints=$(deployment-setting configureMountPoints)
+ifDeployPlexContainer=$(deployment-setting deployPlexContainer)
+ifDeployTorrentsContainer=$(deployment-setting deployTorrentsContainer)
+ifDeployArrSuiteContainer=$(deployment-setting deployArrSuiteContainer)
+ifDeployFireFlyContainer=$(deployment-setting deployFireFlyContainer)
+ifDeployAiContainer=$(deployment-setting deployAiContainer)
+ifDeployFireflyIntegratorContainer=$(deployment-setting deployFireflyIntegratorContainer)
+ifDeployChartinSites=$(deployment-setting deployChartinSites)
+ifDeployCharterNextCloud=$(deployment-setting deployCharterNextCloud)
+ifDeployPaperlessNgx=$(deployment-setting deployPaperlessNgx)
+ifDeployN8nContainer=$(deployment-setting deployN8nContainer)
 
 secrets_file="$PWD/ansible/variables/secrets.yml"
 required_secrets=(proxmox_api_token_id proxmox_api_token_secret)
