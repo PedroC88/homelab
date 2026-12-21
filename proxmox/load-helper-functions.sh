@@ -226,6 +226,27 @@ install-self-signed-ssl-certificate() {
     " || return 1
 }
 
+install-root-ca-certificate() {
+    local cert_path="$1"
+    local server_ip="$2"
+    local local_ssh_key_path="$3"
+
+    if [[ ! -r "${cert_path}/rootCA.crt" ]]; then
+        echo "Root CA certificate not found or unreadable: ${cert_path}/rootCA.crt" >&2
+        return 1
+    fi
+
+    ssh -o LogLevel=ERROR -i "$local_ssh_key_path" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+        "root@${server_ip}" '
+            set -eu
+            temp_file=$(mktemp /tmp/homelab-root-ca.XXXXXX)
+            trap '\''rm -f -- "$temp_file"'\'' EXIT
+            cat > "$temp_file"
+            install -m 0644 "$temp_file" /usr/local/share/ca-certificates/rootCA.crt
+            update-ca-certificates
+        ' < "${cert_path}/rootCA.crt"
+}
+
 # Generate SSH key for Ansible to connect to Proxmox
 generate-ssh-key() {
     echo "Generating SSH key for $1$2 at $3..."
@@ -307,8 +328,8 @@ validate-paths() {
 # configure-proxmox.sh sets secret_args to (-e "@<secrets file>") after validation.
 # "${secret_args[@]}" passes both array elements separately to ansible-playbook.
 deploy-vm() {
-    vm_name=$1
-    configure_vm=$2
+    vm_name=${1:-}
+    configure_vm=${2:-false}
     if [[ -z "$vm_name" ]]; then
         echo -e "${RED}VM name is required.${NC}"
         exit 1
@@ -320,9 +341,35 @@ deploy-vm() {
         echo -e "${RED}VM variables file not found at: $vm_variables_path${NC}"
         exit 1
     fi
-    vm_id=$(grep -oP 'vm_id: \K\d+' "$vm_variables_path")
+    vm_id=$(sed -nE 's/^[[:space:]]*vm_id:[[:space:]]*([0-9]+)[[:space:]]*(#.*)?$/\1/p' "$vm_variables_path")
+    if [[ ! "$vm_id" =~ ^[0-9]+$ ]]; then
+        echo "VM ID is missing or invalid in $vm_variables_path." >&2
+        return 1
+    fi
     vm_type=$(grep -oP 'vm_type: "\K[^"]*' "$vm_variables_path")
     vm_root_user=$(grep -oP 'vm_root_user: "\K[^"]*' "$vm_variables_path")
+    if grep -qE '^[[:space:]]*vm_generate_ssl_certificate:' "$vm_variables_path"; then
+        vm_generate_ssl_certificate=$(sed -nE 's/^[[:space:]]*vm_generate_ssl_certificate:[[:space:]]*(true|false)[[:space:]]*(#.*)?$/\1/p' "$vm_variables_path")
+    else
+        vm_generate_ssl_certificate=false
+    fi
+    if [[ "$vm_generate_ssl_certificate" != "true" && "$vm_generate_ssl_certificate" != "false" ]]; then
+        echo "Invalid vm_generate_ssl_certificate in $vm_variables_path; expected true or false." >&2
+        return 1
+    fi
+
+    if [[ "$vm_generate_ssl_certificate" == "true" ]]; then
+        if [[ -e "$SSL_CERTIFICATES_PATH/$vm_name.crt" || -L "$SSL_CERTIFICATES_PATH/$vm_name.crt" ||
+              -e "$SSL_CERTIFICATES_PATH/$vm_name.key" || -L "$SSL_CERTIFICATES_PATH/$vm_name.key" ]]; then
+            echo "SSL certificate or key for $vm_name already exists. Skipping generation; verify the files manually."
+        else
+            if [[ ! -r "$SSL_CERTIFICATES_PATH/rootCA.pem" || ! -r "$SSL_CERTIFICATES_PATH/rootCA.key" ]]; then
+                echo "Root CA certificate or key missing from $SSL_CERTIFICATES_PATH; generate the Proxmox SSL certificate first." >&2
+                return 1
+            fi
+            generate-self-signed-ssl-certificate "$SSL_CERTIFICATES_PATH" "$vm_name" "${PROXMOX_NETWORK_SUBNET}.$vm_id" || return 1
+        fi
+    fi
 
     # Generate the SSH Keys for the VM
     generate-ssh-key "$vm_root_user" "" "${SSH_KEYS_PATH}" "$vm_name" "${PROXMOX_NETWORK_SUBNET}.$vm_id" -no
@@ -385,6 +432,15 @@ deploy-container() {
     container_name=$(grep -oP 'container_name: "\K[^"]*' "$container_variables_path")
     container_ssl_certs_path=$(grep -oP 'container_default_user_home_path: "\K[^"]*' "$container_variables_path")
     install_root_ca=$(grep -oP 'container_default_install_root_ca: \K(true|false)' "$container_variables_path")
+    if grep -qE '^[[:space:]]*container_generate_ssl_certificate:' "$container_variables_path"; then
+        container_generate_ssl_certificate=$(sed -nE 's/^[[:space:]]*container_generate_ssl_certificate:[[:space:]]*(true|false)[[:space:]]*(#.*)?$/\1/p' "$container_variables_path")
+    else
+        container_generate_ssl_certificate=false
+    fi
+    if [[ "$container_generate_ssl_certificate" != "true" && "$container_generate_ssl_certificate" != "false" ]]; then
+        echo "Invalid container_generate_ssl_certificate in $container_variables_path; expected true or false." >&2
+        return 1
+    fi
 
     # Parsing and updating the ssl path with the expected values
     container_default_user=$(grep -oP 'container_default_user: "\K[^"]*' "$container_variables_path")
@@ -437,7 +493,7 @@ deploy-container() {
     fi
 
     # Generate and deploy a self-signed SSL certificate to the container
-    if [[ -n "$container_ssl_certs_path" ]]; then
+    if [[ "$container_generate_ssl_certificate" == "true" && -n "$container_ssl_certs_path" ]]; then
         container_id=$(grep -oP 'container_id: \K\d+' "$container_variables_path")
         generate-self-signed-ssl-certificate "$SSL_CERTIFICATES_PATH" "$container_name" "${PROXMOX_NETWORK_SUBNET}.$container_id"
         if install-self-signed-ssl-certificate "$SSL_CERTIFICATES_PATH" \
@@ -455,6 +511,15 @@ deploy-container() {
         fi
     else
         echo -e "${YELLOW}Skipping SSL certificate generation and installation for $container_name.${NC}"
+        if [[ "$install_root_ca" == "true" ]]; then
+            container_id=$(grep -oP 'container_id: \K\d+' "$container_variables_path")
+            if ! install-root-ca-certificate "$SSL_CERTIFICATES_PATH" \
+                                            "${PROXMOX_NETWORK_SUBNET}.$container_id" \
+                                            "$SSH_KEYS_PATH/${container_name}_id_ed25519"; then
+                echo "Root CA installation failed for $container_name." >&2
+                return 1
+            fi
+        fi
     fi
 
     # Run the container setup Ansible playbook

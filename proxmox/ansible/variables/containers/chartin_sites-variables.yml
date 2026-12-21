@@ -23,6 +23,7 @@ container_mac_address: "BC:24:11:14:34:13" # Specify MAC Address in format XX:XX
 container_default_user_group: "chartin_sites"
 container_default_user: "chartin_sites"
 container_default_user_home_path: "/var/lib/chartin_sites"
+container_generate_ssl_certificate: true
 container_default_install_root_ca: false
 file_upload_size_limit: "2M"
 

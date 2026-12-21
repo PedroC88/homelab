@@ -30,6 +30,7 @@ vm_network_mac_address: "BC:24:11:50:FF:58" # Optional. Specify MAC Address in f
 vm_os_type: "l26"
 vm_bios_type: "ovmf"
 vm_qemu_agent_enabled: false
+vm_generate_ssl_certificate: true
 
 # User Accounts
 vm_setup_cloud_init: false

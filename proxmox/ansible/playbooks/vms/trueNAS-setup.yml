@@ -27,8 +27,8 @@
            Save the password; you will be prompted for it later.
 
          7. Optionally configure an SSL certificate for TrueNAS web access.
-           7.a A self-signed certificate is already generated at:
-              {{ ssl_certs_dir | default('your SSL certificates path') }}
+           7.a If generated during VM deployment, the certificate and key are at:
+              {{ ssl_certs_dir | default('your SSL certificates path') }}/trueNAS.crt and trueNAS.key
 
          8. Optionally configure TrueNAS alerts.
 

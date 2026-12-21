@@ -35,6 +35,8 @@ container_mac_address: ""                              # Optional property to sp
 container_default_user_group: "myExampleService"       # Name of the default group for the serice account
 container_default_user: "myExampleService"             # Name of the service account
 container_default_user_home_path: "/var/lib/{{ container_default_user }}" # Home path for the service account
+container_generate_ssl_certificate: false              # Optional; generate and install a certificate
+container_default_install_root_ca: false               # Optional; Installs the root CA independently of leaf certificate generation.
 ```
 
 ### Important Considerations ⚠️

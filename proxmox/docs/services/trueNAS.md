@@ -20,6 +20,12 @@ After installing TrueNAS, create its API key. Storage setup prompts privately fo
 the key if `nas_app_manager_api_key` is missing, and saves it to the ignored
 `ansible/variables/secrets.yml`. Set it there beforehand for unattended runs.
 
+With `vm_generate_ssl_certificate: true`, VM deployment generates `trueNAS.crt`
+and `trueNAS.key` in `tmp/ssl_certs/` if neither exists, using the existing root
+CA. Enable `generateProxmoxSslCert` first if the root CA has not been generated.
+Existing files are preserved. Import and test the certificate and key manually
+in TrueNAS.
+
 ### Firewall
 - Enable deploy_nas_firewall in `playbooks/proxmox/deploy-firewall.yml`
   ```yml

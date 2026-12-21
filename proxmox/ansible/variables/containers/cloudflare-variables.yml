@@ -23,4 +23,5 @@ container_mac_address: "BC:24:11:E5:33:05" # Specify MAC Address in format XX:XX
 container_default_user_group: "cloudflare"
 container_default_user: "cloudflare"
 container_default_user_home_path: "/var/lib/cloudflare"
+container_generate_ssl_certificate: true
 container_default_install_root_ca: true

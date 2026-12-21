@@ -40,6 +40,7 @@ vm_network_mac_address: ""            # Optional propertu to specify a MAC Addre
 vm_os_type: "<string>"                # OS type use l26 for Linux Kernels 2.6-6x
 vm_bios_type: "<string>"              # Use ovmf for UEFI or seabios otherwise
 vm_qemu_agent_enabled: <bool>         # Whether the QEMU agent is available on the VM
+vm_generate_ssl_certificate: true     # Optional; generate a certificate and key locally, defaults to false
 
 # User Accounts
 vm_setup_cloud_init: <bool>           # Set to true if the VM being deployed supports configuration with a Cloud Init drive
@@ -51,6 +52,8 @@ vm_default_user_password: "{{ <service>_vm_default_user_password | default('') }
 vm_default_user_home_path: "/var/lib/{{ vm_default_user }}" # Home path for the user account. Used when Cloud Init is enabled
 
 ```
+
+VM certificates are installed and tested manually. Existing certificate or key files are not overwritten.
 
 ### Important Considerations ⚠️
 

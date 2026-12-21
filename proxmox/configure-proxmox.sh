@@ -199,8 +199,6 @@ fi
 if [[ ! -z $ifDeployTrueNasVM ]]; then
     deploy-vm "trueNAS" || exit 1
 
-    vm_id=$(grep -oP 'vm_id: \K\d+' $ansible_vars_relative_path/vms/trueNAS-variables.yml)
-
     echo -e "${YELLOW}****************************************************************************
 TrueNAS Virtual Machine deployment completed successfully.
 Before continuing, ensure to complete the following steps:
@@ -214,7 +212,7 @@ Before continuing, ensure to complete the following steps:
 5. Create a SMB share called plex (if deploying the Plex or torrents containers)
 6. Create a User called plex with rwx access to the plex share (make note of the user password, you will be prompted for it later)
 7. Optionally configure the TrueNAS VM to use an SSL certificate for secure access (via the web UI)
-   7.a A self-signed certificate is already generated at ${SSL_CERTIFICATES_PATH}
+   7.a Check ${SSL_CERTIFICATES_PATH}/trueNAS.crt and trueNAS.key before importing them
 7. Optionally configure alerts for the TrueNAS VM to notify you of any issues.
 ****************************************************************************${NC}"
 
