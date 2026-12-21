@@ -88,22 +88,14 @@ Just be sure to include the following play at end of the playbook, to ensure tha
 
 ## Update the configuration files and execute the configuration script
 
-- Add a new entry to `proxmox/configure-proxmox.yml`
-- Update `proxmox/configure-proxmox.sh` as follows:
-   - Add an `ifdeployMyExampleService` variable and parse the configuration yaml:
-      ``` bash
-     ifdeployMyExampleService=$(grep -E '^deployMyExampleService: yes' "$deploymentSettings")
-      ```
-   - Add a new block to the install script to deploy your container
-      ``` bash
-      # Deploy My Example Service using Ansible
-      if [[ ! -z $ifdeployMyExampleService ]]; then
-          deploy-container "myExampleService" || exit 1
-      elif [[ ! $ifSkipSilently ]]; then
-          echo -e "${YELLOW}Skipping My Example Template container deployment.${NC}"
-      fi
-      ```
-- Execute `configure-proxmox.sh` from a bash terminal
+- Add an entry to the `deployments` list in `proxmox/configure-proxmox.yml`
+  or `proxmox/configure-proxmox-extension.yml`:
+  ```yaml
+  - { name: myExampleService, type: lxc, enabled: yes }
+  ```
+- Place it in the desired deployment order and execute `configure-proxmox.sh`.
+  Extension entries run after the remaining public entries; matching names
+  override the public entry.
 
 After the container is deployed with Terraform, to set it up, the following ansible parameters are passed
 ``` bash

@@ -8,9 +8,9 @@ A containerized local LLM server. It builds [llama.cpp](https://github.com/ggerg
 
 ### Service
 
-- Set deployAiContainer in `configure-proxmox.yml`
+- Set `enabled: yes` for `ai` in the `deployments` list of `configure-proxmox.yml`
    ``` yml
-   deployAiContainer: yes
+   - { name: ai, type: lxc, enabled: yes }
    ```
 
 - `ansible/variables/containers/ai-variables.yml`

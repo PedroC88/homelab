@@ -32,6 +32,7 @@ class SecretValidationTests(unittest.TestCase):
             "global-helpers.sh",
             "proxmox/configure-proxmox.sh",
             "proxmox/load-helper-functions.sh",
+            "proxmox/load-deployments.py",
             "proxmox/ansible/ansible.cfg",
             "proxmox/ansible/playbooks/proxmox/validate-secrets.yml",
         ):
@@ -51,12 +52,39 @@ class SecretValidationTests(unittest.TestCase):
         curl.chmod(0o755)
         self.marker = self.root / "curl-called"
 
-    def run_deployment(self, flag, secrets=None, curl_exit=1):
+    def run_deployment(self, flag, secrets=None, curl_exit=1, extension=None):
         settings = "skipSilently: yes\n"
         if flag:
             flags = [flag] if isinstance(flag, str) else flag
-            settings += "".join(f"{item}: yes\n" for item in flags)
+            deployment_flags = {
+                "deployCloudflare": ("cloudflare", "lxc"),
+                "deployChartinSites": ("chartin_sites", "lxc"),
+                "deployNginxProxy": ("nginx", "lxc"),
+                "deployCharterNextCloud": ("charter_nextcloud", "lxc"),
+                "deployHassVM": ("hass", "vm"),
+                "configureTrueNasStorage": ("truenas_storage", "task"),
+                "deployFireFlyContainer": ("firefly", "lxc"),
+                "enableProxmoxHardwareMonitoring": ("monitor", "lxc"),
+                "deployTrueNasVM": ("trueNAS", "vm"),
+            }
+            settings += "".join(f"{item}: yes\n" for item in flags if item not in deployment_flags)
+            config = yaml.safe_load((ROOT / "proxmox" / "configure-proxmox.yml").read_text())
+            deployments = {entry["name"]: entry for entry in config["deployments"]}
+            entries = []
+            for item in flags:
+                if item in deployment_flags:
+                    name, _ = deployment_flags[item]
+                    entry = dict(deployments[name])
+                    entry["enabled"] = True
+                    entries.append(entry)
+            if entries:
+                settings += yaml.safe_dump({"deployments": entries}, sort_keys=False)
         (self.proxmox / "configure-proxmox.yml").write_text(settings)
+        extension_file = self.proxmox / "configure-proxmox-extension.yml"
+        if extension is None:
+            extension_file.unlink(missing_ok=True)
+        else:
+            extension_file.write_text(extension)
         secret_file = self.variables / "secrets.yml"
         if secrets is None:
             secret_file.unlink(missing_ok=True)
@@ -143,6 +171,23 @@ class SecretValidationTests(unittest.TestCase):
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn(missing, result.stdout + result.stderr)
                 self.assertFalse(self.marker.exists())
+
+    def test_extension_secret_is_validated_before_network_access(self):
+        extension = (
+            "deployments:\n"
+            "  - {name: custom, type: lxc, enabled: yes, required_secrets: [custom_secret]}\n"
+        )
+        api = 'proxmox_api_token_id: "example-id"\nproxmox_api_token_secret: "example-secret"\n'
+        result = self.run_deployment(None, api, extension=extension)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("custom_secret", result.stdout + result.stderr)
+        self.assertFalse(self.marker.exists())
+
+        result = self.run_deployment(
+            None, api + 'custom_secret: "example-custom"\n', extension=extension
+        )
+        self.assertTrue(self.marker.exists(), result.stdout + result.stderr)
+        self.assertNotIn("example-custom", result.stdout + result.stderr)
 
     def test_ssh_only_workflow_accepts_api_secrets(self):
         secrets = 'proxmox_api_token_id: "example-id"\nproxmox_api_token_secret: "example-secret"\n'

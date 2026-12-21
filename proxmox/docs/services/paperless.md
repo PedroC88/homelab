@@ -8,9 +8,9 @@ Paperless-ngx is a community-supported open-source document management system th
 
 ### Service
 
-- Set deployPaperlessNgx in `configure-proxmox.yml`
+- Set `enabled: yes` for `paperless_ngx` in the `deployments` list of `configure-proxmox.yml`
    ``` yml
-   deployPaperlessNgx: yes
+   - { name: paperless_ngx, type: lxc, enabled: yes }
    ```
 
 - `ansible/variables/containers/paperless_ngx-variables.yml`

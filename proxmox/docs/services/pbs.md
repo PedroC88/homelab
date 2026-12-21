@@ -8,9 +8,9 @@ PBS is a containerized Proxmox Backup Server instance used for scheduled backup 
 
 ### Service
 
-- Set deployProxmoxBackupServer in `configure-proxmox.yml`
+- Set `enabled: yes` for `pbs` in the `deployments` list of `configure-proxmox.yml`
    ``` yml
-   deployProxmoxBackupServer: yes
+   - { name: pbs, type: lxc, enabled: yes }
    ```
 
 - `ansible/variables/containers/pbs-variables.yml`

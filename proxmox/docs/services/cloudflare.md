@@ -8,9 +8,9 @@ Cloudflare is a containerized integration service for automating DNS and domain-
 
 ### Service
 
-- Set deployCloudflare in `configure-proxmox.yml`
+- Set `enabled: yes` for `cloudflare` in the `deployments` list of `configure-proxmox.yml`
    ``` yml
-   deployCloudflare: yes
+   - { name: cloudflare, type: lxc, enabled: yes }
    ```
 
 - `ansible/variables/containers/cloudflare-variables.yml`

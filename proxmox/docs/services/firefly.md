@@ -8,9 +8,9 @@ Firefly III is a self-hosted personal finance manager that helps you keep track 
 
 ### Service
 
-- Set deployFireFlyContainer in `configure-proxmox.yml`
+- Set `enabled: yes` for `firefly` in the `deployments` list of `configure-proxmox.yml`
    ``` yml
-   deployFireFlyContainer: yes
+   - { name: firefly, type: lxc, enabled: yes }
    ```
 
 - `ansible/variables/containers/firefly-variables.yml`

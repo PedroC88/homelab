@@ -5,7 +5,8 @@ cd "$(dirname "$0")/../.." || exit 1
 test_dir=$(mktemp -d)
 cleanup() {
     rm -f -- "$test_dir/global-helpers.sh" "$test_dir/proxmox/configure-proxmox.sh" \
-        "$test_dir/proxmox/load-helper-functions.sh" "$test_dir/proxmox/configure-proxmox.yml" \
+        "$test_dir/proxmox/load-helper-functions.sh" "$test_dir/proxmox/load-deployments.py" \
+        "$test_dir/proxmox/configure-proxmox.yml" \
         "$test_dir/proxmox/configure-proxmox-extension.yml" \
         "$test_dir/proxmox/ansible/variables/proxmox-infrastructure.yml" \
         "$test_dir/proxmox/ansible/variables/secrets.yml"
@@ -17,7 +18,7 @@ trap cleanup EXIT
 
 mkdir -p "$test_dir/proxmox/ansible/variables"
 cp global-helpers.sh "$test_dir/global-helpers.sh"
-cp proxmox/configure-proxmox.sh proxmox/load-helper-functions.sh "$test_dir/proxmox/"
+cp proxmox/configure-proxmox.sh proxmox/load-helper-functions.sh proxmox/load-deployments.py "$test_dir/proxmox/"
 printf '\n' >> "$test_dir/proxmox/load-helper-functions.sh"
 cat >> "$test_dir/proxmox/load-helper-functions.sh" <<'EOF'
 ansible-playbook() { :; }

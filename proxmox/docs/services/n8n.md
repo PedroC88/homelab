@@ -8,9 +8,9 @@ n8n is a containerized workflow automation platform used to build low-code autom
 
 ### Service
 
-- Set deployN8nContainer in `configure-proxmox.yml`
+- Set `enabled: yes` for `n8n` in the `deployments` list of `configure-proxmox.yml`
    ``` yml
-   deployN8nContainer: yes
+   - { name: n8n, type: lxc, enabled: yes }
    ```
 
 - `ansible/variables/containers/n8n-variables.yml`

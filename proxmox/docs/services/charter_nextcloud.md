@@ -8,9 +8,9 @@ Charter Nextcloud is a containerized deployment of Nextcloud tailored for Charte
 
 ### Service
 
-- Set deployCharterNextCloud in `configure-proxmox.yml`
+- Set `enabled: yes` for `charter_nextcloud` in the `deployments` list of `configure-proxmox.yml`
    ``` yml
-   deployCharterNextCloud: yes
+   - { name: charter_nextcloud, type: lxc, enabled: yes }
    ```
 
 - `ansible/variables/containers/charter_nextcloud-variables.yml`

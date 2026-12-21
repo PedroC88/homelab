@@ -13,10 +13,10 @@ check applicable local laws and regulations to determine what you may download.
 
 ## Deployment
 
-Set `deployArrSuiteContainer` in `configure-proxmox.yml` to enable deployment:
+Set `enabled: yes` for `arr` in the `deployments` list of `configure-proxmox.yml` to enable deployment:
 
 ```yml
-deployArrSuiteContainer: yes
+- { name: arr, type: lxc, enabled: yes }
 ```
 
 The `configure-proxmox.sh` script dispatches the deployment to:

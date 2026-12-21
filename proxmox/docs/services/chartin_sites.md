@@ -18,9 +18,9 @@ preserved; deployment fails if it does not cover the configured site.
 
 ### Service
 
-- Set deployChartinSites in `configure-proxmox.yml`
+- Set `enabled: yes` for `chartin_sites` in the `deployments` list of `configure-proxmox.yml`
    ``` yml
-   deployChartinSites: yes
+   - { name: chartin_sites, type: lxc, enabled: yes }
    ```
 
 - `ansible/variables/containers/chartin_sites-variables.yml`

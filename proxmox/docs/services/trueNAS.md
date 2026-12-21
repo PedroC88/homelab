@@ -8,9 +8,9 @@ TrueNAS is a virtual machine deployment that provides network-attached storage, 
 
 ### Service
 
-- Set deployTrueNasVM in `configure-proxmox.yml`
+- Set `enabled: yes` for `trueNAS` in the `deployments` list of `configure-proxmox.yml`
    ``` yml
-   deployTrueNasVM: yes
+   - { name: trueNAS, type: vm, enabled: yes }
    ```
 
 - `ansible/variables/vms/trueNAS-variables.yml`

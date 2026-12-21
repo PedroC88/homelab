@@ -100,6 +100,28 @@ TrueNAS storage setup, monitor setup, Firefly setup and Firefly Integrator promp
 
 The local file is loaded by `configure-proxmox.sh` on every run. Ansible must already be installed for this validation, including when using the `installAnsible` option. For a playbook invoked directly, supply it explicitly with `-e @ansible/variables/secrets.yml` from the `proxmox` directory. Generated SSH keys and certificates remain in the ignored `tmp/` directories; generated Terraform variables, state, and verbose logs can also contain secrets and must not be shared. An ignore rule does not remove secrets already committed to Git history.
 
+Deployment entries declare preflight credential names in `required_secrets`:
+
+```yaml
+deployments:
+  - name: example
+    type: lxc
+    enabled: yes
+    required_secrets:
+      - example_token
+      - { name: generated_token, unless_enabled: token_generator }
+```
+
+Only enabled entries contribute requirements. The conditional form skips
+preflight validation of `generated_token` when `token_generator` is enabled,
+matching workflows that prompt for a credential during setup. It does not check
+deployment order: place the generator before the consumer. Omit
+`required_secrets` or use `[]` for no additional preflight requirements; this
+does not list credentials that setup can prompt for later. The Proxmox API token
+remains required for every run. Extension entries replace matching public
+entries completely, including their secret requirements; repeat the required
+names when overriding an entry. Store values only in `secrets.yml`.
+
 ### Playbooks
 
 The `proxmox\`, `containers\` and `vms\` directories contain the playbooks to deploy and setup each of those services, there's no specific rule or format on how those playbooks are structure since they will essentially depend on the installation and configuration instructions for each service being deployed. You can review the [containers.md](containers.md) and [vms.md](vms.md) documentation for additional details.

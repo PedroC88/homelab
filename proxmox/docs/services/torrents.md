@@ -8,9 +8,9 @@ Torrents is a containerized torrenting service for managed downloads and peer co
 
 ### Service
 
-- Set deployTorrentsContainer in `configure-proxmox.yml`
+- Set `enabled: yes` for `torrents` in the `deployments` list of `configure-proxmox.yml`
    ``` yml
-   deployTorrentsContainer: yes
+   - { name: torrents, type: lxc, enabled: yes }
    ```
 
 - `ansible/variables/containers/torrents-variables.yml`

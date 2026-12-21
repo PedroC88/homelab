@@ -8,9 +8,12 @@ Plex is a containerized media server used to catalog, organize, and stream movie
 
 ### Service
 
-- Set deployPlexContainer in `configure-proxmox.yml`
+The Plex deployment is currently disabled in `configure-proxmox.sh`; enabling
+the entry prints a warning and does not deploy the container.
+
+- Set `enabled: yes` for `plex` in the `deployments` list of `configure-proxmox.yml`
    ``` yml
-   deployPlexContainer: yes
+   - { name: plex, type: lxc, enabled: yes }
    ```
 
 - `ansible/variables/containers/plex-variables.yml`

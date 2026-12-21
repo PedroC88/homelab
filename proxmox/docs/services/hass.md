@@ -8,9 +8,9 @@ Home Assistant is a virtual machine deployment of a home automation platform use
 
 ### Service
 
-- Set deployHassVM in `configure-proxmox.yml`
+- Set `enabled: yes` for `hass` in the `deployments` list of `configure-proxmox.yml`
    ``` yml
-   deployHassVM: yes
+   - { name: hass, type: vm, enabled: yes }
    ```
 
 - `ansible/variables/vms/hass-variables.yml`

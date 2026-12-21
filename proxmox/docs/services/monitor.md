@@ -8,9 +8,9 @@ Monitor is a containerized observability stack that combines metrics collection 
 
 ### Service
 
-- Set enableProxmoxHardwareMonitoring in `configure-proxmox.yml`
+- Set `enabled: yes` for `monitor` in the `deployments` list of `configure-proxmox.yml`
    ``` yml
-   enableProxmoxHardwareMonitoring: yes
+   - { name: monitor, type: lxc, enabled: yes }
    ```
 
 - `ansible/variables/containers/monitor-variables.yml`

@@ -18,9 +18,11 @@ The script copies this repository's `.gitignore` and creates the matching Proxmo
 playbook and variable directories and an empty `proxmox/configure-proxmox-extension.yml`.
 It does not initialize Git; initialize the directory and configure its remote
 separately. When that extension settings file is present in the Proxmox directory
-used for deployment, its existing deployment settings take precedence over
-`configure-proxmox.yml`. It uses the same `setting: yes` or `setting: no` format.
-Overlaying the extension and loading new deployment actions are not implemented yet.
+used for deployment, its settings take precedence over `configure-proxmox.yml`.
+For `deployments`, matching public entries are replaced by the extension entries.
+The remaining public entries run first, followed by all extension entries in
+their listed order. An override replaces the entire entry, including
+`required_secrets`. Overlaying the extension is not implemented yet.
 
 ## 🚀 Quick Start Guide
 
@@ -31,6 +33,7 @@ Overlaying the extension and loading new deployment actions are not implemented 
    - Ansible
    - Terraform
    - OpenSSL
+   - Python 3 with PyYAML
 - **Proxmox Keys**
    - An ssh key to connect to the server from the deployment machine
    - A Proxmox API token for provisioning resources
@@ -85,16 +88,24 @@ Edit the deployment control file:
 nano proxmox/configure-proxmox.yml
 ```
 
-**Set only the services you want to deploy to `yes`** (Ej. only deploy Proxmox Backup Server and Home Assistant)
+Set `enabled: yes` for the entries you want to run. The list is processed in
+order; arrange it to match your dependencies. For example:
 ```yaml
-skipSilently: yes # Silently skips disabled services instead of printing a message that the service was skipped
-deployFirewalls: yes # Permanently set to yes, as the firewall deployment playbook includes conditions to enable or disable specific firewall deployments
-deployTrueNasVM: no
-configureTrueNasStorage: no
-deployProxmoxBackupServer: yes
-deployNginxProxy: no
-deployHassVM: yes
+skipSilently: yes
+deployFirewalls: no
+deployments:
+  - { name: pbs, type: lxc, enabled: yes }
+  - { name: windscribe, type: vm, enabled: no }
+  - { name: hass, type: vm, enabled: yes }
 ```
+
+VM entries run their setup playbook after deployment. Existing custom
+workflows for TrueNAS, storage, monitoring, Home Assistant, mount points, and
+Plex retain their previous behavior; Plex deployment remains disabled. The
+`truenas_storage` and `mount_points` entries use `type: task`. Old standalone
+deployment flags must be converted to list entries.
+List any credentials needed before deployment in `required_secrets`; see
+[Ansible secrets setup](proxmox/docs/ansible.md#secrets).
 
 ### Step 4: Run the Deployment
 

@@ -10,9 +10,9 @@ Services must set their gateway to the IP of this container to route their traff
 
 ### Service
 
-- Set deployWindscribeVM in `configure-proxmox.yml`
+- Set `enabled: yes` for `windscribe` in the `deployments` list of `configure-proxmox.yml`
    ``` yml
-   deployWindscribeVM: yes
+   - { name: windscribe, type: vm, enabled: yes }
    ```
 
 - `ansible/variables/vms/windscribe-variables.yml`

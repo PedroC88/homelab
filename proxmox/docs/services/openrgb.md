@@ -8,9 +8,9 @@ OpenRGB is a containerized lighting-control service that centralizes RGB device 
 
 ### Service
 
-- Set deployOpenRGBContainer in `configure-proxmox.yml`
+- Set `enabled: yes` for `openrgb` in the `deployments` list of `configure-proxmox.yml`
    ``` yml
-   deployOpenRGBContainer: yes
+   - { name: openrgb, type: lxc, enabled: yes }
    ```
 
 - `ansible/variables/containers/openrgb-variables.yml`
