@@ -140,6 +140,12 @@
         description: https://192.168.4.150:15001
         siteMonitor: https://192.168.4.150:15001
 
+    - Umami:
+        href: https://analytics.corredorescharter.com
+        icon: umami
+        description: https://analytics.corredorescharter.com
+        siteMonitor: https://analytics.corredorescharter.com
+
     - NextCloud (internal):
         href: https://192.168.4.151:8080
         icon: nextcloud
