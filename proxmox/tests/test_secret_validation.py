@@ -61,8 +61,8 @@ class SecretValidationTests(unittest.TestCase):
                 "deployChartinSites": ("chartin_sites", "lxc"),
                 "deployNginxProxy": ("nginx", "lxc"),
                 "deployCharterNextCloud": ("charter_nextcloud", "lxc"),
+                "deployPaperlessNgx": ("paperless_ngx", "lxc"),
                 "deployHassVM": ("hass", "vm"),
-                "configureTrueNasStorage": ("truenas_storage", "task"),
                 "deployFireFlyContainer": ("firefly", "lxc"),
                 "enableProxmoxHardwareMonitoring": ("monitor", "lxc"),
                 "deployTrueNasVM": ("trueNAS", "vm"),
@@ -120,9 +120,10 @@ class SecretValidationTests(unittest.TestCase):
              "corredores_charter_git_token"),
             ("deployNginxProxy", api, "grafana_edit_token"),
             ("deployCharterNextCloud", api, "nas_app_manager_api_key"),
+            ("deployPaperlessNgx", api, "nas_app_manager_api_key"),
             ("deployHassVM", 'proxmox_api_token_id: "example-id"\n', "proxmox_api_token_secret"),
             ("deployHassVM", 'proxmox_api_token_id: "example-id"\nproxmox_api_token_secret: "  "\n', "proxmox_api_token_secret"),
-            ("configureTrueNasStorage", "[invalid yaml", "proxmox_api_token_id"),
+            ("deployTrueNasVM", "[invalid yaml", "proxmox_api_token_id"),
         ):
             with self.subTest(flag=flag):
                 result = self.run_deployment(flag, secrets)
@@ -232,7 +233,7 @@ class SecretValidationTests(unittest.TestCase):
 
     def test_first_run_tokens_can_be_created_after_service_starts(self):
         api = 'proxmox_api_token_id: "example-id"\nproxmox_api_token_secret: "example-secret"\n'
-        for flag in ("deployFireFlyContainer", "enableProxmoxHardwareMonitoring", "configureTrueNasStorage"):
+        for flag in ("deployFireFlyContainer", "enableProxmoxHardwareMonitoring", "deployTrueNasVM"):
             with self.subTest(flag=flag):
                 result = self.run_deployment(flag, api)
                 self.assertTrue(self.marker.exists(), result.stdout + result.stderr)
@@ -240,7 +241,8 @@ class SecretValidationTests(unittest.TestCase):
     def test_combined_deployments_defer_new_service_credentials(self):
         api = 'proxmox_api_token_id: "example-id"\nproxmox_api_token_secret: "example-secret"\n'
         for flags in (
-            ["deployTrueNasVM", "configureTrueNasStorage", "deployCharterNextCloud"],
+            ["deployTrueNasVM", "deployCharterNextCloud"],
+            ["deployTrueNasVM", "deployPaperlessNgx"],
             ["enableProxmoxHardwareMonitoring", "deployNginxProxy"],
         ):
             with self.subTest(flags=flags):

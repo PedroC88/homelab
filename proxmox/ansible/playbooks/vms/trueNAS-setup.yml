@@ -1,9 +1,18 @@
 - name: Halt Script until user confirms TrueNAS installation is complete
   hosts: localhost
   tasks:
+    - name: Validating the TrueNAS VM inventory
+      ansible.builtin.assert:
+        that:
+          - groups.get(vm_type, []) | length == 1
+        fail_msg: >-
+          The generated VM inventory for {{ vm_type }} must contain one host.
+          Run VM deployment first and include its inventory.
+
     - name: Prompting user to confirm TrueNAS installation is complete
       ansible.builtin.pause:
         prompt: |
+         TrueNAS VM deployment completed successfully.
          Before continuing, complete the following steps:
 
          1. Manually install TrueNAS on the VM.
@@ -14,25 +23,36 @@
          2. Verify the TrueNAS web interface is accessible at:
            {{ proxmox_network_subnet }}.{{ vm_id }}
 
-         3. Generate an API key in TrueNAS for Ansible automation.
-           3.a You will be prompted for the key after these steps unless
+         3. Enable and start the TrueNAS SSH service. Add the public key from
+           {{ ssh_keys_dir }}/{{ vm_type }}_id_ed25519.pub to the {{ vm_root_user }} account's authorized keys in TrueNAS.
+           Verify from the deployment machine:
+             ssh -i {{ (ssh_keys_dir ~ '/' ~ vm_type ~ '_id_ed25519') | quote }} {{ (vm_root_user ~ '@' ~ proxmox_network_subnet ~ '.' ~ vm_id) | quote }}
+           Use the private key only on the deployment machine; do not upload it.
+           Ensure ansible/inventories/nas-inventory.ini points to the same NAS,
+           user, and private key for other services before starting deployment;
+           inventory changes are not loaded during this pause.
+
+         4. Generate an API key in TrueNAS for Ansible automation.
+           4.a You will be prompted for the key after these steps unless
               `nas_app_manager_api_key` is already set in `ansible/variables/secrets.yml`.
 
-         4. Create a default dataset and update `nas_default_pool` in
+         5. Create the default dataset configured as `nas_default_pool` in
            `ansible/variables/nas-infrastructure.yml` (example: `NAS`).
+           Ensure this file and nas_server_ip are correct before launching the
+           deployment; changes made during this pause will not be loaded.
 
-         5. Create an SMB share named `plex` (if deploying Plex or Torrents).
+         6. Create an SMB share named `plex` (if deploying Plex or Torrents).
 
-         6. Create a user named `plex` with RWX access to that share.
+         7. Create a user named `plex` with RWX access to that share.
            Save the password; you will be prompted for it later.
 
-         7. Optionally configure an SSL certificate for TrueNAS web access.
-           7.a If generated during VM deployment, the certificate and key are at:
+         8. Optionally configure an SSL certificate for TrueNAS web access.
+           8.a If generated during VM deployment, the certificate and key are at:
               {{ ssl_certs_dir | default('your SSL certificates path') }}/trueNAS.crt and trueNAS.key
 
-         8. Optionally configure TrueNAS alerts.
+         9. Optionally configure TrueNAS alerts.
 
-         9. Press Enter to continue after completing these steps.
+         10. Press Enter to continue after completing these steps.
 
     - name: Obtaining the TrueNAS API key
       ansible.builtin.include_tasks: ../tasks/obtain-local-secret.yml
@@ -51,7 +71,7 @@
       when: (vm_disks_passthrough_search_string | default("")) != ""
 
 - name: Provision TrueNAS Storage for Proxmox
-  hosts: nas
+  hosts: "{{ vm_type }}"
   vars:
     truenas_runtime_api_key: "{{ hostvars['localhost'].obtained_secret }}"
   tasks:

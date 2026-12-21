@@ -5,6 +5,8 @@ import subprocess
 import tempfile
 import unittest
 
+import yaml
+
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -115,8 +117,7 @@ deploy-vm() { echo "VM:$1:${2:-false}"; }
         result = self.run_deployment(settings.replace("enabled: no", "enabled: yes"))
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         expected = (
-            "VM:trueNAS:false",
-            "TASK:ansible/playbooks/vms/trueNAS-setup.yml",
+            "VM:trueNAS:true",
             "LXC:pbs",
             "TASK:ansible/playbooks/proxmox/enable-hardware-monitoring.yml",
             "LXC:monitor",
@@ -206,6 +207,7 @@ deploy-vm() { echo "VM:$1:${2:-false}"; }
             "deployments:\n  - {name: bad, type: lxc, enabled: yes}\n"
             "  - {name: bad, type: lxc, enabled: no}\n",
             "deployCloudflare: yes\n",
+            "deployments:\n  - {name: truenas_storage, type: task, enabled: yes}\n",
         ):
             with self.subTest(settings=settings):
                 result = self.run_deployment(settings)
@@ -225,6 +227,38 @@ deploy-vm() { echo "VM:$1:${2:-false}"; }
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("LXC:first", result.stdout)
         self.assertNotIn("LXC:next", result.stdout)
+
+    def test_truenas_setup_requires_and_targets_generated_vm_inventory(self):
+        source = ROOT / "proxmox/ansible/playbooks/vms/trueNAS-setup.yml"
+        plays = yaml.safe_load(source.read_text())
+        self.assertEqual(plays[2]["hosts"], "{{ vm_type }}")
+        probe = self.proxmox / "inventory-probe.yml"
+        probe.write_text(yaml.safe_dump([{
+            "hosts": "localhost",
+            "connection": "local",
+            "gather_facts": False,
+            "tasks": [plays[0]["tasks"][0]],
+        }]))
+        inventory = self.proxmox / "inventory.ini"
+        env = os.environ.copy()
+        env.pop("ANSIBLE_CONFIG", None)
+        for contents, succeeds in (
+            ("[nas]\n192.0.2.100\n", False),
+            ("[trueNAS]\n192.0.2.100\n", True),
+        ):
+            with self.subTest(succeeds=succeeds):
+                inventory.write_text(contents)
+                result = subprocess.run(
+                    ["ansible-playbook", "-i", str(inventory), "-e", "vm_type=trueNAS", str(probe)],
+                    cwd=self.proxmox,
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                    timeout=30,
+                )
+                self.assertEqual(result.returncode == 0, succeeds, result.stdout + result.stderr)
+                if not succeeds:
+                    self.assertIn("generated VM inventory", result.stdout)
 
 
 if __name__ == "__main__":

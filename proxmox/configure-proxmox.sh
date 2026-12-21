@@ -169,6 +169,8 @@ scriptRootPath=$(pwd)
 if ! validate-paths $scriptRootPath; then exit 1; fi
 
 sed -i -E "s#temp_dir:.*#temp_dir: $scriptRootPath/$TEMP_DIR#" ansible/variables/source-code-variables.yml
+sed -i -E "s#^ssh_keys_dir:.*#ssh_keys_dir: $SSH_KEYS_PATH#" ansible/variables/source-code-variables.yml
+sed -i -E "s#^ssl_certs_dir:.*#ssl_certs_dir: $SSL_CERTIFICATES_PATH#" ansible/variables/source-code-variables.yml
 sed -i -E "s#ansible_dir:.*#ansible_dir: $scriptRootPath/$ansible_relative_path#" ansible/variables/source-code-variables.yml
 sed -i -E "s#variable_templates_dir:.*#variable_templates_dir: $scriptRootPath/$variables_templates_relative_path#" ansible/variables/source-code-variables.yml
 sed -i -E "s#ansible_inventories_dir:.*#ansible_inventories_dir: $scriptRootPath/$ansible_inventories_relative_path#" ansible/variables/source-code-variables.yml
@@ -211,41 +213,6 @@ for deployment in "${deployments[@]}"; do
     fi
 
     case "$deployment_name" in
-    trueNAS)
-    deploy-vm "trueNAS" || exit 1
-
-    echo -e "${YELLOW}****************************************************************************
-TrueNAS Virtual Machine deployment completed successfully.
-Before continuing, ensure to complete the following steps:
-1. Manually install TrueNAS on the VM
-  1.a The ISO should already be mounted to the VM's CD/DVD drive
-  1.b Follow the official installation guide: https://www.truenas.com/docs/scale/25.10/gettingstarted/install/
-2. Make sure the trueNAS web interface is accessible on the following IP: ${PROXMOX_NETWORK_SUBNET}.$vm_id
-3. Generate an API key for the TrueNAS VM to allow Ansible to manage it (required for automatic storage configuration)
-    3.a Enter the API key at the storage configuration prompt, or set nas_app_manager_api_key in ansible/variables/secrets.yml
-4. Create a default dataset and update the nas_default_pool variable in ansible/variables/nas-infrastructure.yml with the name of that dataset (e.g. NAS)
-5. Create a SMB share called plex (if deploying the Plex or torrents containers)
-6. Create a User called plex with rwx access to the plex share (make note of the user password, you will be prompted for it later)
-7. Optionally configure the TrueNAS VM to use an SSL certificate for secure access (via the web UI)
-   7.a Check ${SSL_CERTIFICATES_PATH}/trueNAS.crt and trueNAS.key before importing them
-7. Optionally configure alerts for the TrueNAS VM to notify you of any issues.
-****************************************************************************${NC}"
-
-    ;;
-    truenas_storage)
-    if ! ansible-playbook \
-            -i "./ansible/inventories/pve1-inventory.ini" \
-            -i "./ansible/inventories/nas-inventory.ini" \
-            -e "@./ansible/variables/source-code-variables.yml" \
-            -e "@./ansible/variables/proxmox-infrastructure.yml" \
-            "${secret_args[@]}" \
-            -e "@./ansible/variables/nas-infrastructure.yml" \
-            -e "@./ansible/variables/vms/trueNAS-variables.yml" \
-            ansible/playbooks/vms/trueNAS-setup.yml; then
-        echo -e "$FINAL_MESSAGE_ERROR"
-        exit 1
-    fi
-    ;;
     monitor)
     echo "Enabling Proxmox hardware monitoring..."
     if ! ansible-playbook \

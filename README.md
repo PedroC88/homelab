@@ -100,9 +100,9 @@ deployments:
 ```
 
 VM entries run their setup playbook after deployment. Existing custom
-workflows for TrueNAS, storage, monitoring, Home Assistant, mount points, and
-Plex retain their previous behavior; Plex deployment remains disabled. The
-`truenas_storage` and `mount_points` entries use `type: task`. Old standalone
+workflows for monitoring, Home Assistant, mount points, and Plex retain their
+previous behavior; Plex deployment remains disabled. TrueNAS deployment now
+also runs its storage setup. The `mount_points` entry uses `type: task`. Old standalone
 deployment flags must be converted to list entries.
 List any credentials needed before deployment in `required_secrets`; see
 [Ansible secrets setup](proxmox/docs/ansible.md#secrets).

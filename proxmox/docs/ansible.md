@@ -93,7 +93,7 @@ The copy command does not overwrite an existing secrets file. Set the required v
 | Every run | `proxmox_api_token_id`, `proxmox_api_token_secret` |
 | Cloudflare | `public_domain_provider_tunnel_installer_token` |
 | Chartin Sites deployment or website updates | `corredores_charter_git_token` |
-| Charter Nextcloud or Paperless without TrueNAS storage setup | `nas_app_manager_api_key` |
+| Charter Nextcloud or Paperless without TrueNAS deployment | `nas_app_manager_api_key` |
 | Nginx Grafana integration without monitor setup | `grafana_edit_token` |
 
 TrueNAS storage setup, monitor setup, Firefly setup and Firefly Integrator prompt for missing service credentials when needed and save them in the local file for later runs. For unattended runs, set the relevant values beforehand. The integrator uses `firefly_integrator_token` and the model-name-to-key mapping `firefly_integrator_ai_keys`; these are separate from Firefly setup's `firefly_user_token`. VM password entries are optional when using SSH key authentication.

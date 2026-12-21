@@ -10,8 +10,6 @@ except ImportError:
 
 
 SPECIAL_TYPES = {
-    "trueNAS": "vm",
-    "truenas_storage": "task",
     "monitor": "lxc",
     "hass": "vm",
     "mount_points": "task",
@@ -69,7 +67,7 @@ def load_deployments(path):
             raise ValueError(f"{path}: invalid type for deployment {name!r}")
         if name in SPECIAL_TYPES and kind != SPECIAL_TYPES[name]:
             raise ValueError(f"{path}: {name!r} must have type {SPECIAL_TYPES[name]!r}")
-        if kind == "task" and name not in ("truenas_storage", "mount_points"):
+        if kind == "task" and name != "mount_points":
             raise ValueError(f"{path}: unknown custom task {name!r}")
         if not isinstance(enabled, bool):
             raise ValueError(f"{path}: enabled for {name!r} must be yes or no")

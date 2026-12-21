@@ -35,6 +35,11 @@ if grep -qE 'TEST_INSTALL|trueNAS-setup.yml' "$test_dir/output"; then
 fi
 [[ $vm_id == 100 ]] || exit 1
 
+deploy-vm trueNAS true > "$test_dir/output" || exit 1
+[[ $(grep -cF "trueNAS-setup.yml" "$test_dir/output") == 1 ]] || exit 1
+grep -qF "./ansible/inventories/vms/trueNAS-inventory.ini" "$test_dir/output" || exit 1
+grep -qF "@./ansible/variables/nas-infrastructure.yml" "$test_dir/output" || exit 1
+
 printf 'existing certificate\n' > "$test_dir/trueNAS.crt"
 printf 'existing key\n' > "$test_dir/trueNAS.key"
 deploy-vm trueNAS > "$test_dir/output" || exit 1

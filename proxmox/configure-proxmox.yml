@@ -9,7 +9,6 @@ updateProxmoxDataCenterSettings: no
 
 deployments:
   - { name: trueNAS, type: vm, enabled: no, required_secrets: [] }
-  - { name: truenas_storage, type: task, enabled: no, required_secrets: [] }
   - { name: pbs, type: lxc, enabled: no, required_secrets: [] }
   - { name: monitor, type: lxc, enabled: no, required_secrets: [] }
   - name: nginx
@@ -34,10 +33,10 @@ deployments:
     type: lxc
     enabled: no
     required_secrets:
-      - { name: nas_app_manager_api_key, unless_enabled: truenas_storage }
+      - { name: nas_app_manager_api_key, unless_enabled: trueNAS }
   - name: paperless_ngx
     type: lxc
     enabled: no
     required_secrets:
-      - { name: nas_app_manager_api_key, unless_enabled: truenas_storage }
+      - { name: nas_app_manager_api_key, unless_enabled: trueNAS }
   - { name: n8n, type: lxc, enabled: no, required_secrets: [] }
