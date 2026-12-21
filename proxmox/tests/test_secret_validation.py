@@ -338,6 +338,10 @@ class ChartinGitCredentialTests(unittest.TestCase):
         calls = log.read_text()
         self.assertIn("remote set-url origin https://github.com/", calls)
         self.assertIn("credential.helper=store --file=/root/.config/homelab/corredores-git-credentials", calls)
+        git_calls = [line for line in calls.splitlines() if " git " in line]
+        self.assertEqual(len(git_calls), 3)
+        for call in git_calls:
+            self.assertIn("safe.directory=/etc/caddy/sites/corredores_charter", call)
         self.assertNotIn(self.token, calls)
         push = next(line for line in calls.splitlines() if line.startswith("push 150 "))
         self.assertFalse(Path(push.split()[2]).exists())
@@ -348,6 +352,51 @@ class ChartinGitCredentialTests(unittest.TestCase):
         self.assertIn("Could not transfer", result.stdout + result.stderr)
         push = [line for line in log.read_text().splitlines() if line.startswith("push 150 ")][-1]
         self.assertFalse(Path(push.split()[2]).exists())
+
+    def test_update_restores_directory_traversal_without_changing_git_metadata(self):
+        source = ROOT / "proxmox/ansible/playbooks/proxmox/updates/150_chartin_sites.yml"
+        task = next(item for item in yaml.safe_load(source.read_text())
+                    if item.get("name") == "Restoring website directory traversal permissions")
+        verify = next(item for item in yaml.safe_load(source.read_text())
+                      if item.get("name") == "Verifying website directory traversal permissions")
+        site = self.root / "site"
+        assets = site / "assets"
+        nested = assets / "images"
+        metadata = site / ".git"
+        nested.mkdir(parents=True)
+        metadata.mkdir()
+        asset = nested / "image.png"
+        asset.write_text("image")
+        nested.chmod(0o640)
+        metadata.chmod(0o700)
+        assets.chmod(0o644)
+        task["ansible.builtin.command"]["argv"][5] = str(site)
+        verify["ansible.builtin.command"]["argv"][5] = str(site)
+        binary = self.root / "bin"
+        binary.mkdir()
+        pct = binary / "pct"
+        pct.write_text('#!/bin/sh\nshift 3\nexec "$@"\n')
+        pct.chmod(0o755)
+        env = {**os.environ, "PATH": str(binary) + os.pathsep + os.environ["PATH"]}
+
+        result = self.run_playbook([task], {"update_chartin_sites": False}, env)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(assets.stat().st_mode & 0o777, 0o644)
+
+        enabled = {"update_chartin_sites": True, "chartin_git_repository": {"rc": 0}}
+        result = self.run_playbook([verify], enabled, env)
+        self.assertNotEqual(result.returncode, 0)
+
+        result = self.run_playbook([task, verify], enabled, env)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(assets.stat().st_mode & 0o777, 0o755)
+        self.assertEqual(nested.stat().st_mode & 0o777, 0o751)
+        self.assertEqual(metadata.stat().st_mode & 0o777, 0o700)
+        self.assertEqual(asset.stat().st_mode & 0o777, 0o644)
+
+        result = self.run_playbook([task, verify], enabled, env)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("changed=0", result.stdout)
 
     def test_clone_uses_credential_without_saving_it_in_origin(self):
         repository = self.root / "website.git"

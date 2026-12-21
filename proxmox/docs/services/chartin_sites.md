@@ -94,6 +94,8 @@ separately; this deployment does not modify the website.
   ```
 - Individual update task: `ansible/playbooks/proxmox/updates/150_chartin_sites.yml`
 - Updates the system packages, pulls the site repositories inside the container, restarts Caddy, then reboots the container.
+- Restores traversal permissions on website directories after the Git pull,
+  excluding the Git metadata directory.
 - Umami is pinned separately: update `umami_image` and rerun the setup playbook
   to deploy a newer release. Back up the database before upgrading.
 - See [updates.md](../updates.md) for how to run updates
