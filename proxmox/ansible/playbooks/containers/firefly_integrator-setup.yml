@@ -265,31 +265,35 @@
         group: "{{ container_default_user_group }}"
         mode: '0770'
 
-    # One API key per distinct AI model, shared by every account using that model
-    - name: Prompting for the API key of each AI model
-      ansible.builtin.pause:
-        prompt: "Enter the API key for the AI model {{ item }}"
-        echo: false
-      loop: "{{ himalaya_email_accounts | map(attribute='ai_model') | unique | list }}"
-      register: ai_model_key_prompts
+    - name: Validating configured AI model API keys
+      ansible.builtin.assert:
+        that:
+          - firefly_integrator_ai_keys | default({}) is mapping
+        fail_msg: firefly_integrator_ai_keys must be a mapping in ansible/variables/secrets.yml.
+        quiet: true
 
-    - name: Building the AI model to API key map
+    - name: Initializing the AI model to API key map
       ansible.builtin.set_fact:
-        ai_model_api_keys: "{{ ai_model_api_keys | default({}) | combine({item.item: item.user_input | trim}) }}"
-      loop: "{{ ai_model_key_prompts.results }}"
-      loop_control:
-        label: "{{ item.item }}"
+        ai_model_api_keys: "{{ firefly_integrator_ai_keys | default({}) }}"
+      no_log: true
 
-    - name: Prompting for the Firefly III API token
-      ansible.builtin.pause:
-        prompt: "Enter the Firefly III API token"
-        echo: false
-      register: firefly_api_token_prompt
+    - name: Obtaining API keys for the AI models
+      ansible.builtin.include_tasks: ../tasks/obtain-ai-model-key.yml
+      loop: "{{ himalaya_email_accounts | map(attribute='ai_model') | unique | list }}"
+      loop_control:
+        loop_var: ai_model
+        label: "{{ ai_model }}"
+
+    - name: Obtaining the Firefly Integrator API token
+      ansible.builtin.include_tasks: ../tasks/obtain-local-secret.yml
+      vars:
+        secret_variable: firefly_integrator_token
+        secret_prompt: "Enter the Firefly III API token for the integrator (input is hidden)"
 
     - name: Saving the Firefly III API token to a secure file
       ansible.builtin.copy:
         dest: "{{ emailfinder_config_dir }}/firefly.api-token"
-        content: "{{ firefly_api_token_prompt.user_input | trim }}"
+        content: "{{ obtained_secret | trim }}"
         owner: "{{ container_default_user }}"
         group: "{{ container_default_user_group }}"
         mode: '0600'
@@ -301,6 +305,7 @@
         dest: "{{ emailfinder_config_dir }}/config.json"
         group: "{{ container_default_user_group }}"
         mode: '0660'
+      no_log: true
 
     - name: Copying email-finder-process*.sh to the Email Finder configuration directory
       ansible.builtin.copy:

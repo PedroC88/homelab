@@ -72,10 +72,33 @@ ansible/
 
 ### Variables
 
-- `nas-infrastructure,yml`, `proxmox-infrastructure.yml` and `public-domain.yml` must be created manually and contains the details for each of those services. These are passed as addional variables to the containers and VMs deployments so that playbooks can integrate with those other services
+- `nas-infrastructure.yml`, `proxmox-infrastructure.yml` and `public-domain.yml` contain non-secret infrastructure settings. Credentials belong in the ignored `secrets.yml` file described below.
 - `source-code-variables.yml` serves the same purpose, but it's created dinamically and the user doesn't have to do anything with it
 - `templates\` contains all the jinja2 templates used during playbooks execution
 - `containers\` and `vms\` have all the variables for each of services supported by this project
+
+### Secrets
+
+From the repository root, create a local file from the committed empty template:
+
+```bash
+cp -n proxmox/ansible/variables/secrets.example.yml proxmox/ansible/variables/secrets.yml
+chmod 600 proxmox/ansible/variables/secrets.yml
+```
+
+The copy command does not overwrite an existing secrets file. Set the required values in `secrets.yml`; never commit it. The deployment script always validates the Proxmox API token and also checks credentials needed by enabled deployments:
+
+| Deployment | Required values |
+|---|---|
+| Every run | `proxmox_api_token_id`, `proxmox_api_token_secret` |
+| Cloudflare | `public_domain_provider_tunnel_installer_token` |
+| Chartin Sites deployment or website updates | `corredores_charter_git_token` |
+| Charter Nextcloud or Paperless without TrueNAS storage setup | `nas_app_manager_api_key` |
+| Nginx Grafana integration without monitor setup | `grafana_edit_token` |
+
+TrueNAS storage setup, monitor setup, Firefly setup and Firefly Integrator prompt for missing service credentials when needed and save them in the local file for later runs. For unattended runs, set the relevant values beforehand. The integrator uses `firefly_integrator_token` and the model-name-to-key mapping `firefly_integrator_ai_keys`; these are separate from Firefly setup's `firefly_user_token`. VM password entries are optional when using SSH key authentication.
+
+The local file is loaded by `configure-proxmox.sh` on every run. Ansible must already be installed for this validation, including when using the `installAnsible` option. For a playbook invoked directly, supply it explicitly with `-e @ansible/variables/secrets.yml` from the `proxmox` directory. Generated SSH keys and certificates remain in the ignored `tmp/` directories; generated Terraform variables, state, and verbose logs can also contain secrets and must not be shared. An ignore rule does not remove secrets already committed to Git history.
 
 ### Playbooks
 

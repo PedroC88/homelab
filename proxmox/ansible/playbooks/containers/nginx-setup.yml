@@ -98,29 +98,6 @@
         mode: '0660'
       register: nginx_sites_directory
 
-    # # See nextcloud-setup.yml on how to implement this on the Ente setup yml
-    # # Then remove these sections
-    # - name: Creating the Nginx config file from j2 template
-    #   vars:
-    #     service_id: 115
-    #     service_name: "ente"
-    #     service_port: 2283
-    #   ansible.builtin.template:
-    #     src: "{{ variable_templates_dir }}/nginx-sites-ente.conf.j2"
-    #     dest: "{{ nginx_sites_directory.path }}/ente.conf"
-    #     owner: "{{ container_default_user }}"
-    #     group: "{{ container_default_user_group }}"
-    #     mode: '0660'
-
-    # - name: Enabling the Nginx site configuration
-    #   ansible.builtin.file:
-    #     src: "{{ nginx_sites_directory.path }}/ente.conf"
-    #     dest: "{{ nginx_sites_config_directory }}/ente.conf"
-    #     state: link
-    #     owner: "{{ container_default_user }}"
-    #     group: "{{ container_default_user_group }}"
-    #     mode: '0660'
-
     # Configure Nginx
     - name: Backing up Nginx default config files
       ansible.builtin.copy:
@@ -306,13 +283,14 @@
   tasks:
     - name: Retrieving the Loki Datasource UID from Grafana
       ansible.builtin.uri:
-        url: "https://localhost:{{ grafana_port }}/api/datasources/name/{{ grafana_loki_datasource }}-manual"
+        url: "https://localhost:{{ grafana_port }}/api/datasources/name/{{ grafana_loki_datasource }}"
         method: GET
         headers:
           Authorization: "Bearer {{ grafana_edit_token }}"
         return_content: yes
         validate_certs: false
       register: loki_datasource_info
+      no_log: true
 
     - name: Extracting the Loki Datasource UID
       ansible.builtin.set_fact:
@@ -336,6 +314,7 @@
         grafana_api_key: "{{ grafana_edit_token }}"
         path: "{{ grafana_dashboards_dir }}/nginx-dashboard.json"
         overwrite: true
+      no_log: true
 
 # Restart Container
 - name: Start/Stop container {{ container_id }} - {{ container_name }} as per settings

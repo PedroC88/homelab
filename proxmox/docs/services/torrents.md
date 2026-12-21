@@ -16,6 +16,9 @@ Torrents is a containerized torrenting service for managed downloads and peer co
 - `ansible/variables/containers/torrents-variables.yml`
 - `ansible/playbooks/containers/torrents-setup.yml`
 
+Deployment generates and installs a container certificate. HTTPS configuration
+for the qBittorrent web UI is separate.
+
 ### Firewall
 - Enable deploy_torrents_firewall in `playbooks/proxmox/deploy-firewall.yml`
   ```yml

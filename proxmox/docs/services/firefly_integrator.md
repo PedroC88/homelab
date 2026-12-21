@@ -40,9 +40,10 @@ Himalaya and Ortie are configured **per provider**, and the playbook uses only t
 
 ## 🔐 Manual setup
 
-The playbook pauses so you can authorize the accounts:
+The playbook pauses so you can authorize the accounts. The default container
+user is `firefly_integrator`; use `container_default_user` if customized.
 
-1. `su - email_finder` (the dash is required to load the environment).
+1. `su - firefly_integrator` (the dash is required to load the environment).
 2. Run `ortie configure` for each account.
 3. Edit `~/.config/ortie/config.toml`: remove `default` from any account that has it. For Gmail, add after `auto-refresh = true`:
    ```toml
@@ -52,9 +53,17 @@ The playbook pauses so you can authorize the accounts:
 4. Run `ortie auth get --account <gmail|outlook>` and follow the instructions.
 5. Press enter in the playbook to continue.
 
+For each configured AI model, the playbook prompts privately for a missing API
+key and saves it under `firefly_integrator_ai_keys` in the ignored
+`ansible/variables/secrets.yml`. It also prompts for `firefly_integrator_token`,
+a Firefly III personal access token, and saves it separately from the token
+used by Firefly setup. Set these values in advance to avoid credential prompts.
+When adding an AI key, Ansible rewrites the local secrets YAML and preserves its
+values, but not comments or formatting. Ortie account authorization remains a manual step.
+
 ## ⏱️ Scheduling
 
-`email-finder-process.sh` runs as a lingering systemd **user** service of `email_finder`, so it starts at boot without a login. It restarts itself 1 hour after each run ends (`Restart=always`, `RestartSec=1h`).
+`email-finder-process.sh` runs as a lingering systemd **user** service of `firefly_integrator` by default, so it starts at boot without a login. It restarts itself 1 hour after each run ends (`Restart=always`, `RestartSec=1h`).
 
 ### 1-hour trigger vs 1-day lookback
 
@@ -71,7 +80,7 @@ Re-processing the same emails is expected. To process from a specific date, run 
 
 ### Operations
 
-Run as `email_finder` (`su - email_finder`):
+Run as `firefly_integrator` (`su - firefly_integrator`), or the configured container user:
 
 ```bash
 systemctl --user status email-finder-process.service

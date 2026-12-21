@@ -23,4 +23,8 @@ container_template: "debian-13-standard_13.1-2_amd64.tar.zst"
 container_default_user: "n8n"
 container_default_user_group: "{{ container_default_user }}"
 container_default_user_home_path: "/var/lib/{{ container_default_user }}"
+site_ssl_certificates:
+  - name: "{{ container_name }}"
+    ip_address: "{{ proxmox_network_subnet }}.{{ container_id }}"
+    install_in_container: true
 n8n_port: "{{ container_id }}01"

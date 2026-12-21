@@ -23,11 +23,6 @@ deployArrSuiteContainer: no
 deployFireFlyContainer: no
 deployAiContainer: no
 deployFireflyIntegratorContainer: no
-deployEnteContainer: no
-deployEntePostInstallSetup: no
-deployKaliVM: no
-deployNextCloudContainer: no
-deployMailcowVM: no
 deployChartinSites: no
 deployCharterNextCloud: no
 deployPaperlessNgx: no

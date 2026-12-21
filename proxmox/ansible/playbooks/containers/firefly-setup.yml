@@ -4,6 +4,34 @@
     ansible_user: root
     firefly_url: https://{{ proxmox_network_subnet }}.{{ container_id }}:{{ firefly_port }}
   tasks:
+    - name: Generating Firefly site SSL certificate
+      ansible.builtin.shell:
+        cmd: "{{ lookup('ansible.builtin.template', variable_templates_dir ~ '/generate-site-ssl-certificates.sh.j2') }}"
+        executable: /bin/bash
+      delegate_to: localhost
+      register: firefly_ssl_certificate_result
+      changed_when: "'Generated site SSL certificate for ' in firefly_ssl_certificate_result.stdout"
+
+    - name: Creating Firefly SSL certificate directory
+      ansible.builtin.file:
+        path: "{{ container_default_user_home_path }}/.ssl"
+        state: directory
+        owner: root
+        group: root
+        mode: '0700'
+
+    - name: Deploying Firefly site SSL certificate
+      ansible.builtin.copy:
+        src: "{{ ssl_certs_dir }}/{{ item }}"
+        dest: "{{ container_default_user_home_path }}/.ssl/{{ item }}"
+        owner: root
+        group: root
+        mode: "{{ '0600' if item.endswith('.key') else '0644' }}"
+        backup: true
+      loop:
+        - firefly.crt
+        - firefly.key
+
     # Update apt, upgrade system and install dependencies
     - name: Adding Docker's official GPG key
       ansible.builtin.deb822_repository:
@@ -63,7 +91,7 @@
               ports:
                 - "{{ firefly_port }}:{{ firefly_port }}"
               volumes:
-                # Mount your self-signed SSL certificates from the host machine
+                # Mount the site's SSL certificate from the host machine
                 - {{ container_default_user_home_path }}/.ssl/{{ container_name }}.crt:/etc/nginx/ssl/fullchain.crt:ro
                 - {{ container_default_user_home_path }}/.ssl/{{ container_name }}.key:/etc/nginx/ssl/privkey.key:ro
                 # Inline Nginx configuration override
@@ -215,16 +243,6 @@
         chdir: "{{ container_default_user_home_path }}"
         cmd: docker compose down && docker compose up -d --force-recreate
 
-    # # Get FireFly III User Token for API access
-    # # - name: Requesting user token through terminal for FireFly III API access
-    # #   ansible.builtin.debug:
-    # #     msg: "Please generate a user token through the FireFly III web interface for API access."
-
-    # # - name: Capturing user token input for FireFly III API access
-    # #   ansible.builtin.pause:
-    # #     prompt: "Enter the user token obtained from the FireFly III web interface: "
-    # #   register: user_token_input
-
     - name: Waiting for FireFly to be available
       ansible.builtin.uri:
         url: "{{ firefly_url }}"
@@ -236,10 +254,20 @@
       retries: 6
       delay: 10
 
-    - name: Temporarily setting user_token_input to hardcoded value for testing purposes
+    - name: Obtaining the Firefly API token
+      ansible.builtin.include_tasks: ../tasks/obtain-local-secret.yml
+      vars:
+        secret_variable: firefly_user_token
+        secret_prompt: >-
+          Open {{ firefly_url }}, create or sign in to your account, and create
+          a personal access token in the Firefly III web interface.
+          Enter the token here (input is hidden)
+
+    - name: Setting Firefly API token
       ansible.builtin.set_fact:
         user_token_input:
-          user_input: "eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9.eyJhdWQiOiIwMWEwNWYxOS05NTE4LTcyMGYtYjlkOS1jYzA5MWI4ZDBiYWIiLCJqdGkiOiJjZTY3ZDZkM2UyOTIzNzA2ZDU2ZDE5ZGEzOTkwMWE2MTFhNGZlZjEzZTkyYzhkYzI5NzMxMGIwNTBhZGFlYjEwNWZjYzdiM2ZlY2EzYzg3MyIsImlhdCI6MTc4ODMwMTkxNC4xNjM3OTEsIm5iZiI6MTc4ODMwMTkxNC4xNjM3OTQsImV4cCI6MTgxOTgzNzkxNC4xMTgzMzUsInN1YiI6IjEiLCJzY29wZXMiOltdfQ.UVmfAZMY5JhFd4-8TyA5g3Qa9UegW0mTR7IqN0WwIFrnjpP0teuj-3TYocLknBWzxIX5aXYHCH_xSVtQHbIea7wJUMnx1kokN8CtLWIv7-i0Wzlg65JpePO9L-9L6keXdMTg6PRO5QNDFM-uYXaq0RvOXhMzhVIPAvGDfk32t1CDDNcPY2lnW2gzhJuU9uf_vcxQMjsImOykgxVUZUdZI6i7SVU5oJ0d_zcb32W4pasPj4D66esu56TkA3JMqFKB6AhNCjIpVtkappx7qPBjp0H9LFm1ezaBLsKvXCqs9EH1pKgfob0Cn2rEaQbo0PPOK73-ueDm6PLQ5uy0Jsw1j8VFaXtOeHn2Wuf4Coce5SDT9Pu6_B0LOaelvFO9I3PG5qGbvnZgbC6IAVCLu84dxPu-cNLxPv3A7DyZ7N_M_Cp4280o5H3T5XeGfRgSF3NHc5B1HLTdvmokrN4O4P6Wvyx7IeJMM2W9fGWy_qAxH-AXbTQ_YZskCiQ3EFWJ5UnplYYDWj4QrnLGncEEJXXS4aUKjhJ-fo-tR6LAEfYucQdq8o5klAtfFQzvGncSNslrb8qkJso5cuWifJ7xhluevphaF3_GIYz6U7KOryhntuyBgfkNjCRqEspyduK1AItiH7a6No3-sZMP0vNtO_K4a5ocE_VLwKQ4b_q1HXkoAis"
+          user_input: "{{ obtained_secret }}"
+      no_log: true
 
     # Configure Currencies
     - name: Retrieving existing currencies from FireFly III API
@@ -811,10 +839,10 @@
     domain_name: "{{ public_domain_name_chartin }}"
     origin_protocol: "https"
     nginx_ssl_enabled: true
+    nginx_config_name: "{{ container_name }}"
     proxy_user: "nginx" # SHOULD'T BE HARD-CODED BUT CONTAINER_USER REFERENCES THE CURRENT CONTAINER USER, NOT THE USER ON THE NGINX HOST
     proxy_user_group: "nginx" # SHOULD'T BE HARD-CODED BUT CONTAINER_USER REFERENCES THE CURRENT CONTAINER USER, NOT THE USER ON THE NGINX HOST
   tasks:
-    # Configure Nginx server for NextCloud container
     - name: Include Nginx server configuration tasks
       ansible.builtin.include_tasks: templates/nginx-server-add.yml
 

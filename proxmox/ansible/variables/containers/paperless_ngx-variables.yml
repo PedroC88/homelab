@@ -23,6 +23,10 @@ container_mac_address: "BC:24:11:CA:2D:13" # Specify MAC Address in format XX:XX
 container_default_user: "paperless"
 container_default_user_group: "{{ container_default_user }}"
 container_default_user_home_path: "/var/lib/{{ container_default_user }}"
+site_ssl_certificates:
+  - name: "{{ container_name }}"
+    ip_address: "{{ proxmox_network_subnet }}.{{ container_id }}"
+    install_in_container: true
 paperless_required_files_urls:
   docker-compose.yml: https://raw.githubusercontent.com/paperless-ngx/paperless-ngx/main/docker/compose/docker-compose.postgres.yml
   docker-compose.env: https://raw.githubusercontent.com/paperless-ngx/paperless-ngx/main/docker/compose/docker-compose.env

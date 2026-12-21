@@ -33,7 +33,7 @@ vm_qemu_agent_enabled: false
 # User Accounts
 vm_setup_cloud_init: true
 vm_root_user: admin
-vm_root_password: admin
+vm_root_password: "{{ windscribe_vm_root_password | default('') }}"
 vm_default_user: "{{ vm_type }}"
 vm_default_user_group: "{{ vm_default_user }}"
 vm_default_user_home_path: "/var/lib/{{ vm_default_user }}"

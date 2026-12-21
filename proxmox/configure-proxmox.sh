@@ -33,15 +33,42 @@ ifDeployArrSuiteContainer=$(grep -E '^deployArrSuiteContainer: yes' "$deployment
 ifDeployFireFlyContainer=$(grep -E '^deployFireFlyContainer: yes' "$deploymentSettings")
 ifDeployAiContainer=$(grep -E '^deployAiContainer: yes' "$deploymentSettings")
 ifDeployFireflyIntegratorContainer=$(grep -E '^deployFireflyIntegratorContainer: yes' "$deploymentSettings")
-ifDeployEnteContainer=$(grep -E '^deployEnteContainer: yes' "$deploymentSettings")
-ifDeployEntePostInstallSetup=$(grep -E '^deployEntePostInstallSetup: yes' "$deploymentSettings")
-ifDeployKaliVM=$(grep -E '^deployKaliVM: yes' "$deploymentSettings")
-ifDeployNextCloudContainer=$(grep -E '^deployNextCloudContainer: yes' "$deploymentSettings")
-ifDeployMailcowVM=$(grep -E '^deployMailcowVM: yes' "$deploymentSettings")
 ifDeployChartinSites=$(grep -E '^deployChartinSites: yes' "$deploymentSettings")
 ifDeployCharterNextCloud=$(grep -E '^deployCharterNextCloud: yes' "$deploymentSettings")
 ifDeployPaperlessNgx=$(grep -E '^deployPaperlessNgx: yes' "$deploymentSettings")
 ifDeployN8nContainer=$(grep -E '^deployN8nContainer: yes' "$deploymentSettings")
+
+secrets_file="$PWD/ansible/variables/secrets.yml"
+required_secrets=(proxmox_api_token_id proxmox_api_token_secret)
+
+if [[ -n "$ifDeployCloudflare" ]]; then
+    required_secrets+=(public_domain_provider_tunnel_installer_token)
+fi
+if [[ -n "$ifDeployChartinSites" ]]; then
+    required_secrets+=(corredores_charter_git_token)
+fi
+if [[ -z "$ifConfigureTrueNasStorage" && -n "$ifDeployCharterNextCloud$ifDeployPaperlessNgx" ]]; then
+    required_secrets+=(nas_app_manager_api_key)
+fi
+if [[ -n "$ifDeployNginxProxy" && -z "$ifEnableProxmoxHardwareMonitoring" ]]; then
+    required_secrets+=(grafana_edit_token)
+fi
+if [[ ! -r "$secrets_file" ]]; then
+    echo -e "${RED}Required secrets file $secrets_file is missing or unreadable.${NC}" >&2
+    echo "If absent, create $secrets_file from ansible/variables/secrets.example.yml; otherwise correct its permissions. Set the required values and run chmod 600 on it. See docs/ansible.md." >&2
+    exit 1
+fi
+if ! command -v ansible-playbook >/dev/null 2>&1; then
+    echo -e "${RED}Ansible is required to validate secrets. Install Ansible, then rerun the deployment.${NC}" >&2
+    exit 1
+fi
+required_secret_names=$(IFS=,; echo "${required_secrets[*]}")
+if ! HOMELAB_SECRETS_FILE="$secrets_file" HOMELAB_REQUIRED_SECRET_NAMES="$required_secret_names" \
+        ansible-playbook -i localhost, \
+        ansible/playbooks/proxmox/validate-secrets.yml; then
+    exit 1
+fi
+secret_args=(-e "@$secrets_file")
 
 if [[ ! -z $ifUpdateSystem ]]; then
     if update-system -yes; then
@@ -56,10 +83,20 @@ fi
 
 # Generate and install self-signed SSL certificate
 if [[ ! -z $ifGenerateProxmoxSslCert ]]; then
-    generate-self-signed-root-ssl-certificate "$SSL_CERTIFICATES_PATH"
-    generate-self-signed-ssl-certificate "$SSL_CERTIFICATES_PATH" "proxmox" "$PROXMOX_SERVER_IP"
+    if [[ -z "$PROXMOX_NODE" ]]; then
+        echo "Proxmox node name is missing from ansible/variables/proxmox-infrastructure.yml." >&2
+        exit 1
+    fi
+    if ! generate-self-signed-root-ssl-certificate "$SSL_CERTIFICATES_PATH"; then
+        echo "Failed to generate or reuse the root CA." >&2
+        exit 1
+    fi
+    if ! generate-self-signed-ssl-certificate "$SSL_CERTIFICATES_PATH" "$PROXMOX_NODE" "$PROXMOX_SERVER_IP"; then
+        echo "Failed to generate the SSL certificate for $PROXMOX_NODE." >&2
+        exit 1
+    fi
 
-    if install-self-signed-ssl-certificate "$SSL_CERTIFICATES_PATH" "proxmox" "$PROXMOX_USER_ROOT" "$PROXMOX_SERVER_IP" "/etc/pve/local/pveproxy-ssl"; then
+    if install-self-signed-ssl-certificate "$SSL_CERTIFICATES_PATH" "$PROXMOX_NODE" "$PROXMOX_USER_ROOT" "$PROXMOX_SERVER_IP" "/etc/pve/local/pveproxy-ssl" "$SSH_KEYS_PATH/proxmox_id_ed25519"; then
         ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -i "$SSH_KEYS_PATH/proxmox_id_ed25519" "${PROXMOX_USER_ROOT}@${PROXMOX_SERVER_IP}" "
             systemctl restart pveproxy
         "
@@ -96,6 +133,7 @@ if [[ ! -z $ifDeployFirewalls ]]; then
             -i "./ansible/inventories/pve1-inventory.ini" \
             -e "@./ansible/variables/source-code-variables.yml" \
             -e "@./ansible/variables/proxmox-infrastructure.yml" \
+            "${secret_args[@]}" \
             ansible/playbooks/proxmox/deploy-firewall.yml; then
         echo -e "$FINAL_MESSAGE_ERROR"
         exit 1
@@ -110,6 +148,7 @@ if [[ ! -z $ifUpdateContainers ]]; then
             -i "./ansible/inventories/pve1-inventory.ini" \
             -e "@./ansible/variables/source-code-variables.yml" \
             -e "@./ansible/variables/proxmox-infrastructure.yml" \
+            "${secret_args[@]}" \
             ansible/playbooks/proxmox/update-services.yml; then
         echo -e "$FINAL_MESSAGE_ERROR"
         exit 1
@@ -147,6 +186,7 @@ if [[ ! -z $ifUpdateProxmoxDataCenterSettings ]]; then
             -i "./ansible/inventories/pve1-inventory.ini" \
             -e "@./ansible/variables/source-code-variables.yml" \
             -e "@./ansible/variables/proxmox-infrastructure.yml" \
+            "${secret_args[@]}" \
             ansible/playbooks/proxmox/configure-storage.yml; then
         echo -e "$FINAL_MESSAGE_ERROR"
         exit 1
@@ -156,6 +196,7 @@ if [[ ! -z $ifUpdateProxmoxDataCenterSettings ]]; then
             -i "./ansible/inventories/pve1-inventory.ini" \
             -e "@./ansible/variables/source-code-variables.yml" \
             -e "@./ansible/variables/proxmox-infrastructure.yml" \
+            "${secret_args[@]}" \
             ansible/playbooks/proxmox/enable-passthrough.yml; then
         echo -e "$FINAL_MESSAGE_ERROR"
         exit 1
@@ -168,8 +209,6 @@ fi
 if [[ ! -z $ifDeployTrueNasVM ]]; then
     deploy-vm "trueNAS" || exit 1
 
-    vm_id=$(grep -oP 'vm_id: \K\d+' $ansible_vars_relative_path/vms/trueNAS-variables.yml)
-
     echo -e "${YELLOW}****************************************************************************
 TrueNAS Virtual Machine deployment completed successfully.
 Before continuing, ensure to complete the following steps:
@@ -178,12 +217,12 @@ Before continuing, ensure to complete the following steps:
   1.b Follow the official installation guide: https://www.truenas.com/docs/scale/25.10/gettingstarted/install/
 2. Make sure the trueNAS web interface is accessible on the following IP: ${PROXMOX_NETWORK_SUBNET}.$vm_id
 3. Generate an API key for the TrueNAS VM to allow Ansible to manage it (required for automatic storage configuration)
-    3.a Update the nas_app_manager_api_key variable in ansible/variables/nas-infrastructure.yml with the generated API key
+    3.a Enter the API key at the storage configuration prompt, or set nas_app_manager_api_key in ansible/variables/secrets.yml
 4. Create a default dataset and update the nas_default_pool variable in ansible/variables/nas-infrastructure.yml with the name of that dataset (e.g. NAS)
 5. Create a SMB share called plex (if deploying the Plex or torrents containers)
 6. Create a User called plex with rwx access to the plex share (make note of the user password, you will be prompted for it later)
 7. Optionally configure the TrueNAS VM to use an SSL certificate for secure access (via the web UI)
-   7.a A self-signed certificate is already generated at ${SSL_CERTIFICATES_PATH}
+   7.a Check ${SSL_CERTIFICATES_PATH}/trueNAS.crt and trueNAS.key before importing them
 7. Optionally configure alerts for the TrueNAS VM to notify you of any issues.
 ****************************************************************************${NC}"
 
@@ -198,6 +237,7 @@ if [[ ! -z $ifConfigureTrueNasStorage ]]; then
             -i "./ansible/inventories/nas-inventory.ini" \
             -e "@./ansible/variables/source-code-variables.yml" \
             -e "@./ansible/variables/proxmox-infrastructure.yml" \
+            "${secret_args[@]}" \
             -e "@./ansible/variables/nas-infrastructure.yml" \
             -e "@./ansible/variables/vms/trueNAS-variables.yml" \
             ansible/playbooks/vms/trueNAS-setup.yml; then
@@ -222,6 +262,7 @@ if [[ ! -z $ifEnableProxmoxHardwareMonitoring ]]; then
             -i "./ansible/inventories/pve1-inventory.ini" \
             -e "@./ansible/variables/source-code-variables.yml" \
             -e "@./ansible/variables/proxmox-infrastructure.yml" \
+            "${secret_args[@]}" \
             ansible/playbooks/proxmox/enable-hardware-monitoring.yml; then
         echo -e "$FINAL_MESSAGE_ERROR"
         exit 1
@@ -272,6 +313,7 @@ if [[ ! -z $ifDeployHassVM ]]; then
             -i "./ansible/inventories/pve1-inventory.ini" \
             -e "@./ansible/variables/source-code-variables.yml" \
             -e "@./ansible/variables/proxmox-infrastructure.yml" \
+            "${secret_args[@]}" \
             -e "@./ansible/variables/vms/hass-variables.yml" \
             ansible/playbooks/vms/install-virtual-machine.yml; then
         echo -e "$FINAL_MESSAGE_ERROR"
@@ -290,6 +332,7 @@ if [[ ! -z $ifConfigureMountPoints ]]; then
             -i "./ansible/inventories/pve1-inventory.ini" \
             -e "@./ansible/variables/source-code-variables.yml" \
             -e "@./ansible/variables/proxmox-infrastructure.yml" \
+            "${secret_args[@]}" \
             -e "truenas_server_ip=$nas_server_ip" \
             ansible/playbooks/proxmox/configure-mount-points.yml; then
         echo -e "$FINAL_MESSAGE_ERROR"
@@ -366,52 +409,11 @@ elif [[ ! $ifSkipSilently ]]; then
     echo -e "${YELLOW}Skipping Firefly Integrator container deployment.${NC}"
 fi
 
-# Deploy the Ente container using Ansible
-if [[ ! -z $ifDeployEnteContainer ]]; then
-    deploy-container "ente" || exit 1
-elif [[ ! $ifSkipSilently ]]; then
-    echo -e "${YELLOW}Skipping Ente container deployment.${NC}"
-fi
-
-# Deploy the Ente post-install setup using Ansible
-if [[ ! -z $ifDeployEntePostInstallSetup ]]; then
-    ansible-playbook \
-        -i "./ansible/inventories/pve1-inventory.ini" \
-        -i "./ansible/inventories/containers/ente-inventory.ini" \
-        -e "@./ansible/variables/source-code-variables.yml" \
-        -e "@./ansible/variables/proxmox-infrastructure.yml" \
-        -e "@./ansible/variables/containers/ente-variables.yml" \
-        ansible/playbooks/containers/ente-postinstall-setup.yml || exit 1
-elif [[ ! $ifSkipSilently ]]; then
-    echo -e "${YELLOW}Skipping Ente post-install setup.${NC}"
-fi
-
 # Deploy the OpenRGB container using Ansible
 if [[ ! -z $ifDeployOpenRGBContainer ]]; then
     deploy-container "openrgb" || exit 1
 elif [[ ! $ifSkipSilently ]]; then
     echo -e "${YELLOW}Skipping OpenRGB container deployment.${NC}"
-fi
-
-# Deploy the NextCloud container using Ansible
-if [[ ! -z $ifDeployNextCloudContainer ]]; then
-    deploy-container "nextcloud" || exit 1
-elif [[ ! $ifSkipSilently ]]; then
-    echo -e "${YELLOW}Skipping NextCloud container deployment.${NC}"
-fi
-
-# Deploy the Kali VM using Ansible
-if [[ ! -z $ifDeployKaliVM ]]; then
-    deploy-vm "kali" true || exit 1
-elif [[ ! $ifSkipSilently ]]; then
-    echo -e "${YELLOW}Skipping Kali Virtual Machine deployment.${NC}"
-fi
-
-# Deploy the Mailcow VM using Ansible
-if [[ ! -z $ifDeployMailcowVM ]]; then
-    deploy-vm "mailcow" || exit 1
-elif [[ ! $ifSkipSilently ]]; then
-    echo -e "${YELLOW}Skipping Mailcow Virtual Machine deployment.${NC}"
 fi
 
 # Deploy the Chartin Sites using Ansible

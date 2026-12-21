@@ -35,7 +35,16 @@ container_mac_address: ""                              # Optional property to sp
 container_default_user_group: "myExampleService"       # Name of the default group for the serice account
 container_default_user: "myExampleService"             # Name of the service account
 container_default_user_home_path: "/var/lib/{{ container_default_user }}" # Home path for the service account
+container_default_install_root_ca: false               # Optional; Installs the root CA independently of leaf certificate generation.
+site_ssl_certificates:                                 # Optional; omit or set false when no certificate is needed
+  - name: "{{ container_name }}"
+    ip_address: "{{ proxmox_network_subnet }}.{{ container_id }}"
+    install_in_container: true
 ```
+
+Use `dns_names` instead of `ip_address` for FQDN certificates. Set
+`install_in_container: true` to deploy a certificate to the container's `.ssl`
+directory; otherwise the service setup handles deployment.
 
 ### Important Considerations ⚠️
 

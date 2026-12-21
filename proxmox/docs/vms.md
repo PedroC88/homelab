@@ -40,17 +40,20 @@ vm_network_mac_address: ""            # Optional propertu to specify a MAC Addre
 vm_os_type: "<string>"                # OS type use l26 for Linux Kernels 2.6-6x
 vm_bios_type: "<string>"              # Use ovmf for UEFI or seabios otherwise
 vm_qemu_agent_enabled: <bool>         # Whether the QEMU agent is available on the VM
+vm_generate_ssl_certificate: true     # Optional; generate a certificate and key locally, defaults to false
 
 # User Accounts
 vm_setup_cloud_init: <bool>           # Set to true if the VM being deployed supports configuration with a Cloud Init drive
 vm_root_user: "root"                  # User account of the root user. Used when Cloud Init is enabled
-vm_root_password: "<string>"          # Optional password of the root user account. Used when Cloud Init is enabled. Leave blank or ommit for passwordless auth
+vm_root_password: "{{ <service>_vm_root_password | default('') }}" # Optional; set the value in secrets.yml
 vm_default_user: "<string>"           # User account. Used when Cloud Init is enabled
 vm_default_user_group: "<string>"     # Group for the user account. Used when Cloud Init is enabled
-vm_default_user_password: "<string>"  # Optional password of the default user account. Used when Cloud Init is enabled. Leave blank or ommit for passwordless auth
+vm_default_user_password: "{{ <service>_vm_default_user_password | default('') }}" # Optional; set the value in secrets.yml if needed
 vm_default_user_home_path: "/var/lib/{{ vm_default_user }}" # Home path for the user account. Used when Cloud Init is enabled
 
 ```
+
+VM certificates are installed and tested manually. Existing pairs are reused; incomplete pairs stop deployment without being overwritten.
 
 ### Important Considerations ⚠️
 
@@ -102,11 +105,11 @@ Just be sure to include the following play at end of the playbook, to ensure tha
       ```
    - Add a new block to the install script to deploy your VM
       ``` bash
-      # Deploy the Kali VM using Ansible
+      # Deploy the example VM using Ansible
       if [[ ! -z $ifdeployMyExampleService ]]; then
           deploy-vm "myExampleService" true || exit 1
       elif [[ ! $ifSkipSilently ]]; then
-          echo -e "${YELLOW}Skipping Kali Virtual Machine deployment.${NC}"
+          echo -e "${YELLOW}Skipping example Virtual Machine deployment.${NC}"
       fi
       ```
       - The second parameter to `deploy-vm` is whether the setup is ran automatically after deploying the terraform template.

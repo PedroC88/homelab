@@ -25,4 +25,8 @@ container_network_gateway: "192.168.4.106"
 container_default_user_group: "qbittorrent"
 container_default_user: "pedro"
 container_default_user_home_path: "/var/lib/qbittorrent"
+site_ssl_certificates:
+  - name: "{{ container_name }}"
+    ip_address: "{{ proxmox_network_subnet }}.{{ container_id }}"
+    install_in_container: true
 container_default_webui_theme: "vuetorrent.zip"

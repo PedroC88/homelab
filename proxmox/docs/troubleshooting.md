@@ -19,16 +19,16 @@ Error: 401 Unauthorized - Authentication failed
 
 2. Update configuration:
    ```bash
-   nano proxmox/ansible/variables/proxmox-infrastructure.yml
+   nano proxmox/ansible/variables/secrets.yml
    ```
    ```yaml
-   proxmox_api_token_id: "<username>@<realm>!<token_name>" # e.g. root@pam!ansible
+   proxmox_api_token_id: "<username>@<realm>!<token_name>" # e.g. <token-id>
    proxmox_api_token_secret: "<api_key_from_proxmox>"
    ```
 
 3. Test API access:
    ```bash
-   curl -k -H "Authorization: PVEAPIToken=root@pam!ansible=your-token" \
+   curl -k -H "Authorization: PVEAPIToken=<token-id>=your-token" \
    https://{proxmox_ip}:8006/api2/json/version
    ```
 

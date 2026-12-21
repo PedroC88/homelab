@@ -16,6 +16,8 @@ Cloudflare is a containerized integration service for automating DNS and domain-
 - `ansible/variables/containers/cloudflare-variables.yml`
 - `ansible/playbooks/containers/cloudflare-setup.yml`
 
+The tunnel trusts the homelab root CA; it does not use a container certificate.
+
 ### Firewall
 - Enable deploy_domain_firewall in `playbooks/proxmox/deploy-firewall.yml`
   ```yml

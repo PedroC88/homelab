@@ -46,9 +46,20 @@
         update_cache: yes
         cache_valid_time: 3600
 
+    - name: Validating Cloudflare tunnel token
+      ansible.builtin.assert:
+        that:
+          - public_domain_provider_tunnel_installer_token | default('') is string
+          - public_domain_provider_tunnel_installer_token | default('') | trim | length > 0
+        fail_msg: >-
+          Set public_domain_provider_tunnel_installer_token in ansible/variables/secrets.yml.
+          See proxmox/docs/ansible.md for secrets setup.
+        quiet: true
+
     - name: Configuring Cloudflare Daemon to run as a service
       ansible.builtin.shell: |
-        cloudflared service install {{ public_domain_provider_tunnel_installer_token }}
+        cloudflared service install {{ public_domain_provider_tunnel_installer_token | quote }}
+      no_log: true
 
     - name: Validating Cloudflare Daemon service status
       ansible.builtin.shell: |

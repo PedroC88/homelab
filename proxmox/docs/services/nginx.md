@@ -39,6 +39,9 @@ Nginx is a containerized reverse proxy and traffic routing layer that fronts int
 
 To integrate a service with Nginx you need to deploy the integration with your service's playbook. In addition, if firewalls are enabled, you must update the nginx firewall yaml to allow connectivity on the new incoming ports.
 
+Nginx listens over HTTP by default. Services that generate an Nginx certificate
+can opt in to HTTPS by setting `nginx_ssl_enabled: true` in their proxy play.
+
 ### Containers
 
 Add the following play to your container:
@@ -55,7 +58,6 @@ Add the following play to your container:
     proxy_user: "{{ nginx_proxy_user }}"               # SHOULD'T BE HARD-CODED BUT CONTAINER_USER REFERENCES THE CURRENT CONTAINER USER, NOT THE USER ON THE NGINX HOST
     proxy_user_group: "{{ nginx_proxy_user_group }}"   # SHOULD'T BE HARD-CODED BUT CONTAINER_USER REFERENCES THE CURRENT CONTAINER USER, NOT THE USER ON THE NGINX HOST
   tasks:
-    # Configure Nginx server for NextCloud container
     - name: Include Nginx server configuration tasks
       ansible.builtin.include_tasks: templates/nginx-server-add.yml
 ```

@@ -52,5 +52,6 @@ When `rgb_device_passthrough` is enabled, the Proxmox host detects the configure
   update_openrgb: true
   ```
 - Individual update task: `ansible/playbooks/proxmox/updates/108_openrgb.yml`
-- Downloads the latest OpenRGB release (and the `hidapi-hotplug` libraries it depends on) inside the container, installs it, then reboots the container.
+- Downloads OpenRGB 1.1 and the `hidapi-hotplug` 0.15.0 libraries inside the container, checks their pinned SHA-256 hashes before installation, then reboots the container. A mismatch fails the update.
+- To update these versions, review the new release and update the URLs and hashes together in the update task. The initial hashes were calculated from the upstream HTTPS downloads; they are not independently published signatures or checksums, so they protect against subsequent changes but do not independently authenticate the original downloads.
 - See [updates.md](../updates.md) for how to run updates
