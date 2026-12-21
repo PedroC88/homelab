@@ -4,6 +4,13 @@
 
 The Arr Suite container (ID 113) runs Radarr for movies, Sonarr for TV, Prowlarr for indexer management, and FlareSolverr as a Prowlarr indexer proxy. The setup also connects Radarr to the qBittorrent download client. Bazarr is present in the configuration but is currently disabled in the Compose file.
 
+## Disclaimer
+
+The current settings are an example of how the Arr Suite can be configured.
+Depending on your configuration, it may automatically download illegal or
+unauthorized content. You are responsible for your configuration and should
+check applicable local laws and regulations to determine what you may download.
+
 ## Deployment
 
 Set `deployArrSuiteContainer` in `configure-proxmox.yml` to enable deployment:

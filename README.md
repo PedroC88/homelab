@@ -279,8 +279,6 @@ SSL certificates are automatically generated and deployed to services. To trust 
 
 Additionally further documentation can be found at _docs/services_ for specific services documentation.
 
-- [Arr Suite](proxmox/docs/services/arr.md): deployment, firewall access, service ports, and updates.
-
 ### Third Party Services Documentation
 
 - **Proxmox Documentation**: https://pve.proxmox.com/pve-docs/
@@ -300,3 +298,7 @@ Additionally further documentation can be found at _docs/services_ for specific 
 The software is free for non-commercial use. Carefully read [LICENSE.MD](LICENSE.md)
 
 The solution is provided as is, I make no claims to security or industry best practices. This project started as my own Homelab solution and I just wanted to share it with the world.
+
+## AI Disclaimer
+
+This repository is co-authored with the assistance of AI.
