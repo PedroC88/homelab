@@ -40,7 +40,7 @@ The system is an Infrastructure-as-Code solution that automates the deployment a
 
 ### Orchestration: Bash
 
-`configure-proxmox.sh` is the single entry point for all deployments. It reads the boolean flags in `configure-proxmox.yml` and conditionally invokes Terraform and Ansible for each service or operation. Supporting utilities (SSL cert generation, SSH key generation, path validation, etc.) live in `load-helper-functions.sh`.
+`configure-proxmox.sh` is the single entry point for all deployments. It reads operation flags and an ordered `deployments` list from `configure-proxmox.yml`, plus the optional extension file. Each enabled entry invokes the appropriate VM or container deployment, or an existing custom workflow. Supporting utilities (SSL cert generation, SSH key generation, path validation, etc.) live in `load-helper-functions.sh`.
 
 ### Infrastructure Provisioning: Terraform
 
@@ -68,7 +68,7 @@ Ansible handles everything that happens inside a provisioned resource — OS har
 
 ## Deployment Flow
 
-When a service flag is set to `yes` in `configure-proxmox.yml`, the orchestrator runs the following steps for that service:
+When a standard service entry has `enabled: yes` in `configure-proxmox.yml`, the orchestrator runs the following steps for that service:
 
 ```
 1. Read service variables
@@ -204,7 +204,7 @@ TrueNAS (VM 100) is the primary network storage provider. The Proxmox host mount
 
 **Container ID = IP last octet** — Eliminates a layer of IP address management. The ID is the single source of truth for a service's network identity.
 
-**Flags-based deployment** — `configure-proxmox.yml` acts as a deployment manifest. Setting a flag to `yes` is the only thing needed to include or exclude a service from a run, which makes partial deployments and redeployments safe and explicit.
+**Ordered deployment manifest** — `configure-proxmox.yml` lists services in deployment order. Each entry's `enabled` field includes or excludes it from a run.
 
 **Generated configuration files** — Terraform `.tfvars` and Ansible inventory files are never edited by hand; they are always produced from Ansible variable files via Jinja2 templates. This keeps the YAML variable files as the single source of truth.
 

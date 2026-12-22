@@ -92,13 +92,35 @@ The copy command does not overwrite an existing secrets file. Set the required v
 |---|---|
 | Every run | `proxmox_api_token_id`, `proxmox_api_token_secret` |
 | Cloudflare | `public_domain_provider_tunnel_installer_token` |
-| Chartin Sites deployment or website updates | `corredores_charter_git_token` |
-| Charter Nextcloud or Paperless without TrueNAS storage setup | `nas_app_manager_api_key` |
+| Charter Nextcloud or Paperless without TrueNAS deployment | `nas_app_manager_api_key` |
 | Nginx Grafana integration without monitor setup | `grafana_edit_token` |
 
 TrueNAS storage setup, monitor setup, Firefly setup and Firefly Integrator prompt for missing service credentials when needed and save them in the local file for later runs. For unattended runs, set the relevant values beforehand. The integrator uses `firefly_integrator_token` and the model-name-to-key mapping `firefly_integrator_ai_keys`; these are separate from Firefly setup's `firefly_user_token`. VM password entries are optional when using SSH key authentication.
 
-The local file is loaded by `configure-proxmox.sh` on every run. Ansible must already be installed for this validation, including when using the `installAnsible` option. For a playbook invoked directly, supply it explicitly with `-e @ansible/variables/secrets.yml` from the `proxmox` directory. Generated SSH keys and certificates remain in the ignored `tmp/` directories; generated Terraform variables, state, and verbose logs can also contain secrets and must not be shared. An ignore rule does not remove secrets already committed to Git history.
+The local file is loaded by `configure-proxmox.sh` on every run. If present, the ignored `ansible/variables/secrets-extension.yml` is also loaded and its values take precedence. Ansible must already be installed for this validation, including when using the `installAnsible` option. For a playbook invoked directly, supply the files explicitly with `-e @ansible/variables/secrets.yml` and, if needed, `-e @ansible/variables/secrets-extension.yml` from the `proxmox` directory. Generated SSH keys and certificates remain in the ignored `tmp/` directories; generated Terraform variables, state, and verbose logs can also contain secrets and must not be shared. An ignore rule does not remove secrets already committed to Git history.
+
+Deployment entries declare preflight credential names in `required_secrets`:
+
+```yaml
+deployments:
+  - name: example
+    type: lxc
+    enabled: yes
+    required_secrets:
+      - example_token
+      - { name: generated_token, unless_enabled: token_generator }
+```
+
+Only enabled entries contribute requirements. The conditional form skips
+preflight validation of `generated_token` when `token_generator` is enabled,
+matching workflows that prompt for a credential during setup. It does not check
+deployment order: place the generator before the consumer. Omit
+`required_secrets` or use `[]` for no additional preflight requirements; this
+does not list credentials that setup can prompt for later. The Proxmox API token
+remains required for every run. Extension entries replace matching public
+entries completely, including their secret requirements; repeat the required
+names when overriding an entry. Store extension values in the ignored
+`secrets-extension.yml`, not in tracked configuration.
 
 ### Playbooks
 

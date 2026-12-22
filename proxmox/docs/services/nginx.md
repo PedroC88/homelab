@@ -8,9 +8,9 @@ Nginx is a containerized reverse proxy and traffic routing layer that fronts int
 
 ### Service
 
-- Set deployNginxProxy in `configure-proxmox.yml`
+- Set `enabled: yes` for `nginx` in the `deployments` list of `configure-proxmox.yml`
    ``` yml
-   deployNginxProxy: yes
+   - { name: nginx, type: lxc, enabled: yes }
    ```
 
 - `ansible/variables/containers/nginx-variables.yml`

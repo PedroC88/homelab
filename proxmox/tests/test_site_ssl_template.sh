@@ -82,10 +82,12 @@ output=$(run_service firefly)
 [[ $output == *"Reusing site SSL certificate for firefly."* ]]
 [[ $(sha256sum "$cert_dir/firefly.crt" "$cert_dir/firefly.key") == "$firefly_hash" ]]
 
-output=$(run_service chartin_sites)
-[[ $output == *"Generated site SSL certificate for chartin_sites."* ]]
-[[ $output == *"Generated site SSL certificate for chartin_sites-umami."* && $output != *"TEST_INSTALL"* ]]
-openssl verify -CAfile "$cert_dir/rootCA.pem" -verify_hostname analytics.corredorescharter.com "$cert_dir/chartin_sites-umami.crt" >/dev/null
+if [[ -f ansible/variables/containers/chartin_sites-variables.yml ]]; then
+    output=$(run_service chartin_sites)
+    [[ $output == *"Generated site SSL certificate for chartin_sites."* ]]
+    [[ $output == *"Generated site SSL certificate for chartin_sites-umami."* && $output != *"TEST_INSTALL"* ]]
+    openssl verify -CAfile "$cert_dir/rootCA.pem" -verify_hostname analytics.corredorescharter.com "$cert_dir/chartin_sites-umami.crt" >/dev/null
+fi
 
 for service in monitor torrents paperless_ngx n8n pbs; do
     container_id=$(sed -nE 's/^container_id: *([0-9]+).*/\1/p' "ansible/variables/containers/$service-variables.yml")

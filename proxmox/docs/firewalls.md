@@ -27,6 +27,19 @@ proxmox
 
 Service policies load IDs and ports from the corresponding files in `ansible/variables/containers/` or `ansible/variables/vms/`. Policies that permit access to another service's ports load those values from that service's variables. The legacy Pi-hole and Tailscale policies have no matching variable files and remain manually configured.
 
+An overlay extension may add `ansible/variables/deploy-firewall-extension.yml`
+for its flags, `ansible/playbooks/proxmox/deploy-firewall-extension-pre.yml`
+for preparation before base rules, and task files in
+`ansible/playbooks/proxmox/firewalls-extension/`. Extension tasks run in filename
+order after the base rules. Each file or directory is optional. Reuse shared
+tasks through `{{ playbook_dir }}/firewalls/`.
+
+The preparation tasks may define `extension_proxy_ports`,
+`extension_nas_console_ports`, `extension_nas_monitor_ports`, and
+`extension_nas_rules` to add cross-service permissions to the base proxy and
+NAS firewalls before their policies are applied. The rule template accepts
+`firewall_extra_rules` in addition to `firewall_rules`.
+
 ### Initial Setup
 
 1. In `configure-proxmox.yml` set _deployFirewalls_ to _yes_. This can be permamently set to _yes_ but causes a lot of skipped output if firewalls are not being deployed. This is an overall control flag to determine if the `deploy-firewall.yml` playbook is executed at all, but that script has it's own control variables to determine which firewalls will be deployed
@@ -100,10 +113,10 @@ therefore receive control-device access, regardless of their service IP set.
 | Firewall | Access beyond shared SSH |
 | --- | --- |
 | Proxmox host 99 | Control: 22 and 8006. |
-| TrueNAS VM 100 | Control: 443, 445, 15101; home: 445; `ipset_charter_nextcloud`: 15102; `ipset_services_monitor`: 443, 15101, 15102. |
+| TrueNAS VM 100 | Control: 443, 445; home: 445; `ipset_services_monitor`: 443. Extensions may add ports and rules. |
 | PBS 101 | Control and `ipset_services_monitor`: 8007. |
 | Grafana/Prometheus 102 | Control: 3000, 9090. |
-| Nginx proxy 103 | `ipset_services_domain` and `ipset_services_monitor`: 11401, 11700, 15001, 15050, 15100. |
+| Nginx proxy 103 | `ipset_services_domain` and `ipset_services_monitor`: 11401, 11700. Extensions may add ports. |
 | Cloudflare 104 | No additional inbound rules. |
 | Pi-hole 105 | Control: 443 and DNS 53 TCP/UDP; home: DNS 53 TCP/UDP; `ipset_services_monitor`: 443. |
 | Tailscale 107 | Any IPv4 source: UDP 41641. |
@@ -118,8 +131,6 @@ therefore receive control-device access, regardless of their service IP set.
 | Firefly 117 | Control, `ipset_services_proxy`, `ipset_services_monitor`, and `ipset_services_firefly_integrator`: 11700. |
 | AI 118 | Control and `ipset_services_firefly_integrator`: 11800. |
 | Firefly integrator 119 | Control: 11900. |
-| Chartin sites 150 | `ipset_services_proxy`: 15001, 15050; control and `ipset_services_monitor`: 15001. |
-| Charter Nextcloud 151 | Control and `ipset_services_monitor`: 8080, 15100; `ipset_services_proxy`: 15100. |
 
 ### Important Considerations
 

@@ -6,24 +6,31 @@ deployFirewalls: no # Can be permanently set to yes as the firewall deployment p
 updateContainers: no # Can be permanently set to yes as the update playbook includes conditions to enable or disable specific host/container updates
 installAnsible: no
 updateProxmoxDataCenterSettings: no
-deployTrueNasVM: no
-configureTrueNasStorage: no
-deployProxmoxBackupServer: no
-enableProxmoxHardwareMonitoring: no
-deployNginxProxy: no
-deployCloudflare: no
-deployWindscribeVM: no
-deployOpenRGBContainer: no
-deployGetHomepageContainer: no
-deployHassVM: no
-configureMountPoints: no
-deployPlexContainer: no
-deployTorrentsContainer: no
-deployArrSuiteContainer: no
-deployFireFlyContainer: no
-deployAiContainer: no
-deployFireflyIntegratorContainer: no
-deployChartinSites: no
-deployCharterNextCloud: no
-deployPaperlessNgx: no
-deployN8nContainer: no
+
+deployments:
+  - { name: trueNAS, type: vm, enabled: no, required_secrets: [] }
+  - { name: pbs, type: lxc, enabled: no, required_secrets: [] }
+  - { name: monitor, type: lxc, enabled: no, required_secrets: [] }
+  - name: nginx
+    type: lxc
+    enabled: no
+    required_secrets:
+      - { name: grafana_edit_token, unless_enabled: monitor }
+  - { name: cloudflare, type: lxc, enabled: no, required_secrets: [public_domain_provider_tunnel_installer_token] }
+  - { name: windscribe, type: vm, enabled: no, required_secrets: [] }
+  - { name: gethomepage, type: lxc, enabled: no, required_secrets: [] }
+  - { name: hass, type: vm, enabled: no, required_secrets: [] }
+  - { name: mount_points, type: task, enabled: no, required_secrets: [] }
+  - { name: plex, type: lxc, enabled: no, required_secrets: [] }
+  - { name: torrents, type: lxc, enabled: no, required_secrets: [] }
+  - { name: arr, type: lxc, enabled: no, required_secrets: [] }
+  - { name: firefly, type: lxc, enabled: no, required_secrets: [] }
+  - { name: ai, type: lxc, enabled: no, required_secrets: [] }
+  - { name: firefly_integrator, type: lxc, enabled: no, required_secrets: [] }
+  - { name: openrgb, type: lxc, enabled: no, required_secrets: [] }
+  - name: paperless_ngx
+    type: lxc
+    enabled: no
+    required_secrets:
+      - { name: nas_app_manager_api_key, unless_enabled: trueNAS }
+  - { name: n8n, type: lxc, enabled: no, required_secrets: [] }

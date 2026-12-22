@@ -21,9 +21,15 @@
     deploy_firefly_firewall: false
     deploy_ai_firewall: false
     deploy_firefly_integrator_firewall: false
-    deploy_websites_firewall: false
-    deploy_charter_nextcloud_firewall: false
   tasks:
+    - name: Loading extension firewall settings
+      ansible.builtin.include_vars: "{{ item }}"
+      loop: "{{ query('ansible.builtin.fileglob', playbook_dir ~ '/../../variables/deploy-firewall-extension.yml') }}"
+
+    - name: Preparing extension firewall configuration
+      ansible.builtin.include_tasks: "{{ item }}"
+      loop: "{{ query('ansible.builtin.fileglob', playbook_dir ~ '/deploy-firewall-extension-pre.yml') }}"
+
     - name: Deploy the Proxmox Datacenter Firewall
       ansible.builtin.include_tasks: "firewalls/99_proxmox.yml"
       when: deploy_proxmox_firewall
@@ -31,6 +37,13 @@
     - name: Dynamically loop and include all files from the folder
       ansible.builtin.include_tasks: "{{ firewall_file }}"
       loop: "{{ query('ansible.builtin.fileglob', 'firewalls/*.yml') | reject('search', '99_proxmox.yml') | reject('search', 'template.yml') | list | sort }}"
+      loop_control:
+        loop_var: firewall_file
+        label: "{{ firewall_file | basename }}"
+
+    - name: Including extension firewall files
+      ansible.builtin.include_tasks: "{{ firewall_file }}"
+      loop: "{{ query('ansible.builtin.fileglob', playbook_dir ~ '/firewalls-extension/*.yml') | list | sort }}"
       loop_control:
         loop_var: firewall_file
         label: "{{ firewall_file | basename }}"

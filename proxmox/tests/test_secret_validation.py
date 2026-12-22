@@ -17,6 +17,17 @@ import yaml
 
 
 ROOT = Path(__file__).resolve().parents[2]
+EXTENSION_SETTINGS = ROOT / "proxmox" / "configure-proxmox-extension.yml"
+CHARTIN_SETUP = ROOT / "proxmox/ansible/playbooks/containers/chartin_sites-setup.yml"
+CHARTIN_VARIABLES = ROOT / "proxmox/ansible/variables/containers/chartin_sites-variables.yml"
+CHARTIN_UPDATE = ROOT / "proxmox/ansible/playbooks/proxmox/updates-extension/150_chartin_sites.yml"
+EXTENSION_UPDATE_PREFLIGHT = ROOT / "proxmox/ansible/playbooks/proxmox/update-services-extension-preflight.yml"
+EXTENSION_DEPLOYMENTS = {}
+if EXTENSION_SETTINGS.is_file():
+    extension_config = yaml.safe_load(EXTENSION_SETTINGS.read_text()) or {}
+    EXTENSION_DEPLOYMENTS = {
+        entry["name"]: entry for entry in extension_config.get("deployments", [])
+    }
 
 
 class SecretValidationTests(unittest.TestCase):
@@ -32,6 +43,7 @@ class SecretValidationTests(unittest.TestCase):
             "global-helpers.sh",
             "proxmox/configure-proxmox.sh",
             "proxmox/load-helper-functions.sh",
+            "proxmox/load-deployments.py",
             "proxmox/ansible/ansible.cfg",
             "proxmox/ansible/playbooks/proxmox/validate-secrets.yml",
         ):
@@ -51,17 +63,50 @@ class SecretValidationTests(unittest.TestCase):
         curl.chmod(0o755)
         self.marker = self.root / "curl-called"
 
-    def run_deployment(self, flag, secrets=None, curl_exit=1):
+    def run_deployment(self, flag, secrets=None, curl_exit=1, extension=None, extension_secrets=None):
         settings = "skipSilently: yes\n"
         if flag:
             flags = [flag] if isinstance(flag, str) else flag
-            settings += "".join(f"{item}: yes\n" for item in flags)
+            deployment_flags = {
+                "deployCloudflare": ("cloudflare", "lxc"),
+                "deployChartinSites": ("chartin_sites", "lxc"),
+                "deployNginxProxy": ("nginx", "lxc"),
+                "deployCharterNextCloud": ("charter_nextcloud", "lxc"),
+                "deployPaperlessNgx": ("paperless_ngx", "lxc"),
+                "deployHassVM": ("hass", "vm"),
+                "deployFireFlyContainer": ("firefly", "lxc"),
+                "enableProxmoxHardwareMonitoring": ("monitor", "lxc"),
+                "deployTrueNasVM": ("trueNAS", "vm"),
+            }
+            settings += "".join(f"{item}: yes\n" for item in flags if item not in deployment_flags)
+            config = yaml.safe_load((ROOT / "proxmox" / "configure-proxmox.yml").read_text())
+            deployments = {entry["name"]: entry for entry in config["deployments"]}
+            deployments.update(EXTENSION_DEPLOYMENTS)
+            entries = []
+            for item in flags:
+                if item in deployment_flags:
+                    name, _ = deployment_flags[item]
+                    entry = dict(deployments[name])
+                    entry["enabled"] = True
+                    entries.append(entry)
+            if entries:
+                settings += yaml.safe_dump({"deployments": entries}, sort_keys=False)
         (self.proxmox / "configure-proxmox.yml").write_text(settings)
+        extension_file = self.proxmox / "configure-proxmox-extension.yml"
+        if extension is None:
+            extension_file.unlink(missing_ok=True)
+        else:
+            extension_file.write_text(extension)
         secret_file = self.variables / "secrets.yml"
         if secrets is None:
             secret_file.unlink(missing_ok=True)
         else:
             secret_file.write_text(secrets)
+        extension_secret_file = self.variables / "secrets-extension.yml"
+        if extension_secrets is None:
+            extension_secret_file.unlink(missing_ok=True)
+        else:
+            extension_secret_file.write_text(extension_secrets)
         self.marker.unlink(missing_ok=True)
         env = os.environ.copy()
         env["PATH"] = str(self.bin) + os.pathsep + env["PATH"]
@@ -92,11 +137,18 @@ class SecretValidationTests(unittest.TestCase):
              "corredores_charter_git_token"),
             ("deployNginxProxy", api, "grafana_edit_token"),
             ("deployCharterNextCloud", api, "nas_app_manager_api_key"),
+            ("deployPaperlessNgx", api, "nas_app_manager_api_key"),
             ("deployHassVM", 'proxmox_api_token_id: "example-id"\n', "proxmox_api_token_secret"),
             ("deployHassVM", 'proxmox_api_token_id: "example-id"\nproxmox_api_token_secret: "  "\n', "proxmox_api_token_secret"),
-            ("configureTrueNasStorage", "[invalid yaml", "proxmox_api_token_id"),
+            ("deployTrueNasVM", "[invalid yaml", "proxmox_api_token_id"),
         ):
             with self.subTest(flag=flag):
+                extension_services = {
+                    "deployChartinSites": "chartin_sites",
+                    "deployCharterNextCloud": "charter_nextcloud",
+                }
+                if flag in extension_services and extension_services[flag] not in EXTENSION_DEPLOYMENTS:
+                    self.skipTest("Service is provided by the private extension")
                 result = self.run_deployment(flag, secrets)
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn(missing, result.stdout + result.stderr)
@@ -114,6 +166,7 @@ class SecretValidationTests(unittest.TestCase):
         self.assertNotIn("example-secret", result.stdout + result.stderr)
         self.assertNotIn("example-tunnel-token", result.stdout + result.stderr)
 
+    @unittest.skipUnless("charter_nextcloud" in EXTENSION_DEPLOYMENTS, "Service is provided by the private extension")
     def test_charter_nextcloud_accepts_its_required_secrets(self):
         secrets = (
             'proxmox_api_token_id: "example-id"\n'
@@ -123,6 +176,7 @@ class SecretValidationTests(unittest.TestCase):
         result = self.run_deployment("deployCharterNextCloud", secrets)
         self.assertTrue(self.marker.exists(), result.stdout + result.stderr)
 
+    @unittest.skipUnless("chartin_sites" in EXTENSION_DEPLOYMENTS, "Service is provided by the private extension")
     def test_chartin_sites_accepts_its_required_token_without_logging_it(self):
         result = self.run_deployment(
             "deployChartinSites",
@@ -142,6 +196,52 @@ class SecretValidationTests(unittest.TestCase):
                 result = self.run_deployment(flag, secrets)
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn(missing, result.stdout + result.stderr)
+                self.assertFalse(self.marker.exists())
+
+    def test_extension_secret_is_validated_before_network_access(self):
+        extension = (
+            "deployments:\n"
+            "  - {name: custom, type: lxc, enabled: yes, required_secrets: [custom_secret]}\n"
+        )
+        api = 'proxmox_api_token_id: "example-id"\nproxmox_api_token_secret: "example-secret"\n'
+        result = self.run_deployment(None, api, extension=extension)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("custom_secret", result.stdout + result.stderr)
+        self.assertFalse(self.marker.exists())
+
+        result = self.run_deployment(
+            None, api + 'custom_secret: "example-custom"\n', extension=extension
+        )
+        self.assertTrue(self.marker.exists(), result.stdout + result.stderr)
+        self.assertNotIn("example-custom", result.stdout + result.stderr)
+
+    def test_extension_secrets_are_validated_and_forwarded(self):
+        extension = "deployments:\n  - {name: custom, type: lxc, enabled: yes, required_secrets: [custom_secret]}\n"
+        api = 'proxmox_api_token_id: "example-id"\nproxmox_api_token_secret: "example-secret"\n'
+        self.install_firewall_probe("custom_secret == 'extension-value'")
+        result = self.run_deployment(
+            "deployFirewalls", api + 'custom_secret: "base-value"\n', curl_exit=0,
+            extension=extension, extension_secrets='custom_secret: "extension-value"\n',
+        )
+        self.assertIn("All assertions passed", result.stdout + result.stderr)
+        self.assertNotIn("extension-value", result.stdout + result.stderr)
+        self.assertNotIn("base-value", result.stdout + result.stderr)
+
+        result = self.run_deployment(
+            None, api + 'custom_secret: "base-value"\n', extension=extension,
+            extension_secrets='custom_secret: ""\n',
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("custom_secret", result.stdout + result.stderr)
+        self.assertFalse(self.marker.exists())
+
+    def test_invalid_extension_secrets_fail_before_network_access(self):
+        api = 'proxmox_api_token_id: "example-id"\nproxmox_api_token_secret: "example-secret"\n'
+        for contents in ("[invalid yaml", "- not-a-mapping\n"):
+            with self.subTest(contents=contents):
+                result = self.run_deployment(None, api, extension_secrets=contents)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("secrets-extension.yml", result.stdout + result.stderr)
                 self.assertFalse(self.marker.exists())
 
     def test_ssh_only_workflow_accepts_api_secrets(self):
@@ -187,7 +287,7 @@ class SecretValidationTests(unittest.TestCase):
 
     def test_first_run_tokens_can_be_created_after_service_starts(self):
         api = 'proxmox_api_token_id: "example-id"\nproxmox_api_token_secret: "example-secret"\n'
-        for flag in ("deployFireFlyContainer", "enableProxmoxHardwareMonitoring", "configureTrueNasStorage"):
+        for flag in ("deployFireFlyContainer", "enableProxmoxHardwareMonitoring", "deployTrueNasVM"):
             with self.subTest(flag=flag):
                 result = self.run_deployment(flag, api)
                 self.assertTrue(self.marker.exists(), result.stdout + result.stderr)
@@ -195,10 +295,13 @@ class SecretValidationTests(unittest.TestCase):
     def test_combined_deployments_defer_new_service_credentials(self):
         api = 'proxmox_api_token_id: "example-id"\nproxmox_api_token_secret: "example-secret"\n'
         for flags in (
-            ["deployTrueNasVM", "configureTrueNasStorage", "deployCharterNextCloud"],
+            ["deployTrueNasVM", "deployCharterNextCloud"],
+            ["deployTrueNasVM", "deployPaperlessNgx"],
             ["enableProxmoxHardwareMonitoring", "deployNginxProxy"],
         ):
             with self.subTest(flags=flags):
+                if "deployCharterNextCloud" in flags and "charter_nextcloud" not in EXTENSION_DEPLOYMENTS:
+                    self.skipTest("Service is provided by the private extension")
                 result = self.run_deployment(flags, api)
                 self.assertTrue(self.marker.exists(), result.stdout + result.stderr)
 
@@ -211,6 +314,8 @@ class SecretValidationTests(unittest.TestCase):
         )
         for service, host, task, variable in cases:
             with self.subTest(service=service):
+                if service == "chartin_sites" and not CHARTIN_SETUP.is_file():
+                    self.skipTest("Service is provided by the private extension")
                 result = subprocess.run(
                     [
                         "ansible-playbook", "-i", f"{host},", "-c", "local",
@@ -225,8 +330,9 @@ class SecretValidationTests(unittest.TestCase):
                 )
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn(variable, result.stdout + result.stderr)
-                self.assertIn("secrets.yml", result.stdout + result.stderr)
+                self.assertIn("secrets", result.stdout + result.stderr)
 
+    @unittest.skipUnless(EXTENSION_UPDATE_PREFLIGHT.is_file(), "Update is provided by the private extension")
     def test_website_update_requires_token_before_other_updates(self):
         result = subprocess.run(
             ["ansible-playbook", "-i", "pve1,", "-c", "local",
@@ -239,6 +345,9 @@ class SecretValidationTests(unittest.TestCase):
         self.assertNotIn("Updating Proxmox hosts", result.stdout)
 
 
+@unittest.skipUnless(CHARTIN_SETUP.is_file() and CHARTIN_VARIABLES.is_file()
+                     and CHARTIN_UPDATE.is_file() and EXTENSION_UPDATE_PREFLIGHT.is_file(),
+                     "Service is provided by the private extension")
 class ChartinGitCredentialTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -262,8 +371,7 @@ class ChartinGitCredentialTests(unittest.TestCase):
         )
 
     def test_disabled_website_updates_do_not_require_token(self):
-        source = ROOT / "proxmox/ansible/playbooks/proxmox/update-services.yml"
-        tasks = yaml.safe_load(source.read_text())[0]["tasks"]
+        tasks = yaml.safe_load(EXTENSION_UPDATE_PREFLIGHT.read_text())
         task = next(item for item in tasks if item.get("name") == "Validating the Corredores Charter GitHub token for updates")
         self.secret_file.write_text("{}\n")
         result = self.run_playbook([task], {"update_chartin_sites": False})
@@ -296,7 +404,7 @@ class ChartinGitCredentialTests(unittest.TestCase):
         self.assertNotIn("@", config["corredores_charter_git_repository"])
 
     def test_update_refreshes_credential_and_removes_old_remote_secret(self):
-        source = ROOT / "proxmox/ansible/playbooks/proxmox/updates/150_chartin_sites.yml"
+        source = CHARTIN_UPDATE
         names = {
             "Loading the Chartin Sites configuration",
             "Preparing the Corredores Charter GitHub credential",
@@ -354,7 +462,7 @@ class ChartinGitCredentialTests(unittest.TestCase):
         self.assertFalse(Path(push.split()[2]).exists())
 
     def test_update_restores_directory_traversal_without_changing_git_metadata(self):
-        source = ROOT / "proxmox/ansible/playbooks/proxmox/updates/150_chartin_sites.yml"
+        source = CHARTIN_UPDATE
         task = next(item for item in yaml.safe_load(source.read_text())
                     if item.get("name") == "Restoring website directory traversal permissions")
         verify = next(item for item in yaml.safe_load(source.read_text())

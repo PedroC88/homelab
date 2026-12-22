@@ -12,9 +12,9 @@ Email Finder is a containerized pipeline that reads card-notification emails (ex
 
 ### Service
 
-- Set deployFireflyIntegratorContainer in `configure-proxmox.yml`
+- Set `enabled: yes` for `firefly_integrator` in the `deployments` list of `configure-proxmox.yml`
    ``` yml
-   deployFireflyIntegratorContainer: yes
+   - { name: firefly_integrator, type: lxc, enabled: yes }
    ```
 
 - `ansible/variables/containers/firefly_integrator-variables.yml`

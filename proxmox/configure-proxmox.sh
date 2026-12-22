@@ -8,51 +8,49 @@ if [[ "$(basename "$(pwd)")" != "proxmox" ]]; then
 fi
 
 deploymentSettings=./configure-proxmox.yml
-ifSkipSilently=$(grep -E '^skipSilently: yes' "$deploymentSettings")
-ifUpdateSystem=$(grep -E '^updateSystem: yes' "$deploymentSettings")
-ifGenerateProxmoxSslCert=$(grep -E '^generateProxmoxSslCert: yes' "$deploymentSettings")
-ifGenerateProxmoxSshKey=$(grep -E '^generateProxmoxSshKey: yes' "$deploymentSettings")
-ifDeployFirewalls=$(grep -E '^deployFirewalls: yes' "$deploymentSettings")
-ifUpdateContainers=$(grep -E '^updateContainers: yes' "$deploymentSettings")
-ifInstallAnsible=$(grep -E '^installAnsible: yes' "$deploymentSettings")
-ifUpdateProxmoxDataCenterSettings=$(grep -E '^updateProxmoxDataCenterSettings: yes' "$deploymentSettings")
-ifDeployTrueNasVM=$(grep -E '^deployTrueNasVM: yes' "$deploymentSettings")
-ifConfigureTrueNasStorage=$(grep -E '^configureTrueNasStorage: yes' "$deploymentSettings")
-ifDeployProxmoxBackupServer=$(grep -E '^deployProxmoxBackupServer: yes' "$deploymentSettings")
-ifEnableProxmoxHardwareMonitoring=$(grep -E '^enableProxmoxHardwareMonitoring: yes' "$deploymentSettings")
-ifDeployNginxProxy=$(grep -E '^deployNginxProxy: yes' "$deploymentSettings")
-ifDeployCloudflare=$(grep -E '^deployCloudflare: yes' "$deploymentSettings")
-ifDeployWindscribeVM=$(grep -E '^deployWindscribeVM: yes' "$deploymentSettings")
-ifDeployOpenRGBContainer=$(grep -E '^deployOpenRGBContainer: yes' "$deploymentSettings")
-ifDeployGetHomepageContainer=$(grep -E '^deployGetHomepageContainer: yes' "$deploymentSettings")
-ifDeployHassVM=$(grep -E '^deployHassVM: yes' "$deploymentSettings")
-ifConfigureMountPoints=$(grep -E '^configureMountPoints: yes' "$deploymentSettings")
-ifDeployPlexContainer=$(grep -E '^deployPlexContainer: yes' "$deploymentSettings")
-ifDeployTorrentsContainer=$(grep -E '^deployTorrentsContainer: yes' "$deploymentSettings")
-ifDeployArrSuiteContainer=$(grep -E '^deployArrSuiteContainer: yes' "$deploymentSettings")
-ifDeployFireFlyContainer=$(grep -E '^deployFireFlyContainer: yes' "$deploymentSettings")
-ifDeployAiContainer=$(grep -E '^deployAiContainer: yes' "$deploymentSettings")
-ifDeployFireflyIntegratorContainer=$(grep -E '^deployFireflyIntegratorContainer: yes' "$deploymentSettings")
-ifDeployChartinSites=$(grep -E '^deployChartinSites: yes' "$deploymentSettings")
-ifDeployCharterNextCloud=$(grep -E '^deployCharterNextCloud: yes' "$deploymentSettings")
-ifDeployPaperlessNgx=$(grep -E '^deployPaperlessNgx: yes' "$deploymentSettings")
-ifDeployN8nContainer=$(grep -E '^deployN8nContainer: yes' "$deploymentSettings")
+extensionSettings=./configure-proxmox-extension.yml
+if [[ ! -f "$deploymentSettings" || ! -r "$deploymentSettings" ]]; then
+    echo "Deployment settings file $deploymentSettings is missing or unreadable." >&2
+    exit 1
+fi
+if [[ -e "$extensionSettings" || -L "$extensionSettings" ]]; then
+    if [[ ! -f "$extensionSettings" || ! -r "$extensionSettings" ]]; then
+        echo "Extension settings file $extensionSettings is not a readable file." >&2
+        exit 1
+    fi
+fi
+
+settings_files=("$deploymentSettings")
+if [[ -f "$extensionSettings" ]]; then
+    settings_files+=("$extensionSettings")
+fi
+if ! deployment_plan=$(python3 ./load-deployments.py "${settings_files[@]}"); then
+    exit 1
+fi
+mapfile -t deployment_lines <<< "$deployment_plan"
+required_secret_names="proxmox_api_token_id,proxmox_api_token_secret${deployment_lines[0]#secrets}"
+deployments=("${deployment_lines[@]:1}")
+
+deployment-setting() {
+    local setting=$1
+    local settings_file=$deploymentSettings
+    if [[ -f "$extensionSettings" ]] && grep -q -E "^${setting}:" "$extensionSettings"; then
+        settings_file=$extensionSettings
+    fi
+    grep -E "^${setting}: yes" "$settings_file"
+}
+
+ifSkipSilently=$(deployment-setting skipSilently)
+ifUpdateSystem=$(deployment-setting updateSystem)
+ifGenerateProxmoxSslCert=$(deployment-setting generateProxmoxSslCert)
+ifGenerateProxmoxSshKey=$(deployment-setting generateProxmoxSshKey)
+ifDeployFirewalls=$(deployment-setting deployFirewalls)
+ifUpdateContainers=$(deployment-setting updateContainers)
+ifInstallAnsible=$(deployment-setting installAnsible)
+ifUpdateProxmoxDataCenterSettings=$(deployment-setting updateProxmoxDataCenterSettings)
 
 secrets_file="$PWD/ansible/variables/secrets.yml"
-required_secrets=(proxmox_api_token_id proxmox_api_token_secret)
-
-if [[ -n "$ifDeployCloudflare" ]]; then
-    required_secrets+=(public_domain_provider_tunnel_installer_token)
-fi
-if [[ -n "$ifDeployChartinSites" ]]; then
-    required_secrets+=(corredores_charter_git_token)
-fi
-if [[ -z "$ifConfigureTrueNasStorage" && -n "$ifDeployCharterNextCloud$ifDeployPaperlessNgx" ]]; then
-    required_secrets+=(nas_app_manager_api_key)
-fi
-if [[ -n "$ifDeployNginxProxy" && -z "$ifEnableProxmoxHardwareMonitoring" ]]; then
-    required_secrets+=(grafana_edit_token)
-fi
+extension_secrets_file="$PWD/ansible/variables/secrets-extension.yml"
 if [[ ! -r "$secrets_file" ]]; then
     echo -e "${RED}Required secrets file $secrets_file is missing or unreadable.${NC}" >&2
     echo "If absent, create $secrets_file from ansible/variables/secrets.example.yml; otherwise correct its permissions. Set the required values and run chmod 600 on it. See docs/ansible.md." >&2
@@ -62,13 +60,21 @@ if ! command -v ansible-playbook >/dev/null 2>&1; then
     echo -e "${RED}Ansible is required to validate secrets. Install Ansible, then rerun the deployment.${NC}" >&2
     exit 1
 fi
-required_secret_names=$(IFS=,; echo "${required_secrets[*]}")
-if ! HOMELAB_SECRETS_FILE="$secrets_file" HOMELAB_REQUIRED_SECRET_NAMES="$required_secret_names" \
+secret_args=(-e "@$secrets_file")
+if [[ -e "$extension_secrets_file" || -L "$extension_secrets_file" ]]; then
+    if [[ ! -f "$extension_secrets_file" || ! -r "$extension_secrets_file" ]]; then
+        echo "Extension secrets file $extension_secrets_file is not a readable file." >&2
+        exit 1
+    fi
+    secret_args+=(-e "@$extension_secrets_file")
+else
+    extension_secrets_file=""
+fi
+if ! HOMELAB_SECRETS_FILE="$secrets_file" HOMELAB_EXTENSION_SECRETS_FILE="$extension_secrets_file" HOMELAB_REQUIRED_SECRET_NAMES="$required_secret_names" \
         ansible-playbook -i localhost, \
         ansible/playbooks/proxmox/validate-secrets.yml; then
     exit 1
 fi
-secret_args=(-e "@$secrets_file")
 
 if [[ ! -z $ifUpdateSystem ]]; then
     if update-system -yes; then
@@ -173,6 +179,8 @@ scriptRootPath=$(pwd)
 if ! validate-paths $scriptRootPath; then exit 1; fi
 
 sed -i -E "s#temp_dir:.*#temp_dir: $scriptRootPath/$TEMP_DIR#" ansible/variables/source-code-variables.yml
+sed -i -E "s#^ssh_keys_dir:.*#ssh_keys_dir: $SSH_KEYS_PATH#" ansible/variables/source-code-variables.yml
+sed -i -E "s#^ssl_certs_dir:.*#ssl_certs_dir: $SSL_CERTIFICATES_PATH#" ansible/variables/source-code-variables.yml
 sed -i -E "s#ansible_dir:.*#ansible_dir: $scriptRootPath/$ansible_relative_path#" ansible/variables/source-code-variables.yml
 sed -i -E "s#variable_templates_dir:.*#variable_templates_dir: $scriptRootPath/$variables_templates_relative_path#" ansible/variables/source-code-variables.yml
 sed -i -E "s#ansible_inventories_dir:.*#ansible_inventories_dir: $scriptRootPath/$ansible_inventories_relative_path#" ansible/variables/source-code-variables.yml
@@ -205,58 +213,17 @@ elif [[ ! $ifSkipSilently ]]; then
     echo -e "${YELLOW}Skipping Proxmox DataCenter configuration update.${NC}"
 fi
 
-# Deploy the TrueNAS Virtual Machine using Ansible
-if [[ ! -z $ifDeployTrueNasVM ]]; then
-    deploy-vm "trueNAS" || exit 1
-
-    echo -e "${YELLOW}****************************************************************************
-TrueNAS Virtual Machine deployment completed successfully.
-Before continuing, ensure to complete the following steps:
-1. Manually install TrueNAS on the VM
-  1.a The ISO should already be mounted to the VM's CD/DVD drive
-  1.b Follow the official installation guide: https://www.truenas.com/docs/scale/25.10/gettingstarted/install/
-2. Make sure the trueNAS web interface is accessible on the following IP: ${PROXMOX_NETWORK_SUBNET}.$vm_id
-3. Generate an API key for the TrueNAS VM to allow Ansible to manage it (required for automatic storage configuration)
-    3.a Enter the API key at the storage configuration prompt, or set nas_app_manager_api_key in ansible/variables/secrets.yml
-4. Create a default dataset and update the nas_default_pool variable in ansible/variables/nas-infrastructure.yml with the name of that dataset (e.g. NAS)
-5. Create a SMB share called plex (if deploying the Plex or torrents containers)
-6. Create a User called plex with rwx access to the plex share (make note of the user password, you will be prompted for it later)
-7. Optionally configure the TrueNAS VM to use an SSL certificate for secure access (via the web UI)
-   7.a Check ${SSL_CERTIFICATES_PATH}/trueNAS.crt and trueNAS.key before importing them
-7. Optionally configure alerts for the TrueNAS VM to notify you of any issues.
-****************************************************************************${NC}"
-
-elif [[ ! $ifSkipSilently ]]; then
-    echo -e "${YELLOW}Skipping TrueNAS Virtual Machine deployment.${NC}"
-fi
-
-# Configure TrueNAS storage using Ansible
-if [[ ! -z $ifConfigureTrueNasStorage ]]; then
-    if ! ansible-playbook \
-            -i "./ansible/inventories/pve1-inventory.ini" \
-            -i "./ansible/inventories/nas-inventory.ini" \
-            -e "@./ansible/variables/source-code-variables.yml" \
-            -e "@./ansible/variables/proxmox-infrastructure.yml" \
-            "${secret_args[@]}" \
-            -e "@./ansible/variables/nas-infrastructure.yml" \
-            -e "@./ansible/variables/vms/trueNAS-variables.yml" \
-            ansible/playbooks/vms/trueNAS-setup.yml; then
-        echo -e "$FINAL_MESSAGE_ERROR"
-        exit 1
+for deployment in "${deployments[@]}"; do
+    IFS=$'\t' read -r deployment_name deployment_type deployment_enabled <<< "$deployment"
+    if [[ "$deployment_enabled" != true ]]; then
+        if [[ ! $ifSkipSilently ]]; then
+            echo -e "${YELLOW}Skipping $deployment_name.${NC}"
+        fi
+        continue
     fi
-elif [[ ! $ifSkipSilently ]]; then
-    echo -e "${YELLOW}Skipping TrueNAS storage configuration.${NC}"
-fi
 
-# Deploy the Proxmox Backup Server container using Ansible
-if [[ ! -z $ifDeployProxmoxBackupServer ]]; then
-    deploy-container "pbs" || exit 1
-elif [[ ! $ifSkipSilently ]]; then
-    echo -e "${YELLOW}Skipping Proxmox Backup Server container deployment.${NC}"
-fi
-
-# Deploy the monitor container using Ansible
-if [[ ! -z $ifEnableProxmoxHardwareMonitoring ]]; then
+    case "$deployment_name" in
+    monitor)
     echo "Enabling Proxmox hardware monitoring..."
     if ! ansible-playbook \
             -i "./ansible/inventories/pve1-inventory.ini" \
@@ -269,40 +236,8 @@ if [[ ! -z $ifEnableProxmoxHardwareMonitoring ]]; then
     fi
 
     deploy-container "monitor" || exit 1
-elif [[ ! $ifSkipSilently ]]; then
-    echo -e "${YELLOW}Skipping Monitor container deployment.${NC}"
-fi
-
-# Deploy the Nginx Proxy container using Ansible
-if [[ ! -z $ifDeployNginxProxy ]]; then
-    deploy-container "nginx" || exit 1
-elif [[ ! $ifSkipSilently ]]; then
-    echo -e "${YELLOW}Skipping Nginx Proxy container deployment.${NC}"
-fi
-
-# Deploy the Cloudflare container using Ansible
-if [[ ! -z $ifDeployCloudflare ]]; then
-    deploy-container "cloudflare" || exit 1
-elif [[ ! $ifSkipSilently ]]; then
-    echo -e "${YELLOW}Skipping Cloudflare container deployment.${NC}"
-fi
-
-# Deploy the Windscribe VM using Ansible
-if [[ ! -z $ifDeployWindscribeVM ]]; then
-    deploy-vm "windscribe" true || exit 1
-elif [[ ! $ifSkipSilently ]]; then
-    echo -e "${YELLOW}Skipping Windscribe Virtual Machine deployment.${NC}"
-fi
-
-# Deploy the GetHomepage container using Ansible
-if [[ ! -z $ifDeployGetHomepageContainer ]]; then
-    deploy-container "gethomepage" || exit 1
-elif [[ ! $ifSkipSilently ]]; then
-    echo -e "${YELLOW}Skipping GetHomepage container deployment.${NC}"
-fi
-
-# Deploy the HASS Virtual Machine using Ansible
-if [[ ! -z $ifDeployHassVM ]]; then
+    ;;
+    hass)
     echo "Deploying HASS Virtual Machine using Ansible..."
 
     vmName=$(grep -oP 'vm_type: "\K[^"]*' "$ansible_vars_relative_path/vms/hass-variables.yml")
@@ -319,12 +254,8 @@ if [[ ! -z $ifDeployHassVM ]]; then
         echo -e "$FINAL_MESSAGE_ERROR"
         exit 1
     fi
-elif [[ ! $ifSkipSilently ]]; then
-    echo -e "${YELLOW}Skipping HASS Virtual Machine deployment.${NC}"
-fi
-
-# Configure mount points for containers using Ansible
-if [[ ! -z $ifConfigureMountPoints ]]; then
+    ;;
+    mount_points)
     echo "Configuring mount points for containers..."
     nas_server_ip=$(grep -oP 'nas_server_ip: "\K[^"]*' "$ansible_vars_relative_path/proxmox-infrastructure.yml")
 
@@ -338,12 +269,8 @@ if [[ ! -z $ifConfigureMountPoints ]]; then
         echo -e "$FINAL_MESSAGE_ERROR"
         exit 1
     fi
-elif [[ ! $ifSkipSilently ]]; then
-    echo -e "${YELLOW}Skipping mount points configuration.${NC}"
-fi
-
-# Deploy the Plex container using Ansible
-if [[ ! -z $ifDeployPlexContainer ]]; then
+    ;;
+    plex)
     echo -e "${RED}The Plex container deployment section has been temporarily disabled because it needs to implement the deploy-container function${NC}"
 
     # echo "Deploying Plex container using Ansible..."
@@ -371,78 +298,15 @@ if [[ ! -z $ifDeployPlexContainer ]]; then
     #     echo -e "$FINAL_MESSAGE_ERROR"
     #     exit 1
     # fi
-elif [[ ! $ifSkipSilently ]]; then
-    echo -e "${YELLOW}Skipping Plex container deployment.${NC}"
-fi
-
-# Deploy the Torrents container using Ansible
-if [[ ! -z $ifDeployTorrentsContainer ]]; then
-    deploy-container "torrents" || exit 1
-elif [[ ! $ifSkipSilently ]]; then
-    echo -e "${YELLOW}Skipping Torrents container deployment.${NC}"
-fi
-
-# Deploy the Arr Suite container using Ansible
-if [[ ! -z $ifDeployArrSuiteContainer ]]; then
-    deploy-container "arr" || exit 1
-elif [[ ! $ifSkipSilently ]]; then
-    echo -e "${YELLOW}Skipping Arr Suite container deployment.${NC}"
-fi
-
-# Deploy the FireFly III container using Ansible
-if [[ ! -z $ifDeployFireFlyContainer ]]; then
-    deploy-container "firefly" || exit 1
-elif [[ ! $ifSkipSilently ]]; then
-    echo -e "${YELLOW}Skipping FireFly container deployment.${NC}"
-fi
-# Deploy the AI container using Ansible
-if [[ ! -z $ifDeployAiContainer ]]; then
-    deploy-container "ai" || exit 1
-elif [[ ! $ifSkipSilently ]]; then
-    echo -e "${YELLOW}Skipping AI container deployment.${NC}"
-fi
-
-# Deploy the Firefly Integrator container using Ansible
-if [[ ! -z $ifDeployFireflyIntegratorContainer ]]; then
-    deploy-container "firefly_integrator" || exit 1
-elif [[ ! $ifSkipSilently ]]; then
-    echo -e "${YELLOW}Skipping Firefly Integrator container deployment.${NC}"
-fi
-
-# Deploy the OpenRGB container using Ansible
-if [[ ! -z $ifDeployOpenRGBContainer ]]; then
-    deploy-container "openrgb" || exit 1
-elif [[ ! $ifSkipSilently ]]; then
-    echo -e "${YELLOW}Skipping OpenRGB container deployment.${NC}"
-fi
-
-# Deploy the Chartin Sites using Ansible
-if [[ ! -z $ifDeployChartinSites ]]; then
-    deploy-container "chartin_sites" || exit 1
-elif [[ ! $ifSkipSilently ]]; then
-    echo -e "${YELLOW}Skipping Chartin Sites container deployment.${NC}"
-fi
-
-# Deploy the Charter NextCloud using Ansible
-if [[ ! -z $ifDeployCharterNextCloud ]]; then
-    deploy-container "charter_nextcloud" || exit 1
-elif [[ ! $ifSkipSilently ]]; then
-    echo -e "${YELLOW}Skipping Charter NextCloud container deployment.${NC}"
-fi
-
-# Deploy the Paperless Ngx container using Ansible
-if [[ ! -z $ifDeployPaperlessNgx ]]; then
-    deploy-container "paperless_ngx" || exit 1
-elif [[ ! $ifSkipSilently ]]; then
-    echo -e "${YELLOW}Skipping Paperless Ngx container deployment.${NC}"
-fi
-
-# Deploy the n8n container using Ansible
-if [[ ! -z $ifDeployN8nContainer ]]; then
-    deploy-container "n8n" || exit 1
-elif [[ ! $ifSkipSilently ]]; then
-    echo -e "${YELLOW}Skipping n8n container deployment.${NC}"
-fi
+    ;;
+    *)
+        case "$deployment_type" in
+            vm) deploy-vm "$deployment_name" true || exit 1 ;;
+            lxc) deploy-container "$deployment_name" || exit 1 ;;
+        esac
+    ;;
+    esac
+done
 
 # -- No more code after this line --
 # ---------- FINAL MESSAGE ----------

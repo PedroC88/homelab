@@ -6,6 +6,39 @@ This is an overview of the documentation, see the [Other Documentation Resources
 
 This project does not communicate with me or any other 3rd party, it doesn't capture or share any keys or private details. Feel free to run it and experiment with it knowing that if something fails you can always update and try again.
 
+## ⚠️ Hardware-Specific Setup — Review Before Running
+
+This repository is configured for my specific homelab hardware. **Do not start the deployment until you review and replace the hardware-specific values below.** Enabling a deployment with the wrong values can pass through unrelated disks or devices, allocate too many CPU resources, or fail during configuration.
+
+### CPU and virtualization
+
+- **Intel IOMMU is assumed.** [enable-passthrough.yml](proxmox/ansible/playbooks/proxmox/enable-passthrough.yml) adds `intel_iommu=on` to the Proxmox GRUB configuration. AMD hosts require the equivalent AMD IOMMU configuration and should not use this playbook unchanged.
+- **AI CPU allocation is hardware-specific.** [ai-variables.yml](proxmox/ansible/variables/containers/ai-variables.yml) sets `container_cores: 12`. The AI setup selects that many cores with the highest reported clock speeds and pins the container to their cpuset. Verify that your Proxmox host has at least 12 available cores and adjust the count, memory, model context, and thread count for your CPU.
+- Review `container_cores` and `vm_cores` in the other service variable files and adjust resource allocations for the host.
+
+### TrueNAS disks and storage
+
+- **TrueNAS only passes disks whose `/dev/disk/by-id` names match the configured search string.** [trueNAS-variables.yml](proxmox/ansible/variables/vms/trueNAS-variables.yml) currently uses `vm_disks_passthrough_search_string: "T-FORCE"`. Replace it with the identifying text for your intended disks, or set it to an empty string to disable automatic passthrough.
+- Before re-running TrueNAS setup, review [trueNAS-setup.yml](proxmox/ansible/playbooks/vms/trueNAS-setup.yml). The passthrough task may attach matching disks to the VM again.
+- Review the NAS settings in [nas-infrastructure.yml](proxmox/ansible/variables/nas-infrastructure.yml): NAS address, default pool name (`NAS`), thin-storage dataset, and accounts.
+- Review Proxmox storage names and mount paths in [proxmox-infrastructure.yml](proxmox/ansible/variables/proxmox-infrastructure.yml), including `proxmox_storage_main`, `proxmox_thin_storage_name`, and the mount points.
+
+### OpenRGB USB and motherboard integration
+
+- OpenRGB passthrough is hardware-specific. [openrgb-variables.yml](proxmox/ansible/variables/containers/openrgb-variables.yml) identifies an ASUS AURA USB HID device and an Intel motherboard SMBus adapter:
+  - `rgb_usb_vendor_id: "0b05"`
+  - `rgb_usb_product_id: "19af"`
+  - `rgb_usb_serial: "9876543210"`
+  - `rgb_smbus_pci_address: "0000:00:1f.4"`
+- Replace these values with the USB vendor ID, product ID, serial number, and SMBus PCI address reported by your motherboard and devices. If passthrough is not applicable, set `rgb_device_passthrough: false`.
+- The current configuration uses the Intel SMBus adapter and the hidapi-hotplug libraries built for this setup. AMD or different Intel chipset detection may require changing the passthrough script and PCI address lookup.
+- See [OpenRGB documentation](proxmox/docs/services/openrgb.md) before enabling this container.
+
+### Network and fixed resource identities
+
+- Review fixed VM and container MAC addresses, IP addresses, hostnames, VM/container IDs, storage names, and the Proxmox node name. Several values also reserve DHCP entries or become last-octet IP addresses.
+- Review [proxmox-infrastructure.yml](proxmox/ansible/variables/proxmox-infrastructure.yml) and the service files under [proxmox/ansible/variables/](proxmox/ansible/variables/) before deployment. Do not assume the current `192.168.4.*` network, `pve1` node name, or generated resource IDs match your environment.
+
 ## 🚀 Quick Start Guide
 
 ### Prerequisites
@@ -15,6 +48,7 @@ This project does not communicate with me or any other 3rd party, it doesn't cap
    - Ansible
    - Terraform
    - OpenSSL
+   - Python 3 with PyYAML
 - **Proxmox Keys**
    - An ssh key to connect to the server from the deployment machine
    - A Proxmox API token for provisioning resources
@@ -69,16 +103,17 @@ Edit the deployment control file:
 nano proxmox/configure-proxmox.yml
 ```
 
-**Set only the services you want to deploy to `yes`** (Ej. only deploy Proxmox Backup Server and Home Assistant)
+Set `enabled: yes` for the entries you want to run. The list is processed in order; arrange it to match your dependencies. For example:
 ```yaml
-skipSilently: yes # Silently skips disabled services instead of printing a message that the service was skipped
-deployFirewalls: yes # Permanently set to yes, as the firewall deployment playbook includes conditions to enable or disable specific firewall deployments
-deployTrueNasVM: no
-configureTrueNasStorage: no
-deployProxmoxBackupServer: yes
-deployNginxProxy: no
-deployHassVM: yes
+skipSilently: yes
+deployFirewalls: no
+deployments:
+  - { name: pbs, type: lxc, enabled: yes }
+  - { name: windscribe, type: vm, enabled: no }
+  - { name: hass, type: vm, enabled: yes }
 ```
+
+VM entries run their setup playbook after deployment. Existing custom workflows for monitoring, Home Assistant, mount points, and Plex retain their previous behavior; Plex deployment remains disabled. TrueNAS deployment now also runs its storage setup. The `mount_points` entry uses `type: task`. Old standalone deployment flags must be converted to list entries. List any credentials needed before deployment in `required_secrets`; see [Ansible secrets setup](proxmox/docs/ansible.md#secrets).
 
 ### Step 4: Run the Deployment
 
@@ -187,8 +222,6 @@ The first run generates `tmp/ssh_keys/mikrotik_0_id_ed25519` and pauses for the 
 | **Firefly III** | Container | Firefly III Personal Finance Manager | 11700 | 117 | Onboot | - |
 | **AI** | Container | Local LLM Server (llama.cpp) | 11800 | 118 | Onboot | - |
 | **Firefly Integrator** | Container | Card Email Transactions Processor and FireFly III Manual Transactions Portal | 11900 | 119 | Onboot | - |
-| **Chartin Sites** | Container | Website Hosting with Caddy | 15001-150xx | 150 | Onboot | - |
-| **Charter NextCloud** | Container | NextCloud AIO for Corredores Charter | 8080,15100 | 151 | Onboot | - |
 
 * OpenRGB starts on boot but not by Proxmox, see the [OpenRGB](proxmox/docs/services/openrgb.md) documentation for more details.
 
@@ -292,6 +325,50 @@ Additionally further documentation can be found at _docs/services_ for specific 
 3. Test changes in a development environment
 4. Update documentation as needed
 5. Submit a pull request
+
+## Extending the Repository Privately
+
+An extension keeps environment-specific containers, VMs, and configuration in a separate directory while using this repository's deployment scripts and shared playbooks. It is not a standalone deployment. You can manage the extension as a separate private repository instead of maintaining a fork.
+
+From the Homelab repository root, create an extension beside this checkout:
+
+```bash
+./proxmox/extend-repo.sh "my-extension"
+```
+
+The new directory is not a Git repository; initialize one separately if desired. It contains a copy of the `.gitignore`, overlay launchers, container and VM directories, `proxmox/configure-proxmox-extension.yml`, an extension secrets example, and firewall and update task directories and settings.
+
+### Configure and run
+
+1. Complete the [Homelab quick start](#-quick-start-guide), including the base infrastructure settings and `proxmox/ansible/variables/secrets.yml`.
+2. In the extension directory, add your service variables and setup playbooks, then add and enable deployment entries in `proxmox/configure-proxmox-extension.yml`. Matching extension entries replace base entries; extension deployments run after the remaining base entries. See [containers.md](proxmox/docs/containers.md) and [vms.md](proxmox/docs/vms.md).
+3. If the extension needs secrets, create its ignored local file from the extension directory:
+
+   ```bash
+   cp -n proxmox/ansible/variables/secrets-extension.example.yml proxmox/ansible/variables/secrets-extension.yml
+   chmod 600 proxmox/ansible/variables/secrets-extension.yml
+   ```
+
+   Add the required values to the copy, never to the example or Git. The extension file is optional; when present, its values take precedence over matching base secrets. See [Ansible secrets](proxmox/docs/ansible.md#secrets) for `required_secrets` and `unless_enabled`.
+4. To add update or firewall tasks, use the extension's `updates-extension/` and `firewalls-extension/` directories and their settings files. The base playbooks load them when present and continue to work without them. Enable the individual flags and the overall `updateContainers` or `deployFirewalls` setting to run them. See [updates.md](proxmox/docs/updates.md) and [firewalls.md](proxmox/docs/firewalls.md).
+5. From the extension directory, mount the overlay and run the deployment from the **printed merged path**:
+
+   ```bash
+   ./overlay.sh
+   cd /path/printed/by/overlay/proxmox
+   ./configure-proxmox.sh
+   ```
+
+   The launchers record the base checkout's path when generated. If it moves, update `public_repository` in both launchers before mounting. Mounting requires Linux OverlayFS and elevated privileges; non-root runs use `sudo -A` and need an askpass program.
+6. Leave the merged directory and run `./overlay-unmount.sh` from the extension directory when finished. Unmounting does not remove overlay data.
+
+### Mounted filesystem behavior
+
+The merged view reads from the extension first, then the base checkout for paths not supplied by the extension. Writes through the merged view go to a separate writable layer in the sibling `<extension>.overlay/upper` directory, not directly to either checkout. Those writes persist across unmounts and can mask later changes to the same paths in the checkouts. Generated files may also live there.
+
+To make changes that should be version-controlled, unmount first, edit the appropriate checkout directly, then remount. Review and preserve any needed data in the overlay state before removing it. Do not assume changes made in the merged view are tracked by either repository.
+
+Extension contracts are intended to remain compatible where possible, but may change as Homelab evolves.
 
 ## 📄 License
 

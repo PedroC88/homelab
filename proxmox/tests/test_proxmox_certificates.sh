@@ -5,7 +5,9 @@ cd "$(dirname "$0")/../.." || exit 1
 test_dir=$(mktemp -d)
 cleanup() {
     rm -f -- "$test_dir/global-helpers.sh" "$test_dir/proxmox/configure-proxmox.sh" \
-        "$test_dir/proxmox/load-helper-functions.sh" "$test_dir/proxmox/configure-proxmox.yml" \
+        "$test_dir/proxmox/load-helper-functions.sh" "$test_dir/proxmox/load-deployments.py" \
+        "$test_dir/proxmox/configure-proxmox.yml" \
+        "$test_dir/proxmox/configure-proxmox-extension.yml" \
         "$test_dir/proxmox/ansible/variables/proxmox-infrastructure.yml" \
         "$test_dir/proxmox/ansible/variables/secrets.yml"
     rmdir -- "$test_dir/proxmox/ansible/variables" "$test_dir/proxmox/ansible" \
@@ -16,7 +18,7 @@ trap cleanup EXIT
 
 mkdir -p "$test_dir/proxmox/ansible/variables"
 cp global-helpers.sh "$test_dir/global-helpers.sh"
-cp proxmox/configure-proxmox.sh proxmox/load-helper-functions.sh "$test_dir/proxmox/"
+cp proxmox/configure-proxmox.sh proxmox/load-helper-functions.sh proxmox/load-deployments.py "$test_dir/proxmox/"
 printf '\n' >> "$test_dir/proxmox/load-helper-functions.sh"
 cat >> "$test_dir/proxmox/load-helper-functions.sh" <<'EOF'
 ansible-playbook() { :; }
@@ -41,6 +43,30 @@ EOF
 output=$(cd "$test_dir/proxmox" && bash ./configure-proxmox.sh 2>&1) || :
 [[ "$output" == *"GENERATE pve-test 192.0.2.1"* ]]
 [[ "$output" == *"INSTALL pve-test $test_dir/tmp/ssh_keys/proxmox_id_ed25519"* ]]
+
+printf 'generateProxmoxSslCert: no\n' > "$test_dir/proxmox/configure-proxmox-extension.yml"
+output=$(cd "$test_dir/proxmox" && bash ./configure-proxmox.sh 2>&1) || :
+[[ "$output" != *"GENERATE "* ]]
+
+sed -i 's/^generateProxmoxSslCert: yes/generateProxmoxSslCert: no/' "$test_dir/proxmox/configure-proxmox.yml"
+printf 'generateProxmoxSslCert: yes\n' > "$test_dir/proxmox/configure-proxmox-extension.yml"
+output=$(cd "$test_dir/proxmox" && bash ./configure-proxmox.sh 2>&1) || :
+[[ "$output" == *"GENERATE pve-test 192.0.2.1"* ]]
+
+sed -i 's/^generateProxmoxSslCert: no/generateProxmoxSslCert: yes/' "$test_dir/proxmox/configure-proxmox.yml"
+: > "$test_dir/proxmox/configure-proxmox-extension.yml"
+output=$(cd "$test_dir/proxmox" && bash ./configure-proxmox.sh 2>&1) || :
+[[ "$output" == *"GENERATE pve-test 192.0.2.1"* ]]
+
+rm -- "$test_dir/proxmox/configure-proxmox-extension.yml"
+mkdir -- "$test_dir/proxmox/configure-proxmox-extension.yml"
+if output=$(cd "$test_dir/proxmox" && bash ./configure-proxmox.sh 2>&1); then
+    echo "An invalid extension settings file was accepted." >&2
+    exit 1
+fi
+[[ "$output" == *"is not a readable file"* ]]
+[[ "$output" != *"GENERATE "* ]]
+rmdir -- "$test_dir/proxmox/configure-proxmox-extension.yml"
 
 sed -i '/^proxmox_node:/d' "$test_dir/proxmox/ansible/variables/proxmox-infrastructure.yml"
 if output=$(cd "$test_dir/proxmox" && bash ./configure-proxmox.sh 2>&1); then

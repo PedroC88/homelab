@@ -36,8 +36,13 @@ check_deployment() (
 )
 
 PROXMOX_NETWORK_SUBNET=192.0.2
-for name in ai openrgb gethomepage plex firefly_integrator chartin_sites firefly charter_nextcloud monitor torrents n8n paperless_ngx pbs; do
+for name in ai openrgb gethomepage plex firefly_integrator firefly monitor torrents n8n paperless_ngx pbs; do
     check_deployment "$name" false || exit 1
+done
+for name in chartin_sites charter_nextcloud; do
+    if [[ -f "$ansible_vars_relative_path/containers/$name-variables.yml" ]]; then
+        check_deployment "$name" false || exit 1
+    fi
 done
 for name in arr nginx cloudflare; do
     check_deployment "$name" true || exit 1

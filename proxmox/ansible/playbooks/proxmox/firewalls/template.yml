@@ -98,7 +98,7 @@
     pvesh create /nodes/localhost/{{ firewall_guest_type | default('lxc') }}/{{ container_id }}/firewall/rules --type in --action {{ item.action }} --enable 1 {% if item.source is defined %}--source {{ item.source | quote }} {% endif %}--proto {{ item.proto }} {% if item.dports is defined %}--dport {{ item.dports | string | quote }} {% endif %}--log {{ item.log }} --comment {{ item.comment | default('') | quote }}
   args:
     executable: /bin/bash
-  loop: "{{ firewall_rules | default([]) }}"
+  loop: "{{ (firewall_rules | default([])) + (firewall_extra_rules | default([])) }}"
   loop_control:
     index_var: firewall_rule_index
   changed_when: true

@@ -8,9 +8,9 @@ GetHomepage is a containerized dashboard service that centralizes homelab links,
 
 ### Service
 
-- Set deployGetHomepageContainer in `configure-proxmox.yml`
+- Set `enabled: yes` for `gethomepage` in the `deployments` list of `configure-proxmox.yml`
    ``` yml
-   deployGetHomepageContainer: yes
+   - { name: gethomepage, type: lxc, enabled: yes }
    ```
 
 - `ansible/variables/containers/gethomepage-variables.yml`

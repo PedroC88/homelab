@@ -10,9 +10,6 @@
   loop:
     - { file: paperless_ngx-variables.yml, key: paperless_port, fact: proxy_paperless_port }
     - { file: firefly-variables.yml, key: firefly_port, fact: proxy_firefly_port }
-    - { file: chartin_sites-variables.yml, key: corredores_charter_port, fact: proxy_websites_port }
-    - { file: chartin_sites-variables.yml, key: umami_port, fact: proxy_umami_port }
-    - { file: charter_nextcloud-variables.yml, key: nextcloud_APACHE_PORT, fact: proxy_nextcloud_port }
   loop_control:
     loop_var: proxy_service
   vars:
@@ -30,11 +27,11 @@
     firewall_rules:
       - source: "+ipset_services_domain"
         proto: tcp
-        dports: "{{ [proxy_paperless_port, proxy_firefly_port, proxy_websites_port, proxy_umami_port, proxy_nextcloud_port] | join(',') }}"
+        dports: "{{ ([proxy_paperless_port, proxy_firefly_port] + (extension_proxy_ports | default([]))) | join(',') }}"
         action: ACCEPT
         log: info
       - source: "+ipset_services_monitor"
         proto: tcp
-        dports: "{{ [proxy_paperless_port, proxy_firefly_port, proxy_websites_port, proxy_umami_port, proxy_nextcloud_port] | join(',') }}"
+        dports: "{{ ([proxy_paperless_port, proxy_firefly_port] + (extension_proxy_ports | default([]))) | join(',') }}"
         action: ACCEPT
         log: info

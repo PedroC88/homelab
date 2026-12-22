@@ -97,24 +97,14 @@ Just be sure to include the following play at end of the playbook, to ensure tha
 
 ## Update the configuration files and execute the configuration script
 
-- Add a new entry to `proxmox/configure-proxmox.yml`
-- Update `proxmox/configure-proxmox.sh` as follows:
-   - Add an `ifdeployMyExampleService` variable and parse the configuration yaml:
-      ``` bash
-     ifdeployMyExampleService=$(grep -E '^deployMyExampleService: yes' "$deploymentSettings")
-      ```
-   - Add a new block to the install script to deploy your VM
-      ``` bash
-      # Deploy the example VM using Ansible
-      if [[ ! -z $ifdeployMyExampleService ]]; then
-          deploy-vm "myExampleService" true || exit 1
-      elif [[ ! $ifSkipSilently ]]; then
-          echo -e "${YELLOW}Skipping example Virtual Machine deployment.${NC}"
-      fi
-      ```
-      - The second parameter to `deploy-vm` is whether the setup is ran automatically after deploying the terraform template.
-
-- Execute `configure-proxmox.sh` from a bash terminal
+- Add an entry to the `deployments` list in `proxmox/configure-proxmox.yml`
+  or `proxmox/configure-proxmox-extension.yml`:
+  ```yaml
+  - { name: myExampleService, type: vm, enabled: yes }
+  ```
+- Place it in the desired deployment order and execute `configure-proxmox.sh`.
+  Extension entries run after the remaining public entries; matching names
+  override the public entry. A standard VM entry also runs its setup playbook.
 
 After the container is deployed with Terraform, to set it up, the following ansible parameters are passed
 ``` bash
