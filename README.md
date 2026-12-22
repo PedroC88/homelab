@@ -70,8 +70,7 @@ Edit the deployment control file:
 nano proxmox/configure-proxmox.yml
 ```
 
-Set `enabled: yes` for the entries you want to run. The list is processed in
-order; arrange it to match your dependencies. For example:
+Set `enabled: yes` for the entries you want to run. The list is processed in order; arrange it to match your dependencies. For example:
 ```yaml
 skipSilently: yes
 deployFirewalls: no
@@ -81,13 +80,7 @@ deployments:
   - { name: hass, type: vm, enabled: yes }
 ```
 
-VM entries run their setup playbook after deployment. Existing custom
-workflows for monitoring, Home Assistant, mount points, and Plex retain their
-previous behavior; Plex deployment remains disabled. TrueNAS deployment now
-also runs its storage setup. The `mount_points` entry uses `type: task`. Old standalone
-deployment flags must be converted to list entries.
-List any credentials needed before deployment in `required_secrets`; see
-[Ansible secrets setup](proxmox/docs/ansible.md#secrets).
+VM entries run their setup playbook after deployment. Existing custom workflows for monitoring, Home Assistant, mount points, and Plex retain their previous behavior; Plex deployment remains disabled. TrueNAS deployment now also runs its storage setup. The `mount_points` entry uses `type: task`. Old standalone deployment flags must be converted to list entries. List any credentials needed before deployment in `required_secrets`; see [Ansible secrets setup](proxmox/docs/ansible.md#secrets).
 
 ### Step 4: Run the Deployment
 
@@ -302,42 +295,47 @@ Additionally further documentation can be found at _docs/services_ for specific 
 
 ## Extending the Repository Privately
 
-This repo is intended to be a public repository for sharing configuration and scripts that are useful to the majority of users. However, some of you may want to extend this repository privately with container and VMs that you don't wish to share publicly.
+An extension keeps environment-specific containers, VMs, and configuration in a separate directory while using this repository's deployment scripts and shared playbooks. It is not a standalone deployment. You can manage the extension as a separate private repository instead of maintaining a fork.
 
-One way to do this would be to fork the repo into your own account and work off your own copy. Another approach is to use the extension mechanism built into the repo.
-
-To create a extension, you can use the `extend-repo.sh` script provided in the repository:
+From the Homelab repository root, create an extension beside this checkout:
 
 ```bash
-./proxmox/extend-repo.sh "<new-repo-name>"
+./proxmox/extend-repo.sh "my-extension"
 ```
 
-The script creates a new directory next to this public repo's directory with an structure similar to this one, and adds
-- This repository's `.gitignore`: to minimize the likelyhood of you commiting changes to your repo that have credentials, tokens, secrets or terraform state files.
-- A `configure-proxmox-extension.yml` file: which is loaded by the `configure-proxmox.sh` (the entry point) together with the regular configuration yml file.
-- An instructional `proxmox/ansible/variables/secrets-extension.example.yml`: copy it to `secrets-extension.yml`, restrict it with `chmod 600`, and add extension credentials to the ignored copy.
-- Empty extension firewall and update task directories, settings, and optional preparation/preflight files. See [firewalls.md](proxmox/docs/firewalls.md) and [updates.md](proxmox/docs/updates.md).
-- `overlay.sh` and `overlay-unmount.sh` launchers to mount the combined repos into an overlay view of the public and private repos. This overlay merges your private repo on top of the public repo (conflicts are resolved by taking the private repo's file) into a new directory.
+The new directory is not a Git repository; initialize one separately if desired. It contains a copy of the `.gitignore`, overlay launchers, container and VM directories, `proxmox/configure-proxmox-extension.yml`, an extension secrets example, and firewall and update task directories and settings.
 
-This allows you to maintain a private repository to work together with this one without having to share services that are either private or wouldn't be generally needed.
+### Configure and run
 
-I will do my best to keep contracts backwards-compatible, but I cannot guarantee that. At the same time, I don't foresee changes so big, at this point in development, that would require big rewrites of extension repositories.
+1. Complete the [Homelab quick start](#-quick-start-guide), including the base infrastructure settings and `proxmox/ansible/variables/secrets.yml`.
+2. In the extension directory, add your service variables and setup playbooks, then add and enable deployment entries in `proxmox/configure-proxmox-extension.yml`. Matching extension entries replace base entries; extension deployments run after the remaining base entries. See [containers.md](proxmox/docs/containers.md) and [vms.md](proxmox/docs/vms.md).
+3. If the extension needs secrets, create its ignored local file from the extension directory:
 
-### How does it work?
+   ```bash
+   cp -n proxmox/ansible/variables/secrets-extension.example.yml proxmox/ansible/variables/secrets-extension.yml
+   chmod 600 proxmox/ansible/variables/secrets-extension.yml
+   ```
 
-1. Clone this repository to your local machine
-2. Navigate to the directory with the `extend-repo.sh` script and run it from that directory, passing the name of the repository for the extensions.
-   - This will create a new folder next to this repo's directory
-   - The new directory is not a git repository, it's up to you to decide how to manage it. You can leave it as a local copy or push it to your own private/public repo.
-   - The gitignore is there as a safety precaution, but it's up to you to decide what to do with it.
-3. Navigate to the new directory and create your containers/vms ansible playbooks, just like any other on this repo
-4. Add the new services to the `conigure-proxmox-extension.yml'
-5. Run the `overlay.sh` script to overlay your changes on top of the original repository
-6. Run the script from the overlayed path that was printed in the console from the previous step.
+   Add the required values to the copy, never to the example or Git. The extension file is optional; when present, its values take precedence over matching base secrets. See [Ansible secrets](proxmox/docs/ansible.md#secrets) for `required_secrets` and `unless_enabled`.
+4. To add update or firewall tasks, use the extension's `updates-extension/` and `firewalls-extension/` directories and their settings files. The base playbooks load them when present and continue to work without them. Enable the individual flags and the overall `updateContainers` or `deployFirewalls` setting to run them. See [updates.md](proxmox/docs/updates.md) and [firewalls.md](proxmox/docs/firewalls.md).
+5. From the extension directory, mount the overlay and run the deployment from the **printed merged path**:
 
-I also suggest to always keep both directories open as you work with the changes, files written to the overlay directory will be added to your repo, not the public one, if this is desired then go ahead an work on the overlay directory, but I would recommend to work on the two directories separate to avoid any confusion.
+   ```bash
+   ./overlay.sh
+   cd /path/printed/by/overlay/proxmox
+   ./configure-proxmox.sh
+   ```
 
-Once you are done with the changes, you can unmount the overlay using the `overlay-unmount.sh` script also included in your new repo.
+   The launchers record the base checkout's path when generated. If it moves, update `public_repository` in both launchers before mounting. Mounting requires Linux OverlayFS and elevated privileges; non-root runs use `sudo -A` and need an askpass program.
+6. Leave the merged directory and run `./overlay-unmount.sh` from the extension directory when finished. Unmounting does not remove overlay data.
+
+### Mounted filesystem behavior
+
+The merged view reads from the extension first, then the base checkout for paths not supplied by the extension. Writes through the merged view go to a separate writable layer in the sibling `<extension>.overlay/upper` directory, not directly to either checkout. Those writes persist across unmounts and can mask later changes to the same paths in the checkouts. Generated files may also live there.
+
+To make changes that should be version-controlled, unmount first, edit the appropriate checkout directly, then remount. Review and preserve any needed data in the overlay state before removing it. Do not assume changes made in the merged view are tracked by either repository.
+
+Extension contracts are intended to remain compatible where possible, but may change as Homelab evolves.
 
 ## 📄 License
 
