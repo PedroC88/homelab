@@ -6,24 +6,6 @@ This is an overview of the documentation, see the [Other Documentation Resources
 
 This project does not communicate with me or any other 3rd party, it doesn't capture or share any keys or private details. Feel free to run it and experiment with it knowing that if something fails you can always update and try again.
 
-## Extension Repository Skeleton
-
-To create a sibling directory for private container and VM setup files:
-
-```bash
-./proxmox/extend-repo.sh Homelab-private
-```
-
-The script copies this repository's `.gitignore` and creates the matching Proxmox
-playbook and variable directories and an empty `proxmox/configure-proxmox-extension.yml`.
-It does not initialize Git; initialize the directory and configure its remote
-separately. When that extension settings file is present in the Proxmox directory
-used for deployment, its settings take precedence over `configure-proxmox.yml`.
-For `deployments`, matching public entries are replaced by the extension entries.
-The remaining public entries run first, followed by all extension entries in
-their listed order. An override replaces the entire entry, including
-`required_secrets`. Overlaying the extension is not implemented yet.
-
 ## 🚀 Quick Start Guide
 
 ### Prerequisites
@@ -319,6 +301,43 @@ Additionally further documentation can be found at _docs/services_ for specific 
 3. Test changes in a development environment
 4. Update documentation as needed
 5. Submit a pull request
+
+## Extending the Repository Privately
+
+This repo is intended to be a public repository for sharing configuration and scripts that are useful to the majority of users. However, some of you may want to extend this repository privately with container and VMs that you don't wish to share publicly.
+
+One way to do this would be to fork the repo into your own account and work off your own copy. Another approach is to use the extension mechanism built into the repo.
+
+To create a extension, you can use the `extend-repo.sh` script provided in the repository:
+
+```bash
+./proxmox/extend-repo.sh "<new-repo-name>"
+```
+
+The script creates a new directory next to this public repo's directory with an structure similar to this one, and adds
+- This repository's `.gitignore`: to minimize the likelyhood of you commiting changes to your repo that have credentials, tokens, secrets or terraform state files.
+- A `configure-proxmox-extension.yml` file: which is loaded by the `configure-proxmox.sh` (the entry point) together with the regular configuration yml file.
+- `overlay.sh` and `overlay-unmount.sh` launchers to mount the combined repos into an overlay view of the public and private repos. This overlay merges your private repo on top of the public repo (conflicts are resolved by taking the private repo's file) into a new directory.
+
+This allows you to maintain a private repository to work together with this one without having to share services that are either private or wouldn't be generally needed.
+
+I will do my best to keep contracts backwards-compatible, but I cannot guarantee that. At the same time, I don't foresee changes so big, at this point in development, that would require big rewrites of extension repositories.
+
+### How does it work?
+
+1. Clone this repository to your local machine
+2. Navigate to the directory with the `extend-repo.sh` script and run it from that directory, passing the name of the repository for the extensions.
+   - This will create a new folder next to this repo's directory
+   - The new directory is not a git repository, it's up to you to decide how to manage it. You can leave it as a local copy or push it to your own private/public repo.
+   - The gitignore is there as a safety precaution, but it's up to you to decide what to do with it.
+3. Navigate to the new directory and create your containers/vms ansible playbooks, just like any other on this repo
+4. Add the new services to the `conigure-proxmox-extension.yml'
+5. Run the `overlay.sh` script to overlay your changes on top of the original repository
+6. Run the script from the overlayed path that was printed in the console from the previous step.
+
+I also suggest to always keep both directories open as you work with the changes, files written to the overlay directory will be added to your repo, not the public one, if this is desired then go ahead an work on the overlay directory, but I would recommend to work on the two directories separate to avoid any confusion.
+
+Once you are done with the changes, you can unmount the overlay using the `overlay-unmount.sh` script also included in your new repo.
 
 ## 📄 License
 

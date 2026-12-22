@@ -7,8 +7,8 @@ fixture="$test_dir/Homelab"
 extension="$test_dir/private extension"
 
 cleanup() {
-    rm -f -- "$fixture/proxmox/extend-repo.sh" "$fixture/.gitignore" \
-        "$extension/.gitignore" "$extension/existing-file" \
+    rm -f -- "$fixture/proxmox/extend-repo.sh" "$fixture/proxmox/overlay.sh" "$fixture/proxmox/overlay-unmount.sh" "$fixture/.gitignore" \
+        "$extension/.gitignore" "$extension/overlay.sh" "$extension/overlay-unmount.sh" "$extension/existing-file" \
         "$extension/proxmox/configure-proxmox-extension.yml" \
         "$extension/proxmox/ansible/playbooks/containers/.gitkeep" \
         "$extension/proxmox/ansible/playbooks/vms/.gitkeep" \
@@ -27,11 +27,17 @@ trap cleanup EXIT
 
 mkdir -p -- "$fixture/proxmox"
 cp -- "$repo_dir/proxmox/extend-repo.sh" "$fixture/proxmox/extend-repo.sh"
+cp -- "$repo_dir/proxmox/overlay.sh" "$fixture/proxmox/overlay.sh"
+cp -- "$repo_dir/proxmox/overlay-unmount.sh" "$fixture/proxmox/overlay-unmount.sh"
 cp -- "$repo_dir/.gitignore" "$fixture/.gitignore"
 
 cd /
 bash "$fixture/proxmox/extend-repo.sh" "private extension"
 cmp -- "$fixture/.gitignore" "$extension/.gitignore"
+cmp -- <(tail -n +2 "$fixture/proxmox/overlay.sh") <(tail -n +3 "$extension/overlay.sh")
+[[ -x "$extension/overlay.sh" ]]
+cmp -- <(tail -n +2 "$fixture/proxmox/overlay-unmount.sh") <(tail -n +3 "$extension/overlay-unmount.sh")
+[[ -x "$extension/overlay-unmount.sh" ]]
 [[ ! -e "$extension/.git" ]]
 [[ -f "$extension/proxmox/configure-proxmox-extension.yml" ]]
 [[ ! -s "$extension/proxmox/configure-proxmox-extension.yml" ]]

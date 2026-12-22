@@ -17,6 +17,13 @@ if ! mkdir -- "$extension_dir"; then
 fi
 
 cp -- "$repo_dir/.gitignore" "$extension_dir/.gitignore"
+for script in overlay.sh overlay-unmount.sh; do
+    {
+        printf '#!/usr/bin/env bash\npublic_repository=%q\n' "$repo_dir"
+        tail -n +2 -- "$script_dir/$script"
+    } > "$extension_dir/$script"
+    chmod 755 -- "$extension_dir/$script"
+done
 
 for directory in \
     proxmox/ansible/playbooks/containers \
