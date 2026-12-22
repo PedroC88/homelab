@@ -6,6 +6,39 @@ This is an overview of the documentation, see the [Other Documentation Resources
 
 This project does not communicate with me or any other 3rd party, it doesn't capture or share any keys or private details. Feel free to run it and experiment with it knowing that if something fails you can always update and try again.
 
+## ⚠️ Hardware-Specific Setup — Review Before Running
+
+This repository is configured for my specific homelab hardware. **Do not start the deployment until you review and replace the hardware-specific values below.** Enabling a deployment with the wrong values can pass through unrelated disks or devices, allocate too many CPU resources, or fail during configuration.
+
+### CPU and virtualization
+
+- **Intel IOMMU is assumed.** [enable-passthrough.yml](proxmox/ansible/playbooks/proxmox/enable-passthrough.yml) adds `intel_iommu=on` to the Proxmox GRUB configuration. AMD hosts require the equivalent AMD IOMMU configuration and should not use this playbook unchanged.
+- **AI CPU allocation is hardware-specific.** [ai-variables.yml](proxmox/ansible/variables/containers/ai-variables.yml) sets `container_cores: 12`. The AI setup selects that many cores with the highest reported clock speeds and pins the container to their cpuset. Verify that your Proxmox host has at least 12 available cores and adjust the count, memory, model context, and thread count for your CPU.
+- Review `container_cores` and `vm_cores` in the other service variable files and adjust resource allocations for the host.
+
+### TrueNAS disks and storage
+
+- **TrueNAS only passes disks whose `/dev/disk/by-id` names match the configured search string.** [trueNAS-variables.yml](proxmox/ansible/variables/vms/trueNAS-variables.yml) currently uses `vm_disks_passthrough_search_string: "T-FORCE"`. Replace it with the identifying text for your intended disks, or set it to an empty string to disable automatic passthrough.
+- Before re-running TrueNAS setup, review [trueNAS-setup.yml](proxmox/ansible/playbooks/vms/trueNAS-setup.yml). The passthrough task may attach matching disks to the VM again.
+- Review the NAS settings in [nas-infrastructure.yml](proxmox/ansible/variables/nas-infrastructure.yml): NAS address, default pool name (`NAS`), thin-storage dataset, and accounts.
+- Review Proxmox storage names and mount paths in [proxmox-infrastructure.yml](proxmox/ansible/variables/proxmox-infrastructure.yml), including `proxmox_storage_main`, `proxmox_thin_storage_name`, and the mount points.
+
+### OpenRGB USB and motherboard integration
+
+- OpenRGB passthrough is hardware-specific. [openrgb-variables.yml](proxmox/ansible/variables/containers/openrgb-variables.yml) identifies an ASUS AURA USB HID device and an Intel motherboard SMBus adapter:
+  - `rgb_usb_vendor_id: "0b05"`
+  - `rgb_usb_product_id: "19af"`
+  - `rgb_usb_serial: "9876543210"`
+  - `rgb_smbus_pci_address: "0000:00:1f.4"`
+- Replace these values with the USB vendor ID, product ID, serial number, and SMBus PCI address reported by your motherboard and devices. If passthrough is not applicable, set `rgb_device_passthrough: false`.
+- The current configuration uses the Intel SMBus adapter and the hidapi-hotplug libraries built for this setup. AMD or different Intel chipset detection may require changing the passthrough script and PCI address lookup.
+- See [OpenRGB documentation](proxmox/docs/services/openrgb.md) before enabling this container.
+
+### Network and fixed resource identities
+
+- Review fixed VM and container MAC addresses, IP addresses, hostnames, VM/container IDs, storage names, and the Proxmox node name. Several values also reserve DHCP entries or become last-octet IP addresses.
+- Review [proxmox-infrastructure.yml](proxmox/ansible/variables/proxmox-infrastructure.yml) and the service files under [proxmox/ansible/variables/](proxmox/ansible/variables/) before deployment. Do not assume the current `192.168.4.*` network, `pve1` node name, or generated resource IDs match your environment.
+
 ## 🚀 Quick Start Guide
 
 ### Prerequisites
