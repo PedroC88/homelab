@@ -28,6 +28,8 @@ done
 for directory in \
     proxmox/ansible/playbooks/containers \
     proxmox/ansible/playbooks/vms \
+    proxmox/ansible/playbooks/proxmox/firewalls-extension \
+    proxmox/ansible/playbooks/proxmox/updates-extension \
     proxmox/ansible/variables/containers \
     proxmox/ansible/variables/vms; do
     mkdir -p -- "$extension_dir/$directory"
@@ -35,6 +37,29 @@ for directory in \
 done
 
 touch -- "$extension_dir/proxmox/configure-proxmox-extension.yml"
+
+cat > "$extension_dir/proxmox/ansible/variables/secrets-extension.example.yml" <<'EOF'
+# Copy this file to secrets-extension.yml in this directory and run chmod 600 on it.
+# Add extension secret variables and their values to that ignored file; never commit it.
+{}
+EOF
+
+cat > "$extension_dir/proxmox/ansible/variables/deploy-firewall-extension.yml" <<'EOF'
+# Add extension firewall enable flags here, defaulting to false.
+{}
+EOF
+cat > "$extension_dir/proxmox/ansible/variables/update-services-extension.yml" <<'EOF'
+# Add extension update enable flags here, defaulting to false.
+{}
+EOF
+cat > "$extension_dir/proxmox/ansible/playbooks/proxmox/deploy-firewall-extension-pre.yml" <<'EOF'
+# Add optional preparation tasks for base firewall rules here.
+[]
+EOF
+cat > "$extension_dir/proxmox/ansible/playbooks/proxmox/update-services-extension-preflight.yml" <<'EOF'
+# Add optional validation tasks to run before any updates here.
+[]
+EOF
 
 echo "Extension directory created: $extension_dir"
 echo "Initialize and push its Git repository separately."

@@ -134,8 +134,6 @@ deploy-vm() { echo "VM:$1:${2:-false}"; }
             "LXC:ai",
             "LXC:firefly_integrator",
             "LXC:openrgb",
-            "LXC:chartin_sites",
-            "LXC:charter_nextcloud",
             "LXC:paperless_ngx",
             "LXC:n8n",
         )

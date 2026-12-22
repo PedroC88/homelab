@@ -196,8 +196,6 @@ The first run generates `tmp/ssh_keys/mikrotik_0_id_ed25519` and pauses for the 
 | **Firefly III** | Container | Firefly III Personal Finance Manager | 11700 | 117 | Onboot | - |
 | **AI** | Container | Local LLM Server (llama.cpp) | 11800 | 118 | Onboot | - |
 | **Firefly Integrator** | Container | Card Email Transactions Processor and FireFly III Manual Transactions Portal | 11900 | 119 | Onboot | - |
-| **Chartin Sites** | Container | Website Hosting with Caddy | 15001-150xx | 150 | Onboot | - |
-| **Charter NextCloud** | Container | NextCloud AIO for Corredores Charter | 8080,15100 | 151 | Onboot | - |
 
 * OpenRGB starts on boot but not by Proxmox, see the [OpenRGB](proxmox/docs/services/openrgb.md) documentation for more details.
 
@@ -317,6 +315,8 @@ To create a extension, you can use the `extend-repo.sh` script provided in the r
 The script creates a new directory next to this public repo's directory with an structure similar to this one, and adds
 - This repository's `.gitignore`: to minimize the likelyhood of you commiting changes to your repo that have credentials, tokens, secrets or terraform state files.
 - A `configure-proxmox-extension.yml` file: which is loaded by the `configure-proxmox.sh` (the entry point) together with the regular configuration yml file.
+- An instructional `proxmox/ansible/variables/secrets-extension.example.yml`: copy it to `secrets-extension.yml`, restrict it with `chmod 600`, and add extension credentials to the ignored copy.
+- Empty extension firewall and update task directories, settings, and optional preparation/preflight files. See [firewalls.md](proxmox/docs/firewalls.md) and [updates.md](proxmox/docs/updates.md).
 - `overlay.sh` and `overlay-unmount.sh` launchers to mount the combined repos into an overlay view of the public and private repos. This overlay merges your private repo on top of the public repo (conflicts are resolved by taking the private repo's file) into a new directory.
 
 This allows you to maintain a private repository to work together with this one without having to share services that are either private or wouldn't be generally needed.

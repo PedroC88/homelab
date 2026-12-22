@@ -17,20 +17,14 @@
     update_firefly: false
     update_ai: false
     update_firefly_integrator: false
-    update_chartin_sites: false
-    update_charter_nextcloud: false
   tasks:
-    - name: Validating the Corredores Charter GitHub token for updates
-      ansible.builtin.assert:
-        that:
-          - corredores_charter_git_token | default('') is string
-          - corredores_charter_git_token | default('') | trim | length > 0
-        fail_msg: >-
-          Set corredores_charter_git_token in ansible/variables/secrets.yml.
-          Create the file from ansible/variables/secrets.example.yml if needed.
-          See proxmox/docs/services/chartin_sites.md for setup instructions.
-        quiet: true
-      when: update_chartin_sites
+    - name: Loading extension update settings
+      ansible.builtin.include_vars: "{{ item }}"
+      loop: "{{ query('ansible.builtin.fileglob', playbook_dir ~ '/../../variables/update-services-extension.yml') }}"
+
+    - name: Validating extension updates
+      ansible.builtin.include_tasks: "{{ item }}"
+      loop: "{{ query('ansible.builtin.fileglob', playbook_dir ~ '/update-services-extension-preflight.yml') }}"
 
     # Update Proxmox Hosts
     - name: Updating Proxmox hosts
@@ -44,5 +38,11 @@
     - name: Identifying containers update scripts
       ansible.builtin.include_tasks: "{{ item }}"
       loop: "{{ query('ansible.builtin.fileglob', 'updates/*.yml') | reject('search', 'template') | list | sort }}"
+      loop_control:
+        label: "{{ item | basename }}"
+
+    - name: Identifying extension update scripts
+      ansible.builtin.include_tasks: "{{ item }}"
+      loop: "{{ query('ansible.builtin.fileglob', playbook_dir ~ '/updates-extension/*.yml') | list | sort }}"
       loop_control:
         label: "{{ item | basename }}"

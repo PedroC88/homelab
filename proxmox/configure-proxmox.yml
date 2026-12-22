@@ -28,12 +28,6 @@ deployments:
   - { name: ai, type: lxc, enabled: no, required_secrets: [] }
   - { name: firefly_integrator, type: lxc, enabled: no, required_secrets: [] }
   - { name: openrgb, type: lxc, enabled: no, required_secrets: [] }
-  - { name: chartin_sites, type: lxc, enabled: no, required_secrets: [corredores_charter_git_token] }
-  - name: charter_nextcloud
-    type: lxc
-    enabled: no
-    required_secrets:
-      - { name: nas_app_manager_api_key, unless_enabled: trueNAS }
   - name: paperless_ngx
     type: lxc
     enabled: no

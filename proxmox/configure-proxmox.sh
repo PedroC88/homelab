@@ -50,6 +50,7 @@ ifInstallAnsible=$(deployment-setting installAnsible)
 ifUpdateProxmoxDataCenterSettings=$(deployment-setting updateProxmoxDataCenterSettings)
 
 secrets_file="$PWD/ansible/variables/secrets.yml"
+extension_secrets_file="$PWD/ansible/variables/secrets-extension.yml"
 if [[ ! -r "$secrets_file" ]]; then
     echo -e "${RED}Required secrets file $secrets_file is missing or unreadable.${NC}" >&2
     echo "If absent, create $secrets_file from ansible/variables/secrets.example.yml; otherwise correct its permissions. Set the required values and run chmod 600 on it. See docs/ansible.md." >&2
@@ -59,12 +60,21 @@ if ! command -v ansible-playbook >/dev/null 2>&1; then
     echo -e "${RED}Ansible is required to validate secrets. Install Ansible, then rerun the deployment.${NC}" >&2
     exit 1
 fi
-if ! HOMELAB_SECRETS_FILE="$secrets_file" HOMELAB_REQUIRED_SECRET_NAMES="$required_secret_names" \
+secret_args=(-e "@$secrets_file")
+if [[ -e "$extension_secrets_file" || -L "$extension_secrets_file" ]]; then
+    if [[ ! -f "$extension_secrets_file" || ! -r "$extension_secrets_file" ]]; then
+        echo "Extension secrets file $extension_secrets_file is not a readable file." >&2
+        exit 1
+    fi
+    secret_args+=(-e "@$extension_secrets_file")
+else
+    extension_secrets_file=""
+fi
+if ! HOMELAB_SECRETS_FILE="$secrets_file" HOMELAB_EXTENSION_SECRETS_FILE="$extension_secrets_file" HOMELAB_REQUIRED_SECRET_NAMES="$required_secret_names" \
         ansible-playbook -i localhost, \
         ansible/playbooks/proxmox/validate-secrets.yml; then
     exit 1
 fi
-secret_args=(-e "@$secrets_file")
 
 if [[ ! -z $ifUpdateSystem ]]; then
     if update-system -yes; then

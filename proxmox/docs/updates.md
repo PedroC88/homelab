@@ -35,6 +35,14 @@ proxmox
    - Loop over every script under `updates/` (except the templates) and run it
 4. Each service script under `updates/` only runs when its own flag is enabled and, if the container is currently stopped, that container is skipped automatically with a notice
 
+An overlay extension may supply `ansible/variables/update-services-extension.yml`
+for its flags, `ansible/playbooks/proxmox/update-services-extension-preflight.yml`
+for checks before any updates, and task files in
+`ansible/playbooks/proxmox/updates-extension/`. The preflight runs first; the
+extension tasks run in filename order after the base updates. Each is optional.
+Extension tasks can include the shared template using
+`{{ playbook_dir }}/updates/template-containers.yml`.
+
 ### Available Update Steps
 
 `template-containers.yml` currently supports these update steps. Each one is independent, enable only the ones a container actually needs:

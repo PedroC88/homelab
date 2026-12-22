@@ -5,19 +5,6 @@
     firewall_variables_file: vms/trueNAS-variables.yml
     firewall_is_vm: true
 
-- name: Loading NAS Nextcloud storage ports
-  ansible.builtin.include_tasks: variables/port.yml
-  when: deploy_nas_firewall
-  loop:
-    - { file: charter_nextcloud-variables.yml, key: nextcloud_s3_console_port, fact: nas_nextcloud_console_port }
-    - { file: charter_nextcloud-variables.yml, key: nextcloud_s3_api_port, fact: nas_nextcloud_api_port }
-  loop_control:
-    loop_var: nas_storage_port
-  vars:
-    firewall_port_file: "{{ nas_storage_port.file }}"
-    firewall_port_key: "{{ nas_storage_port.key }}"
-    firewall_port_fact: "{{ nas_storage_port.fact }}"
-
 - name: Running firewall template for NAS
   ansible.builtin.include_tasks: template.yml
   when: deploy_nas_firewall
@@ -26,20 +13,16 @@
     container_name: "{{ firewall_config.vm_type }}"
     firewall_guest_type: qemu
     firewall_ipset_name: ipset_services_nas
+    firewall_extra_rules: "{{ extension_nas_rules | default([]) }}"
     firewall_rules:
       - source: "+ipset_control_devices"
         proto: tcp
-        dports: "{{ [firewall_config.truenas_web_port, nas_nextcloud_console_port] | join(',') }}"
-        action: ACCEPT
-        log: info
-      - source: "+ipset_charter_nextcloud"
-        proto: tcp
-        dports: "{{ nas_nextcloud_api_port }}"
+        dports: "{{ ([firewall_config.truenas_web_port] + (extension_nas_console_ports | default([]))) | join(',') }}"
         action: ACCEPT
         log: info
       - source: "+ipset_services_monitor"
         proto: tcp
-        dports: "{{ [firewall_config.truenas_web_port, nas_nextcloud_console_port, nas_nextcloud_api_port] | join(',') }}"
+        dports: "{{ ([firewall_config.truenas_web_port] + (extension_nas_monitor_ports | default([]))) | join(',') }}"
         action: ACCEPT
         log: info
       - source: "+ipset_home_network"

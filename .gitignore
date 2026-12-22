@@ -3,6 +3,7 @@ tmp/
 network/mikrotik/tmp
 proxmox/tmp/
 proxmox/ansible/variables/secrets.yml
+proxmox/ansible/variables/secrets-extension.yml
 proxmox/ansible/inventories/nginx-inventory.ini
 proxmox/ansible/inventories/monitor-inventory.ini
 proxmox/ansible/inventories/containers

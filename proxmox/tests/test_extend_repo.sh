@@ -12,11 +12,21 @@ cleanup() {
         "$extension/proxmox/configure-proxmox-extension.yml" \
         "$extension/proxmox/ansible/playbooks/containers/.gitkeep" \
         "$extension/proxmox/ansible/playbooks/vms/.gitkeep" \
+        "$extension/proxmox/ansible/playbooks/proxmox/firewalls-extension/.gitkeep" \
+        "$extension/proxmox/ansible/playbooks/proxmox/updates-extension/.gitkeep" \
+        "$extension/proxmox/ansible/playbooks/proxmox/deploy-firewall-extension-pre.yml" \
+        "$extension/proxmox/ansible/playbooks/proxmox/update-services-extension-preflight.yml" \
         "$extension/proxmox/ansible/variables/containers/.gitkeep" \
         "$extension/proxmox/ansible/variables/vms/.gitkeep" \
+        "$extension/proxmox/ansible/variables/secrets-extension.example.yml" \
+        "$extension/proxmox/ansible/variables/deploy-firewall-extension.yml" \
+        "$extension/proxmox/ansible/variables/update-services-extension.yml" \
         "$test_dir/output"
     rmdir -- "$extension/proxmox/ansible/playbooks/containers" \
         "$extension/proxmox/ansible/playbooks/vms" \
+        "$extension/proxmox/ansible/playbooks/proxmox/firewalls-extension" \
+        "$extension/proxmox/ansible/playbooks/proxmox/updates-extension" \
+        "$extension/proxmox/ansible/playbooks/proxmox" \
         "$extension/proxmox/ansible/variables/containers" \
         "$extension/proxmox/ansible/variables/vms" \
         "$extension/proxmox/ansible/playbooks" "$extension/proxmox/ansible/variables" \
@@ -44,10 +54,24 @@ cmp -- <(tail -n +2 "$fixture/proxmox/overlay-unmount.sh") <(tail -n +3 "$extens
 for directory in \
     proxmox/ansible/playbooks/containers \
     proxmox/ansible/playbooks/vms \
+    proxmox/ansible/playbooks/proxmox/firewalls-extension \
+    proxmox/ansible/playbooks/proxmox/updates-extension \
     proxmox/ansible/variables/containers \
     proxmox/ansible/variables/vms; do
     [[ -f "$extension/$directory/.gitkeep" ]]
 done
+
+variables="$extension/proxmox/ansible/variables"
+playbooks="$extension/proxmox/ansible/playbooks/proxmox"
+[[ ! -e "$variables/secrets-extension.yml" ]]
+grep -qF 'secrets-extension.yml' "$variables/secrets-extension.example.yml"
+grep -qF 'chmod 600' "$variables/secrets-extension.example.yml"
+grep -qxF '{}' "$variables/secrets-extension.example.yml"
+grep -qxF '{}' "$variables/deploy-firewall-extension.yml"
+grep -qxF '{}' "$variables/update-services-extension.yml"
+grep -qxF '[]' "$playbooks/deploy-firewall-extension-pre.yml"
+grep -qxF '[]' "$playbooks/update-services-extension-preflight.yml"
+grep -qxF 'proxmox/ansible/variables/secrets-extension.yml' "$extension/.gitignore"
 
 echo "keep" > "$extension/existing-file"
 if bash "$fixture/proxmox/extend-repo.sh" "private extension" > "$test_dir/output" 2>&1; then
