@@ -2,6 +2,17 @@
 
 This directory contains the Ansible automation for configuring a MikroTik RouterOS device. The deployment validates the router interface layout, creates bridges and DHCP networks, enables DHCP on WAN interfaces, and manages a dedicated management interface.
 
+## ⚠️ Hardware-Specific Setup — Review Before Running
+
+This automation is configured for my specific MikroTik/router and network layout. **Do not run the deployment until you review and replace the hardware-specific values below.** The router configuration is destructive and can disable interfaces or replace firewall, routing, bridge, VLAN, and DHCP configuration.
+
+- **Physical ports are hardware-specific.** The current variables assign `ether1` to WAN, `ether5` to the management network, `ether2` to the LAN/VLAN trunk, and `ether6` to an untagged VLAN 6 access port. Verify the physical interface names and cabling for your router model, then update [configure-mikrotik-variables.yml](ansible/variables/configure-mikrotik-variables.yml). Physical interfaces not listed as WAN, bridge, or management interfaces are disabled.
+- **The management port must remain physically separate.** `ether5` is configured with `192.168.88.1/24` for initial setup and must not be added to a bridge or VLAN bridge port. If you use another port, update the management interfaces and workstation cabling.
+- **The WAN, LAN, and management networks are not generic defaults.** Review the router address, upstream DNS servers, VLAN IDs, subnet addresses, gateways, address pools, and firewall rules in [configure-mikrotik-variables.yml](ansible/variables/configure-mikrotik-variables.yml). The current layout uses VLAN 4 (`192.168.4.0/24`) and VLAN 6 (`192.168.6.0/24`).
+- **The firewall rules contain host-specific addresses.** The current rules reference specific devices and services, including `192.168.4.105`, `192.168.4.109`, `192.168.4.110`, `192.168.4.111`, and management addresses `192.168.4.98` and `192.168.4.107`. Replace or remove rules for services that do not exist on your network.
+- **RouterOS and the physical model must support the configured layout.** Review the configured IP services, bridge names, VLAN interfaces, interface uniqueness, and VLAN filtering requirements in [mikrotik-variables.yml](ansible/variables/mikrotik-variables.yml) and [configure-mikrotik-variables.yml](ansible/variables/configure-mikrotik-variables.yml).
+- **Factory reset and interface assumptions require physical access.** Do not proceed unless you have a trusted cable, WinBox or RouterOS terminal access, and a verified RouterOS backup. The initial setup uses a factory-reset router and the default management network shown below.
+
 ## ⚠️ Configuration Impact
 
 Review the configuration carefully before the first run:
